@@ -766,6 +766,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
       });
     }
   }
+  var KP_DEFAULT = "https://kp.tastysender.ru";
   var KP_RELAY = "frame.kp.relay.v1";
   function kpRoute() {
     const value = localStorage.getItem(KP_RELAY);
@@ -774,8 +775,8 @@ const sessionStorage = tvStorage(window.sessionStorage);
   function mountRoute(host) {
     host.innerHTML = `<summary>\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0430</summary>
  <small id="kpRouteState"></small>
- <form><label>\u0410\u0434\u0440\u0435\u0441 \u0441\u0432\u043E\u0435\u0433\u043E \u0441\u0435\u0440\u0432\u0435\u0440\u0430 Frame<input type="url" autocomplete="off" placeholder="https://api.example.org" required></label>
- <small>\u0427\u0435\u0440\u0435\u0437 \u0441\u0435\u0440\u0432\u0435\u0440 \u043F\u043E\u0439\u0434\u0443\u0442 \u0432\u0445\u043E\u0434, \u043A\u0430\u0442\u0430\u043B\u043E\u0433, \u0438\u0441\u0442\u043E\u0440\u0438\u044F \u0438 \u0437\u0430\u043F\u0440\u043E\u0441\u044B \u0441\u0441\u044B\u043B\u043E\u043A. \u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u0442\u043E\u043A\u0435\u043D\u044B \u0434\u043E\u0441\u0442\u0443\u043F\u0430 \u043A \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0443. \u0423\u043A\u0430\u0437\u044B\u0432\u0430\u0439 \u0442\u043E\u043B\u044C\u043A\u043E \u0441\u0432\u043E\u0439 \u0430\u0434\u0440\u0435\u0441. \u0412\u0438\u0434\u0435\u043E \u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0438\u0434\u0443\u0442 \u043D\u0430\u043F\u0440\u044F\u043C\u0443\u044E \u0441 CDN.</small>
+ <form><label>\u0421\u0435\u0440\u0432\u0435\u0440 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0430<input type="url" autocomplete="off" placeholder="https://api.example.org" required></label>
+ <small>\u041F\u043E\u0441\u043B\u0435 \u0432\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F \u0441\u0435\u0440\u0432\u0435\u0440 \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u0442\u043E\u043A\u0435\u043D\u044B \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0430 \u0438 \u0437\u0430\u043F\u0440\u043E\u0441\u044B \u043A API. \u0412\u0438\u0434\u0435\u043E \u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0438\u0434\u0443\u0442 \u043D\u0430\u043F\u0440\u044F\u043C\u0443\u044E.</small>
  <button type="submit">\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0441\u0435\u0440\u0432\u0435\u0440</button></form>
  <small role="status"></small>
  <div><button id="kpEnable" hidden>\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C</button> <button id="kpDirect">\u0412\u0435\u0440\u043D\u0443\u0442\u044C \u043F\u0440\u044F\u043C\u043E\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435</button></div>`;
@@ -795,7 +796,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
       const active2 = kpRoute();
       state.textContent = active2 ? "API \u0447\u0435\u0440\u0435\u0437 " + active2 + " \xB7 \u0412\u0438\u0434\u0435\u043E \u043D\u0430\u043F\u0440\u044F\u043C\u0443\u044E" : "\u041F\u0440\u044F\u043C\u043E\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435";
       direct.hidden = !active2;
-      input.value = active2 || localStorage.getItem(SERVER) || "";
+      input.value = active2 || KP_DEFAULT;
     }
     input.oninput = clear;
     form.onsubmit = async (e) => {
@@ -809,6 +810,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
         notice2.textContent = e2.message;
         return;
       }
+      const fromCheck = document.activeElement === check2;
       check2.disabled = true;
       notice2.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0441\u0435\u0440\u0432\u0435\u0440 \u0431\u0435\u0437 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430\u2026";
       const ctrl = new AbortController(), timer2 = setTimeout(() => ctrl.abort(), 8e3);
@@ -823,18 +825,24 @@ const sessionStorage = tvStorage(window.sessionStorage);
         if (n === attempt) notice2.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043D\u0435 \u043F\u0440\u043E\u0448\u043B\u0430. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0430\u0434\u0440\u0435\u0441, HTTPS \u0438 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0443 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0430 \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435.";
       } finally {
         clearTimeout(timer2);
-        if (n === attempt) check2.disabled = false;
+        if (n === attempt) {
+          check2.disabled = false;
+          if (fromCheck && host.isConnected && host.open && (document.activeElement === document.body || document.activeElement === check2))
+            (enable.hidden ? check2 : enable).focus();
+        }
       }
     };
     enable.onclick = () => {
       if (!verified || verified !== server(input.value)) return;
       localStorage.setItem(KP_RELAY, verified);
       drawRoute();
+      direct.focus();
       notice2.textContent = "\u041D\u043E\u0432\u044B\u0435 \u0437\u0430\u043F\u0440\u043E\u0441\u044B API \u043F\u043E\u0439\u0434\u0443\u0442 \u0447\u0435\u0440\u0435\u0437 \u0441\u0435\u0440\u0432\u0435\u0440. \u041E\u0442\u043A\u0440\u043E\u0439 \u043F\u043E\u0438\u0441\u043A \u0434\u043B\u044F \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438.";
     };
     direct.onclick = () => {
       localStorage.removeItem(KP_RELAY);
       drawRoute();
+      check2.focus();
     };
     drawRoute();
   }
@@ -3177,7 +3185,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
   }
 
   // update.js
-  var version = "1.8.1";
+  var version = "1.8.2";
   var newer = (v) => {
     const current2 = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current2[i]).find((n) => n !== 0);

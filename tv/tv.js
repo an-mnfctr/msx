@@ -41,6 +41,9 @@
     const items = [...root.querySelectorAll('button:enabled,summary,input:enabled,select:enabled,a[href],[tabindex]')]
       .filter(el => el.tabIndex>=0 && visible(el))
     if (!items.includes(current)) return select(items[0])
+    if (key==='ArrowUp' && current.closest('.myTabs')) return select($('[data-mine=sources]'))
+    if (key==='ArrowDown' && current.matches('[data-mine=sources][aria-pressed=true]')) return select($('.kpRelay summary'))
+    if (key==='ArrowDown' && current.matches('.kpRelay[open] summary')) return select($('.kpRelay button[type=submit]'))
     if (current.matches('header button') && key==='ArrowDown') {
       const first=$('.hero .primary,.filters summary,.myTabs [aria-pressed=true],main input[type=search]')
       if (first) return select(first)
