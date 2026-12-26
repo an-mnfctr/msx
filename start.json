@@ -1,0 +1,6 @@
+{
+  "name": "Мой кинотеатр",
+  "version": "1.0.0",
+  "parameter": "content:https://an-mnfctr.github.io/msx/home.json",
+  "welcome": "none"
+}
