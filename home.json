@@ -1,26 +1,30 @@
 {
   "type": "pages",
   "headline": "Мой кинотеатр",
-  "items": [
+  "pages": [
     {
-      "type": "separate",
-      "layout": "2,1,4,4",
-      "title": "GetsTV",
-      "alignment": "center",
-      "image": "https://an-mnfctr.github.io/msx/getstv.jpg",
-      "imageFiller": "fit",
-      "color": "#202022",
-      "action": "link:https://getstv.com/app/"
-    },
-    {
-      "type": "separate",
-      "layout": "6,1,4,4",
-      "title": "Кинопаб",
-      "alignment": "center",
-      "image": "https://an-mnfctr.github.io/msx/kinopub.png",
-      "imageFiller": "fit",
-      "color": "#1c202b",
-      "action": "menu:request:interaction:init@https://osmaevrsh.github.io/msx/app/index.html"
+      "items": [
+        {
+          "type": "separate",
+          "layout": "2,1,4,4",
+          "title": "GetsTV",
+          "alignment": "center",
+          "image": "https://an-mnfctr.github.io/msx/getstv.jpg",
+          "imageFiller": "fit",
+          "color": "#202022",
+          "action": "link:https://getstv.com/app/"
+        },
+        {
+          "type": "separate",
+          "layout": "6,1,4,4",
+          "title": "Кинопаб",
+          "alignment": "center",
+          "image": "https://an-mnfctr.github.io/msx/kinopub.png",
+          "imageFiller": "fit",
+          "color": "#1c202b",
+          "action": "menu:request:interaction:init@https://osmaevrsh.github.io/msx/app/index.html"
+        }
+      ]
     }
   ]
 }
