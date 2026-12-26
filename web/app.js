@@ -1,6 +1,6 @@
 (() => {
   // frame-web-src/update.js
-  var version = "1.1.0";
+  var version = "1.1.1";
   var newer = (v) => {
     const current = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current[i]).find((n) => n !== 0);

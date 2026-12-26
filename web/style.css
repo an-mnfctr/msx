@@ -224,3 +224,10 @@ dialog:has(.description) .description{padding-bottom:calc(44px + env(safe-area-i
 #health output,#health pre{display:block;color:#cdd0da;font:14px/1.6 system-ui;user-select:text;white-space:pre-wrap;overflow-wrap:anywhere}
 #health pre{max-height:260px;overflow:auto;padding-bottom:16px;font-variant-numeric:tabular-nums}
 #health button{font-size:13px;margin:12px 8px 0 0;padding:12px 15px}
+
+/* Keep the keyboard ring inside the rounded header, clear of the chevron. */
+#health summary{margin-inline:-20px;padding-inline:20px;gap:14px;border-radius:18px}
+#health summary:after{flex:none}
+#trip summary{border-radius:18px}
+#health summary:focus,#trip summary:focus,.filters summary:focus{outline:none}
+#health summary:focus-visible,#trip summary:focus-visible,.filters summary:focus-visible{outline:2px solid #fff;outline-offset:-3px}
