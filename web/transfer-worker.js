@@ -112,15 +112,17 @@
       control2.lanes = 0;
     }
     async function receive() {
-      var _a2, _b2, _c2;
+      var _a2, _b2, _c2, _d2, _e;
       signal.throwIfAborted();
       const offset = bytes - tail.length;
       if (ahead.length && ahead[0].offset !== offset) discard();
-      const end = ((_a2 = ahead[0]) == null ? void 0 : _a2.end) ?? (bounded && total && stalls !== 2 ? Math.min(total, bytes + Math.ceil(span / 2 ** Math.min(3, attempts))) - 1 : null);
+      const back = adaptive && bounded && total && bytes > 8 * 1048576 && !ahead.length && (stalls === 1 || stalls === 2) ? (stalls === 1 ? 2 : 8) * 1048576 : 0;
+      const end = back ? Math.min(total, bytes + 1048576) - 1 : ((_a2 = ahead[0]) == null ? void 0 : _a2.end) ?? (bounded && total && stalls !== 2 ? Math.min(total, bytes + Math.ceil(span / 2 ** Math.min(3, attempts))) - 1 : null);
       const replay = control2.replay && bytes > 0;
       control2.replay = false;
       if (replay) discard();
-      const current = replay ? request(0, null) : ahead.shift() || request(offset, end);
+      const current = replay ? request(0, null) : ahead.shift() || request(back ? bytes - back : offset, end);
+      if (back) (_b2 = control2.report) == null ? void 0 : _b2.call(control2, "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0443\u0447\u0430\u0441\u0442\u043E\u043A \u0441 " + ((bytes - back) / 1048576).toFixed(1) + " \u041C\u0411 \xB7 \u043F\u0435\u0440\u0435\u043A\u0440\u044B\u0442\u0438\u0435 " + back / 1048576 + " \u041C\u0411");
       control2.lanes = 1 + ahead.length;
       const abort = () => {
         current.abort();
@@ -128,6 +130,8 @@
       };
       control2.reconnect = abort;
       signal.addEventListener("abort", abort, { once: true });
+      const replayTarget = bytes;
+      let replayCursor;
       let reader, timer, phase = "network";
       let timedOut = false;
       const arm = () => {
@@ -165,10 +169,11 @@
           fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043E\u0442\u043A\u043B\u043E\u043D\u0438\u043B \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D.", true);
         }
         if (![200, 206].includes(r.status)) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u0432\u0438\u0434\u0435\u043E \u0432\u0435\u0440\u043D\u0443\u043B HTTP " + r.status + ".", [401, 403, 408, 410, 429].includes(r.status) || r.status >= 500);
+        if (current.offset > 0 && bytes > 8 * 1048576 && r.status === 200) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u043E\u0438\u0433\u043D\u043E\u0440\u0438\u0440\u043E\u0432\u0430\u043B \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D. \u041F\u043E\u0432\u0442\u043E\u0440 \u0432\u0441\u0435\u0433\u043E \u0444\u0430\u0439\u043B\u0430 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D.", true);
         if (!r.body || !r.url.startsWith("https:")) fail("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D \u0437\u0430\u0449\u0438\u0449\u0451\u043D\u043D\u044B\u0439 \u0432\u0438\u0434\u0435\u043E\u043F\u043E\u0442\u043E\u043A.");
         if (/text\/html|json|mpegurl/i.test(r.headers.get("content-type") || "")) fail("\u0412\u043C\u0435\u0441\u0442\u043E MP4 \u0441\u0435\u0440\u0432\u0435\u0440 \u0432\u0435\u0440\u043D\u0443\u043B \u0434\u0440\u0443\u0433\u043E\u0439 \u0444\u043E\u0440\u043C\u0430\u0442.");
-        const node = (_b2 = new URL(r.url).hostname.match(/\.(ams|msk)-static-\d+\.cdntogo\.net$/i)) == null ? void 0 : _b2[1];
-        (_c2 = control2.report) == null ? void 0 : _c2.call(control2, "HTTP " + r.status + " \xB7 " + headerMs + " \u043C\u0441 \u0434\u043E \u043E\u0442\u0432\u0435\u0442\u0430" + (node ? " \xB7 \u0443\u0437\u0435\u043B " + node.toUpperCase() : ""));
+        const node = (_c2 = new URL(r.url).hostname.match(/\.(ams|msk)-static-\d+\.cdntogo\.net$/i)) == null ? void 0 : _c2[1];
+        (_d2 = control2.report) == null ? void 0 : _d2.call(control2, "HTTP " + r.status + " \xB7 " + headerMs + " \u043C\u0441 \u0434\u043E \u043E\u0442\u0432\u0435\u0442\u0430" + (node ? " \xB7 \u0443\u0437\u0435\u043B " + node.toUpperCase() : ""));
         const range = r.headers.get("content-range");
         const parsed = range == null ? void 0 : range.match(/^bytes (\d+)-(\d+)\/(\d+)$/i);
         const len = Number(r.headers.get("content-length")) || 0;
@@ -211,6 +216,7 @@
             }
           }
           cursor += value.length;
+          if (replay) replayCursor = cursor;
           if (pos === value.length) continue;
           const chunk = value.subarray(pos);
           if (!verified) {
@@ -237,6 +243,8 @@
         if (!verified || bytes === resume || expected && bytes < expected) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0435\u0440\u0432\u0430\u043B \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443.", true);
       } catch (e) {
         discard();
+        if (replay && typeof replayCursor === "number" && bytes === replayTarget && !signal.aborted && !control2.hold && !control2.restart)
+          (_e = control2.report) == null ? void 0 : _e.call(control2, "\u041F\u043E\u0432\u0442\u043E\u0440\u043D\u043E \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E " + (replayCursor / 1048576).toFixed(1) + " \u0438\u0437 " + (replayTarget / 1048576).toFixed(1) + " \u041C\u0411");
         if (signal.aborted || e.reason || phase === "disk") throw e;
         if (total && bytes === total && verified) return;
         if (timedOut) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u0432\u0438\u0434\u0435\u043E \u043D\u0435 \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u0434\u0430\u043D\u043D\u044B\u0435.", true);
