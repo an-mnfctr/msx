@@ -393,12 +393,80 @@
     }
     return out;
   }
+  var SETTING_KEYS = ["supportSsl", "supportHevc", "supportHdr", "support4k", "mixedPlaylist"];
+  function parseDeviceInfo(x) {
+    var _a;
+    const root = obj(x);
+    const d = isObj(root.device) ? root.device : root;
+    const s = obj(d.settings);
+    const settings2 = {};
+    for (const k of SETTING_KEYS) {
+      const v = s[k];
+      settings2[k] = bool01(isObj(v) ? v.value : v);
+    }
+    const out = { id: num(d.id), title: str(d.title), hardware: str(d.hardware), software: str(d.software), settings: settings2 };
+    const sel = (k) => objs(obj(s[k]).value).find((x2) => num(x2.selected) === 1);
+    const loc = sel("serverLocation");
+    if (loc !== void 0) out.location = { id: num(loc.id), label: str(loc.label) };
+    put(out, "streaming", optNum((_a = sel("streamingType")) == null ? void 0 : _a.id));
+    return out;
+  }
   function parseBookmarkFolder(x) {
     const o = obj(x);
     return { id: num(o.id), title: str(o.title), count: num(o.count) };
   }
   function parseItems(x, parse) {
     return objs(obj(x).items).map((v) => parse(v)).filter((v) => v.id > 0);
+  }
+
+  // frame-web-src/device.js
+  async function settings(api2, root, refresh) {
+    let d;
+    async function read() {
+      const raw = await api2.get("/device/info");
+      const s = (raw.device || raw).settings || {};
+      const info = parseDeviceInfo(raw);
+      if (!info.id || !("support4k" in s) || !("supportHevc" in s)) throw Error();
+      info.keys = Object.keys(info.settings).filter((k) => k in s);
+      return info;
+    }
+    function paint() {
+      const active = d.settings.support4k;
+      root.innerHTML = "<strong>\u041A\u0438\u043D\u043E\u043F\u0430\u0431 \xB7 \u042D\u0442\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E</strong><p>\u0415\u0441\u043B\u0438 4\u041A \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E, \u043F\u0440\u043E\u0432\u0435\u0440\u044C \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u0438 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0443 HEVC \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435.</p>";
+      for (const [k, name] of [["support4k", "4K"], ["supportHevc", "HEVC"]]) {
+        const b = document.createElement("button");
+        b.textContent = name + " \xB7 " + (d.settings[k] ? "\u0412\u043A\u043B" : "\u0412\u044B\u043A\u043B");
+        b.setAttribute("aria-pressed", String(!!d.settings[k]));
+        b.onclick = async () => {
+          root.querySelectorAll("button").forEach((t) => t.disabled = true);
+          try {
+            const fresh = await read();
+            if (fresh.id !== d.id) throw Error();
+            const form = Object.fromEntries(fresh.keys.map((key) => [key, fresh.settings[key]]));
+            if (fresh.location) form.serverLocation = fresh.location.id;
+            if (fresh.streaming != null) form.streamingType = fresh.streaming;
+            form[k] = 1 - d.settings[k];
+            await api2.get("/device/" + d.id + "/settings", {}, { form });
+            d = await read();
+            paint();
+            if (d.settings[k] !== form[k]) throw Error();
+            refresh == null ? void 0 : refresh();
+          } catch {
+            root.querySelectorAll("button").forEach((t) => t.disabled = false);
+            root.querySelector("p").textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0443. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0435\u0451 \u0432 \u043B\u0438\u0447\u043D\u043E\u043C \u043A\u0430\u0431\u0438\u043D\u0435\u0442\u0435.";
+          }
+        };
+        root.append(b);
+      }
+      if (active) root.querySelector("p").textContent = "4\u041A \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u043E. \u0414\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0435 \u0432\u0435\u0440\u0441\u0438\u0438 \u0437\u0430\u0432\u0438\u0441\u044F\u0442 \u043E\u0442 \u0441\u0435\u0440\u0438\u0438, \u043A\u043E\u0434\u0435\u043A\u0430 \u0438 \u0441\u0435\u0440\u0432\u0435\u0440\u0430.";
+    }
+    root.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u2026";
+    try {
+      d = await read();
+      if (root.isConnected) paint();
+    } catch {
+      root.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C 4\u041A \u0438 HEVC. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435.";
+    }
   }
 
   // frame-web-src/download.js
@@ -657,7 +725,8 @@
     }
   }
   function account() {
-    show(box(live ? "\u041A\u0438\u043D\u043E\u043F\u0430\u0431" : "\u0412\u0445\u043E\u0434 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431", live ? "\u0417\u0430\u043A\u043B\u0430\u0434\u043A\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F \u0432 \u043F\u0430\u043F\u043A\u0435 Frame. \u0412\u044B\u0445\u043E\u0434 \u0443\u0434\u0430\u043B\u0438\u0442 \u0441\u0435\u0430\u043D\u0441 \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435." : "\u0421\u0435\u0439\u0447\u0430\u0441 \u043E\u0442\u043A\u0440\u044B\u0442 \u0434\u0435\u043C\u043E\u043A\u0430\u0442\u0430\u043B\u043E\u0433. \u0414\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430 \u0432\u043E\u0439\u0434\u0438 \u043F\u043E \u043A\u043E\u0434\u0443. \u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u043E\u0441\u0442\u0430\u043D\u0435\u0442\u0441\u044F \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 \u0434\u043E \u0432\u044B\u0445\u043E\u0434\u0430.", live ? btn("logout", "\u0412\u044B\u0439\u0442\u0438") : btn("login", "\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043A\u043E\u0434", "primary")) + tools());
+    show(box(live ? "\u041A\u0438\u043D\u043E\u043F\u0430\u0431" : "\u0412\u0445\u043E\u0434 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431", live ? "\u0417\u0430\u043A\u043B\u0430\u0434\u043A\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F \u0432 \u043F\u0430\u043F\u043A\u0435 Frame. \u0412\u044B\u0445\u043E\u0434 \u0443\u0434\u0430\u043B\u0438\u0442 \u0441\u0435\u0430\u043D\u0441 \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435." : "\u0421\u0435\u0439\u0447\u0430\u0441 \u043E\u0442\u043A\u0440\u044B\u0442 \u0434\u0435\u043C\u043E\u043A\u0430\u0442\u0430\u043B\u043E\u0433. \u0414\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430 \u0432\u043E\u0439\u0434\u0438 \u043F\u043E \u043A\u043E\u0434\u0443. \u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u043E\u0441\u0442\u0430\u043D\u0435\u0442\u0441\u044F \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 \u0434\u043E \u0432\u044B\u0445\u043E\u0434\u0430.", live ? btn("logout", "\u0412\u044B\u0439\u0442\u0438") : btn("login", "\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043A\u043E\u0434", "primary")) + (live ? '<div class="device"></div>' : "") + tools());
+    if (live) settings(api, $(".device"));
   }
   async function login() {
     const n = show(box("\u0412\u0445\u043E\u0434", "\u0417\u0430\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0435\u043C \u043A\u043E\u0434\u2026"));
@@ -742,82 +811,343 @@
       if (n === task) show(box("\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438", "\u041A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437."));
     }
   }
+  function sources(files) {
+    return files.map((f) => {
+      const hls = secure(f.urls.hls) || secure(f.urls.hls4) || secure(f.urls.hls2), direct = secure(f.urls.http);
+      const height = Math.max(f.h, parseInt(f.quality) || 0, f.w >= 3800 || /4k|uhd/i.test(f.quality) ? 2160 : 0);
+      return { hls, direct, label: [height >= 2160 ? "4K \xB7 2160p" : f.quality || f.h + "p", f.codec.toUpperCase()].join(" "), height };
+    }).filter((f) => f.hls || f.direct).sort((a, b) => b.height - a.height);
+  }
   async function start(id, u) {
     const n = show(box("\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u0432\u0438\u0434\u0435\u043E", ""));
     try {
       if (!u) throw Error();
-      const { files } = parseMediaLinks(await api.get("/items/media-links", { mid: u.id }));
+      const links = async () => parseMediaLinks(await api.get("/items/media-links", { mid: u.id }));
+      const media = await links();
       if (n !== task) return;
-      const options = files.map((f) => {
-        const hls = secure(f.urls.hls4) || secure(f.urls.hls2) || secure(f.urls.hls), direct = secure(f.urls.http);
-        return { hls, direct, label: [f.quality || f.h + "p", f.codec].join(" "), height: f.h || parseInt(f.quality) || 0 };
-      }).filter((f) => f.hls || f.direct).sort((a, b) => b.height - a.height);
+      const options = sources(media.files);
       if (!options.length) throw Error();
+      const x = items.get(id);
       player(options, u.watching.status === 1 ? 0 : u.watching.time, (time) => api.get("/watching/marktime", { id, video: u.number, time, ...u.snumber ? { season: u.snumber } : {} }).catch(() => {
-      }));
+      }), null, {
+        title: (x == null ? void 0 : x.title) || u.title,
+        sub: u.snumber ? "\u0421\u0435\u0437\u043E\u043D " + u.snumber + " \xB7 \u0421\u0435\u0440\u0438\u044F " + u.number : "",
+        audios: u.audios,
+        subtitles: media.subtitles.length ? media.subtitles : u.subtitles,
+        links
+      });
     } catch {
       if (n === task) show(box("\u0412\u0438\u0434\u0435\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0441\u0441\u044B\u043B\u043A\u0443. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043F\u043E\u0434\u043F\u0438\u0441\u043A\u0443 \u0438 \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u0432\u0438\u0434\u0435\u043E\u0441\u0435\u0440\u0432\u0435\u0440\u0443."));
     }
   }
-  function player(options, time, save, file) {
-    show(`<video controls playsinline></video><div class="box"><select aria-label="\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E">${options.map((f, i) => `<option value="${i}">${esc(f.label)}</option>`).join("")}</select> <select aria-label="\u0417\u0432\u0443\u043A" hidden></select><p id="error"></p></div>`, true);
-    const v = $("video"), quality = $("select"), audio = $("[aria-label=\u0417\u0432\u0443\u043A]");
+  function player(options, time, save, file, info = {}) {
+    var _a, _b;
+    const icons = {
+      play: "M7 4L20 12 7 20Z",
+      pause: "M8 5V19M16 5V19",
+      back: "M3 4v6h6M3 10a9 9 0 1 1 2 8",
+      forward: "M21 4v6h-6M21 10a9 9 0 1 0-2 8",
+      full: "M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15",
+      sound: "M3 9h4l5-4v14l-5-4H3ZM16 8q4 4 0 8M19 5q7 7 0 14",
+      mute: "M3 9h4l5-4v14l-5-4H3ZM16 9l6 6M16 15l6-6",
+      gear: "M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M9 17v4"
+    };
+    const icon = (k) => '<svg width="23" height="23" viewBox="0 0 24 24" fill="' + (k === "play" ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="' + (k === "pause" ? 4 : 2) + '" stroke-linecap="round" stroke-linejoin="round"><path d="' + icons[k] + '"/></svg>';
+    const key = (k, t) => '<button id="p-' + k + '" aria-label="' + t + '" title="' + t + '">' + icon(k) + "</button>";
+    const pick = (k, t) => "<label>" + t + '<select id="' + k + '" aria-label="' + t + '"></select></label>';
+    const owner = show(`<div class="stage"><video playsinline tabindex="0"></video><div class="caption"></div><div class="film"><strong>${esc(info.title || (file == null ? void 0 : file.name))}</strong> ${esc(info.sub)}</div>
+ <div class="transport">${key("back", "\u041D\u0430\u0437\u0430\u0434 10 \u0441\u0435\u043A\u0443\u043D\u0434")}${key("play", "\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438")}${key("forward", "\u0412\u043F\u0435\u0440\u0451\u0434 10 \u0441\u0435\u043A\u0443\u043D\u0434")}</div>
+ <div class="control"><div class="timeline"><time id="elapsed">0:00</time><input type="range" min="0" max="100" step="0.1" value="0" aria-label="\u041F\u0435\u0440\u0435\u043C\u043E\u0442\u043A\u0430"><time id="total">\u2013:\u2013\u2013</time></div>
+ <div class="bottom">${key("sound", "\u0417\u0432\u0443\u043A")}${pick("quality", "\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E")}${pick("audio", "\u041E\u0437\u0432\u0443\u0447\u043A\u0430")}${pick("subs", "\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B")}${file ? "" : key("gear", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 4K")}${key("full", "\u041D\u0430 \u0432\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D")}</div></div>
+ <div class="device" hidden></div><div id="error" role="status"></div></div>`, true);
+    const v = $("video"), stage = $(".stage"), seek = $(".timeline input"), quality = $("#quality"), audio = $("#audio"), subs = $("#subs"), gear = $(".stage .device"), error2 = $("#error");
     if (file) {
       localURL = URL.createObjectURL(file);
       options[0].direct = localURL;
     }
-    let last = -1, ready = false;
+    let last = -1, ready = false, timeout, manual = 0, subUrl, subRequest, loadId = 0, subChoice = "off", langChoice = "", level = -1;
+    const warn = (t) => error2.textContent = t;
+    const stamp = (t) => {
+      t = Math.floor(t || 0);
+      return (t >= 3600 ? Math.floor(t / 3600) + ":" : "") + String(Math.floor(t / 60) % 60).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
+    };
+    function wake() {
+      stage.classList.remove("idle");
+      dialog.classList.remove("quiet");
+      liftCaptions();
+      clearTimeout(timeout);
+      if (!v.paused && gear.hidden) timeout = setTimeout(() => {
+        if (!v.paused && gear.hidden && !stage.querySelector("select:focus")) {
+          stage.classList.add("idle");
+          dialog.classList.add("quiet");
+          liftCaptions();
+        }
+      }, 3100);
+    }
     function persist() {
       if (ready && v.currentTime > 0 && last !== Math.floor(v.currentTime)) save(last = Math.floor(v.currentTime));
     }
-    stop = persist;
-    v.onpause = persist;
+    function clearSub() {
+      stage.querySelector(".caption").textContent = "";
+      subRequest == null ? void 0 : subRequest.abort();
+      v.querySelectorAll("track").forEach((t) => t.remove());
+      if (subUrl) URL.revokeObjectURL(subUrl);
+      subUrl = null;
+    }
+    stop = () => {
+      persist();
+      clearTimeout(timeout);
+      clearSub();
+      v.onpause = null;
+      v.onplay = null;
+      v.ontimeupdate = null;
+      v.onerror = null;
+      v.onloadedmetadata = null;
+      loadId++;
+      if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {
+      });
+    };
+    v.onpause = () => {
+      persist();
+      $("#p-play").innerHTML = icon("play");
+      $("#p-play").setAttribute("aria-label", "\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438");
+      wake();
+    };
+    v.onplay = () => {
+      $("#p-play").innerHTML = icon("pause");
+      $("#p-play").setAttribute("aria-label", "\u041F\u0430\u0443\u0437\u0430");
+      wake();
+    };
     v.ontimeupdate = () => {
+      liftCaptions();
       if (v.currentTime >= last + 20) persist();
+      $("#elapsed").textContent = stamp(v.currentTime);
+      if (Number.isFinite(v.duration) && v.duration) {
+        seek.max = v.duration;
+        seek.value = v.currentTime;
+        seek.style.setProperty("--pos", 100 * v.currentTime / v.duration + "%");
+        $("#total").textContent = stamp(v.duration);
+      }
+    };
+    seek.oninput = () => {
+      if (Number.isFinite(v.duration)) v.currentTime = +seek.value;
+    };
+    const toggle2 = () => v.paused ? v.play().catch(() => warn("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0432\u0438\u0434\u0435\u043E. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E.")) : v.pause();
+    $("#p-play").onclick = toggle2;
+    $("#p-back").onclick = () => v.currentTime = Math.max(0, v.currentTime - 10);
+    $("#p-forward").onclick = () => v.currentTime += 10;
+    $("#p-sound").onclick = () => {
+      v.muted = !v.muted;
+      $("#p-sound").innerHTML = icon(v.muted ? "mute" : "sound");
+    };
+    $("#p-full").onclick = async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else if (stage.requestFullscreen) await stage.requestFullscreen();
+        else v.webkitEnterFullscreen();
+      } catch {
+        if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+        else dialog.classList.toggle("expanded");
+      }
+    };
+    stage.onpointermove = wake;
+    stage.onfocusin = wake;
+    stage.onfocusout = wake;
+    stage.onclick = (e) => {
+      if (e.target === v && !gear.hidden) gear.hidden = true;
+      wake();
+    };
+    stage.onkeydown = (e) => {
+      wake();
+      if (e.target !== v) return;
+      if ([" ", "k", "ArrowLeft", "ArrowRight", "f"].includes(e.key)) {
+        e.preventDefault();
+        if (e.key === "f") $("#p-full").click();
+        else if (e.key.startsWith("Arrow")) v.currentTime += e.key === "ArrowRight" ? 10 : -10;
+        else toggle2();
+      }
+    };
+    function liftCaptions() {
+      for (const track of Array.from(v.textTracks || [])) {
+        if (track.mode !== "showing") continue;
+        for (const cue of Array.from(track.activeCues || [])) {
+          if (!("line" in cue) || !cue.snapToLines) continue;
+          const h = stage.querySelector(".control").offsetHeight;
+          const rows = Math.ceil((h - 24) / Math.max(14, v.clientHeight * 0.052)) + 1;
+          const target = stage.classList.contains("idle") ? -1 : -rows;
+          if (cue.line !== target) try {
+            cue.line = target;
+          } catch {
+          }
+        }
+      }
+    }
+    v.textTracks.onaddtrack = (e) => {
+      e.track.oncuechange = liftCaptions;
+    };
+    const lang = (s) => ({ ru: "\u0420\u0443\u0441\u0441\u043A\u0438\u0439", rus: "\u0420\u0443\u0441\u0441\u043A\u0438\u0439", en: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439", eng: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439", uk: "\u0423\u043A\u0440\u0430\u0438\u043D\u0441\u043A\u0438\u0439" })[s] || s;
+    const put2 = (el, rows, val) => {
+      el.replaceChildren(...rows.map(([id, t]) => new Option(t, id)));
+      if (rows.some((r) => String(r[0]) === String(val))) el.value = val;
+      el.disabled = rows.length < 2;
+    };
+    const fillQuality = () => put2(quality, options.map((f, i) => [i, file ? "\u0424\u0430\u0439\u043B" : f.label]), level);
+    const describe = (a, i) => [lang(a.lang || a.language), a.authorTitle || a.typeTitle || a.name || a.label || "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + (i + 1), a.codec].filter(Boolean).join(" \xB7 ");
+    const external = (info.subtitles || []).filter((s) => secure(s.url));
+    const nativeSubs = () => Array.from(v.textTracks || []).filter((t) => t.label !== "Frame MP4" && ["captions", "subtitles"].includes(t.kind));
+    function tracks() {
+      var _a2, _b2, _c, _d, _e;
+      const direct = /master-v1a\d+\.m3u8/.test((_a2 = options[level]) == null ? void 0 : _a2.hls) && ((_b2 = info.audios) == null ? void 0 : _b2.length);
+      const list2 = direct ? info.audios : ((_c = stream == null ? void 0 : stream.audioTracks) == null ? void 0 : _c.length) ? stream.audioTracks : Array.from(v.audioTracks || []);
+      const index = direct ? info.audios.findIndex((a) => a.index === manual) : ((_d = stream == null ? void 0 : stream.audioTracks) == null ? void 0 : _d.length) ? stream.audioTrack : list2.findIndex((a) => a.enabled);
+      put2(audio, list2.length ? list2.map((a, i) => [i, describe(a, i)]) : [[0, "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E"]], index);
+      audio.onchange = () => {
+        var _a3;
+        const i = +audio.value;
+        langChoice = audio.selectedOptions[0].text;
+        if (direct) {
+          manual = list2[i].index;
+          load(level, v.currentTime);
+        } else if ((_a3 = stream == null ? void 0 : stream.audioTracks) == null ? void 0 : _a3.length) stream.audioTrack = i;
+        else list2.forEach((a, j) => a.enabled = i === j);
+        audio.blur();
+        wake();
+      };
+      const embedded = ((_e = stream == null ? void 0 : stream.subtitleTracks) == null ? void 0 : _e.length) ? stream.subtitleTracks : nativeSubs();
+      put2(subs, [["off", embedded.length || external.length ? "\u0412\u044B\u043A\u043B" : "\u041D\u0435\u0442"], ...embedded.map((s, i) => ["i" + i, s.name || s.label || lang(s.lang || s.language) || "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + (i + 1)]), ...external.map((s, i) => ["e" + i, (lang(s.lang) || "\u0422\u0435\u043A\u0441\u0442 " + (i + 1)) + (s.forced ? " \xB7 \u0444\u043E\u0440\u0441\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0435" : "")])], subChoice);
+    }
+    async function setSub() {
+      var _a2;
+      clearSub();
+      const i = Number(subChoice.slice(1)), inside = subChoice.startsWith("i");
+      if ((_a2 = stream == null ? void 0 : stream.subtitleTracks) == null ? void 0 : _a2.length) stream.subtitleTrack = inside ? i : -1;
+      else nativeSubs().forEach((t, j) => t.mode = inside && i === j ? "showing" : "disabled");
+      if (!subChoice.startsWith("e")) return;
+      const ac = subRequest = new AbortController();
+      try {
+        const r = await fetch(external[i].url, { signal: ac.signal, credentials: "omit", referrerPolicy: "no-referrer" });
+        if (!r.ok) throw Error();
+        let text = (await r.text()).trim();
+        if (ac.signal.aborted) return;
+        if (!text.startsWith("WEBVTT")) {
+          if (!text.includes("-->")) throw Error();
+          text = "WEBVTT\n\n" + text.replace(/(\d\d:\d\d:\d\d),(\d{3})/g, "$1.$2");
+        }
+        subUrl = URL.createObjectURL(new Blob([text], { type: "text/vtt" }));
+        const t = document.createElement("track");
+        t.kind = "subtitles";
+        t.label = "Frame MP4";
+        t.src = subUrl;
+        t.default = false;
+        t.onerror = () => {
+          if (!ac.signal.aborted) warn("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044B.");
+        };
+        v.append(t);
+        const display = () => {
+          if (!ac.signal.aborted) stage.querySelector(".caption").textContent = Array.from(t.track.activeCues || []).map((c) => {
+            var _a3;
+            return ((_a3 = c.getCueAsHTML) == null ? void 0 : _a3.call(c).textContent) || c.text;
+          }).join("\n");
+        };
+        t.track.mode = "hidden";
+        t.track.addEventListener("cuechange", display);
+        t.onload = () => {
+          t.track.mode = "hidden";
+          display();
+        };
+        v.onwebkitbeginfullscreen = () => t.track.mode = "showing";
+        v.onwebkitendfullscreen = () => t.track.mode = "hidden";
+      } catch {
+        if (!ac.signal.aborted) warn("\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u0443\u044E \u0434\u043E\u0440\u043E\u0436\u043A\u0443.");
+      }
+    }
+    subs.onchange = () => {
+      subChoice = subs.value;
+      subs.blur();
+      wake();
+      setSub();
     };
     function load(i, pos) {
-      var _a;
+      var _a2;
+      const serial = ++loadId;
       ready = false;
       stream == null ? void 0 : stream.destroy();
       stream = null;
+      level = i;
+      clearSub();
+      fillQuality();
       const f = options[i];
-      audio.hidden = true;
-      $("#error").textContent = "";
+      warn("");
+      let url = f.hls;
+      if (url && manual) url = url.replace(/master-v1a\d+\.m3u8/, "master-v1a" + manual + ".m3u8");
       v.onloadedmetadata = () => {
+        if (serial !== loadId) return;
         if (pos > 0 && pos < v.duration - 3) v.currentTime = pos;
         ready = true;
+        tracks();
+        setSub();
         v.play().catch(() => {
         });
       };
       const fail = () => {
-        if ($("#error")) $("#error").textContent = "\u0412\u0438\u0434\u0435\u043E \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u043B\u043E\u0441\u044C. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0434\u0440\u0443\u0433\u043E\u0435 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u0438\u043B\u0438 \u043A\u043E\u0434\u0435\u043A.";
+        if (serial === loadId) warn("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u043E\u0435 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u0438\u043B\u0438 \u043A\u043E\u0434\u0435\u043A.");
       };
       v.onerror = fail;
-      if (f.hls && !v.canPlayType("application/vnd.apple.mpegurl") && ((_a = window.Hls) == null ? void 0 : _a.isSupported())) {
+      if (url && !v.canPlayType("application/vnd.apple.mpegurl") && ((_a2 = window.Hls) == null ? void 0 : _a2.isSupported())) {
         const h = stream = new Hls({ maxBufferLength: 25 });
         h.on(Hls.Events.ERROR, (_, d) => {
-          if (d.fatal) {
-            if (f.direct) {
+          if (serial === loadId && d.fatal) {
+            if (f.direct && (!manual || !url.includes("master-v1a"))) {
               h.destroy();
+              stream = null;
               v.src = f.direct;
             } else fail();
           }
         });
         h.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
-          audio.innerHTML = h.audioTracks.map((a, i2) => `<option value="${i2}">${esc(a.name || a.lang || i2 + 1)}</option>`).join("");
-          audio.hidden = h.audioTracks.length < 2;
+          const choice = h.audioTracks.findIndex((a, i2) => describe(a, i2) === langChoice);
           const ru = h.audioTracks.findIndex((a) => /^ru/i.test(a.lang) || /рус/i.test(a.name));
-          if (ru >= 0) h.audioTrack = ru;
-          audio.value = h.audioTrack;
-          audio.onchange = () => h.audioTrack = Number(audio.value);
+          if (choice >= 0 || ru >= 0) h.audioTrack = choice >= 0 ? choice : ru;
+          tracks();
         });
-        h.loadSource(f.hls);
+        h.on(Hls.Events.AUDIO_TRACK_SWITCHED, tracks);
+        h.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, tracks);
+        h.loadSource(url);
         h.attachMedia(v);
-      } else v.src = v.canPlayType("application/vnd.apple.mpegurl") && f.hls || f.direct || f.hls;
+      } else v.src = v.canPlayType("application/vnd.apple.mpegurl") && url || f.direct || url;
+      tracks();
       v.play().catch(() => {
       });
     }
-    quality.onchange = () => load(Number(quality.value), v.currentTime);
+    if (!file) $("#p-gear").onclick = () => {
+      gear.hidden = !gear.hidden;
+      wake();
+      if (!gear.hidden) settings(api, gear, async () => {
+        try {
+          const next = sources((await info.links()).files);
+          if (task !== owner || !next.length) return;
+          const index = next.findIndex((f) => f.label === options[level].label);
+          if (index >= 0) {
+            options = next;
+            level = index;
+            fillQuality();
+          } else {
+            options = next;
+            load(0, v.currentTime);
+          }
+          gear.querySelector("p").textContent = next.some((f) => f.height >= 2160) ? "4\u041A \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E. \u0412\u044B\u0431\u0435\u0440\u0438 \u0435\u0433\u043E \u0432 \u043C\u0435\u043D\u044E \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u0430." : "\u0421\u0435\u0440\u0432\u0438\u0441 \u043F\u043E\u043A\u0430 \u043D\u0435 \u0432\u0435\u0440\u043D\u0443\u043B 4\u041A \u0434\u043B\u044F \u044D\u0442\u043E\u0439 \u0441\u0435\u0440\u0438\u0438. \u041F\u0440\u043E\u0432\u0435\u0440\u044C HEVC \u0438 \u043E\u0442\u043A\u0440\u043E\u0439 \u0441\u0435\u0440\u0438\u044E \u0437\u0430\u043D\u043E\u0432\u043E.";
+        } catch {
+          warn("\u041E\u0442\u043A\u0440\u043E\u0439 \u0441\u0435\u0440\u0438\u044E \u0437\u0430\u043D\u043E\u0432\u043E, \u0447\u0442\u043E\u0431\u044B \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E.");
+        }
+      });
+    };
+    quality.onchange = () => {
+      quality.blur();
+      gear.hidden = true;
+      load(+quality.value, v.currentTime);
+      wake();
+    };
+    manual = ((_b = (_a = info.audios) == null ? void 0 : _a.find((a) => /^ru/i.test(a.lang))) == null ? void 0 : _b.index) || 0;
     load(0, time);
     v.focus();
   }
