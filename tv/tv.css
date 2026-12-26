@@ -1,21 +1,83 @@
 html {
-  --ring:max(3px,.32vw); --gap:max(2px,.18vw); --clearance:max(8px,.75vw);
+  --clearance:max(9px,1.15vw);
+  --lift:190ms cubic-bezier(.2,.82,.22,1);
+  --ink:#101115;
   scroll-padding-block:9vh; -webkit-text-size-adjust:100%;
 }
-/* Keep the remote cursor distinct from selection, even on a white button. */
-html body :focus:not(video), html body .card:focus>div, html body .episode:focus .still {
-  outline:var(--ring) solid #65e5ff !important;
-  outline-offset:var(--gap) !important;
-  box-shadow:0 0 0 calc(var(--ring) + var(--gap) + .09vw) #060b13 !important;
-}
-html body :is(.episode,.card):focus {
+/* The remote moves one bright surface at a time. Selection stays in place. */
+html body :focus, html body .episode .still, html body .stage .trackPick[aria-expanded=true] {
   outline:none !important;
-  box-shadow:none !important;
 }
-.description .episode[aria-pressed=true] .still, .stage .trackPick[aria-expanded=true] { outline:none }
+html body :is(button,a,summary,select,input) {
+  transition:transform var(--lift),background-color 140ms,color 140ms,box-shadow var(--lift);
+}
+html body :is(nav .active,.primary,.myTabs button[aria-pressed=true],.myTitle button[aria-pressed=true],
+  .seasons [aria-pressed=true],.providerPicker [aria-pressed=true],.searchFilters [aria-pressed=true],
+  .device button[aria-pressed=true],.stage #p-play):not(:focus) {
+  background:rgba(95,99,111,.53);
+  color:#fff;
+}
+html body :is(button:not(.episode):not(.card),a,summary,select,input:not([type=range])):focus {
+  background:#fafafa !important;
+  color:var(--ink) !important;
+  border-color:transparent;
+  box-shadow:0 .55vw 1.5vw #0006,0 .16vw .4vw #0003;
+  transform:scale(1.065);
+  text-shadow:none;
+}
+html body :is(input:not([type=range]),select):focus {
+  transform:scale(1.012); color-scheme:light; caret-color:var(--ink)
+}
+html body input:focus::placeholder { color:#585a63 }
+html body .timeline input:focus { background-size:100% .72vw; filter:drop-shadow(0 .15vw .25vw #0007) }
+html body .timeline input:focus::-webkit-slider-thumb { transform:scale(1.65) }
+html body .actions button[data-save]:focus { color:transparent !important }
+.actions .round[data-save]:focus:before,.actions .round[data-save]:focus:after { background:var(--ink) }
+.actions .round[data-save][aria-label="Убрать из Моего"]:focus:before { background:none; border-color:var(--ink) }
+html body :is(.trackPick,#episodePicker button,.description .actions button):focus :is(strong,small) { color:inherit }
+html body .logo:focus { background:transparent!important; color:#fff!important; text-shadow:0 .15vw 1vw #fff6; box-shadow:none; transform:scale(1.12) }
+html body :is(.filters details>div,#subMenu,#episodePicker,#voiceList,.device) button:focus {
+  transform:scale(1.025); box-shadow:0 .25vw .7vw #0004
+}
+html body .stage .transport button:focus { transform:scale(1.14) }
+html body :is(.actions .round,#close,.myTitle button,.stage .bottom button:not(.trackPick)):focus { transform:scale(1.12) }
+html body .stage button.trackPick:focus { transform:scale(1.045) !important }
+html body .stage .transport button:not(:focus) { background:#171921a8; color:white }
+html body .stage .transport #p-play:not(:focus) { background:#272a33c4 }
+html body .stage .bottom button:not(:focus) { background-color:#20232b99 }
+header nav { background:#101217b8; padding:.38vw; gap:.22vw }
+header nav button { color:#d5d6dc }
+html body header nav:focus-within .active:not(:focus) {
+  color:#e4e6eb; background:transparent !important
+}
+html body header nav button:focus { transform:scale(1.075) }
+header nav .active:not(:focus) { font-weight:650 }
+html body .resumeRemove {
+  opacity:0; z-index:2; border:0; top:.65vw; right:.65vw;
+  transition:opacity .15s,transform var(--lift),background-color .15s,color .15s
+}
+html body .resumeTile:focus-within .resumeRemove { opacity:1 }
+html body .resumeRemove:focus { transform:scale(1.15) }
+html body .card,html body .episode { position:relative; transform:none; background:none }
+html body .card>div,html body .episode .still {
+  transition:transform var(--lift),box-shadow var(--lift),opacity var(--lift);
+  border-radius:1vw;
+}
+html body .card:focus,html body .episode:focus { z-index:1; color:#fff }
+html body .card:focus>div,html body .episode:focus .still {
+  transform:translateY(-.22vw) scale(1.075);
+  box-shadow:0 .7vw 1.2vw #0009,0 .18vw .45vw #0005;
+}
+.line:focus-within .card:not(:focus)>div,.episodes:focus-within .episode:not(:focus) .still { opacity:.67 }
+.line:focus-within .card:not(:focus),.episodes:focus-within .episode:not(:focus) { color:#b6b8bf }
+html body .card:focus>span,html body .episode:focus strong { font-weight:700 }
+html body .card:focus>small,html body .episode:focus>span:last-child { color:#e4e6ec }
 .description .episode:not([aria-pressed=true]) .still i { display:none }
 .line, .episodes { scroll-padding-inline:3vw }
 :focus { scroll-margin:var(--clearance) }
+@media (prefers-reduced-motion:reduce) {
+  html body :is(button,a,summary,select,input),html body .card>div,html body .episode .still { transition:none }
+}
 dialog.player, dialog.player .stage {
   width:100vw; max-width:100vw; height:100vh; max-height:100vh;
   border-radius:0; margin:0; padding:0;
@@ -39,16 +101,29 @@ dialog.player, dialog.player .stage {
   header nav button[data-tab="4"] svg { display:block; width:1.9vw; height:1.9vw }
   .hero { padding-block:9vw 2.8vw }
   .hero h1 { font-size:5.7vw }
-  .hero p { font-size:1.76vw; max-width:49vw; line-height:1.32 }
+  .hero p { font-size:1.57vw; max-width:42vw; line-height:1.36; color:#e2e3e7 }
+  .hero:after { background:linear-gradient(0deg,#090a0d,transparent 39%),linear-gradient(90deg,#090a0d 0%,#090a0dcc 28%,transparent 68%) }
+  .hero .actions { gap:1.25vw }
+  .hero .actions :is(button:not(.round)) { border-radius:1vw }
+  .hero .meta { color:#d5d6db }
   .hero .meta, main small, .description small { font-size:var(--label) }
   .hero .actions, .box .actions, .tools { font-size:1.65vw }
   .actions button:not(.round) { padding:.76em 1.15em }
   .actions .round { width:4.5vw; height:4.5vw; font-size:2.4vw }
   .actions .round[data-save]:before,.actions .round[data-save]:after { height:.19vw }
   .actions .round[data-save][aria-label="Убрать из Моего"]:before { border-width:.23vw }
-  main h2 { font-size:2.45vw }
-  .line { padding-top:var(--clearance) }
-  .card:hover,.primary:hover { transform:none }
+  main h2 { font-size:2.25vw }
+  .line .card>small { color:#aeb0b7; font-weight:450 }
+  .card i,.still b { background-color:#ffffff45 }
+  .card b,.still b { background-color:#fff }
+  .description .actions { gap:1.35vw }
+  .description .actions button[data-act=download] { border-radius:1.15vw; font-size:var(--text); min-height:5.3vw }
+  .description .episodeState small { color:#afb1ba }
+  dialog:has(.description) .cover {
+    mask-image:linear-gradient(to right,transparent 1%,#000 55%),linear-gradient(to top,transparent,#000 44%)
+  }
+  .line { padding-top:1.55vw; gap:1.8vw }
+  .primary:hover { transform:none }
   .line .card .score, .myTabs i:not(:empty) { font-size:var(--label); padding:.2vw .5vw }
   .card i,.still b { height:.28vw }
   #results .line.grid { overflow:visible }
@@ -101,8 +176,8 @@ dialog.player, dialog.player .stage {
   .seasonBar button { width:3.45vw; height:3.45vw }
   .seasonBar button[data-step] { font-size:2.45vw }
   .episodes {
-    padding:var(--clearance); margin:.15vw calc(-1 * var(--clearance)) 0;
-    gap:1.35vw; scroll-padding-inline:var(--clearance)
+    padding:1.35vw var(--clearance) var(--clearance); margin:.15vw calc(-1 * var(--clearance)) 0;
+    gap:1.75vw; scroll-padding-inline:var(--clearance)
   }
   .description .episode { flex-basis:25vw; gap:.3vw }
   .episode .still { margin-bottom:.48vw; border-radius:1vw }
@@ -178,3 +253,185 @@ dialog.player, dialog.player .stage {
   .stage .bottom .trackPick { flex:1; width:auto; padding:.55vw 1vw; font-size:var(--label) }
   .stage .trackPick strong { font-size:1.64vw }
 }
+
+/* Frame TV • 16:9 */
+body{--pad:9vw;--edge:4vw;--base:#080c17;--dim:#b3b8c5;--glass:#e2ebff21;--label:1.32vw;--text:1.52vw;background:var(--base);letter-spacing:-.018em}
+header{position:fixed;inset:0 auto 0 0;width:7.5vw;z-index:10;flex-direction:column;align-items:flex-start;padding:3.1vw 1.8vw;background:linear-gradient(90deg,#080c17 12%,#080c17cf 58%,transparent);transition:width var(--lift)}
+header:focus-within{width:20.8vw;background:linear-gradient(100deg,#191c26f7,#0d0f15f7 85%);box-shadow:1vw 0 8vw #0008;backdrop-filter:blur(32px)}
+header nav{position:static;transform:none;display:flex;flex-direction:column;align-items:stretch;width:100%;border-radius:0;padding:0;gap:.45vw;background:none;backdrop-filter:none}
+header button,header .profile{position:relative;width:100%;height:3.9vw}
+header nav button,header .logo,header #account{justify-content:flex-start;gap:1.25vw;height:3.9vw;padding:0 .88vw;font-size:1.55vw;letter-spacing:-.025em;font-weight:550;white-space:nowrap;overflow:hidden}
+header svg,header nav button[data-tab="4"] svg{display:block;width:2.08vw;height:2.08vw;flex:none}
+header nav button:last-child span{display:block}
+header button span{opacity:0;transition:opacity .15s}
+header:focus-within button span{opacity:1}
+header .logo{font-size:2.6vw;font-weight:650;letter-spacing:-.07em;padding:0 .3vw;gap:.7vw}
+header .logo svg{width:3.2vw;height:3.2vw;color:#0c0d12;background:#fafafa;border-radius:.9vw;padding:.56vw}
+header nav button{color:#a6aab5}
+html body header nav .active:not(:focus){background:#ffffff24;color:#fff}
+html body header nav button:focus,html body header #account:focus{transform:scale(1.035)}
+header #account{padding:0 0 0 4.2vw;background:transparent;backdrop-filter:none}
+header .profile svg{position:absolute;left:.35vw;top:.35vw;width:3.2vw;height:3.2vw;border-radius:50%;background:linear-gradient(130deg,#a1bedb,#455a77);padding:.56vw;z-index:1;pointer-events:none}
+header:not(:focus-within) #account{font-size:0;padding:0}
+main{transition:filter var(--lift)}
+header:focus-within ~ main{filter:brightness(.62)}
+header:focus-within ~ main .hero>div{transform:translateX(15vw)}
+.hero{padding:4vw var(--edge) 3vw var(--pad);min-height:32vw}
+.hero img,.feature img,dialog:has(.description) .cover{position:absolute;inset:0 0 auto auto;width:76%;height:43vw;object-fit:cover;object-position:50% 38%;max-height:none;mask-image:none;-webkit-mask-image:none}
+.hero:after,.feature:after,dialog:has(.description) #body:before{content:'';position:absolute;inset:0 0 auto 0;height:43vw;background:linear-gradient(0deg,var(--base) 3%,#080c17f5 10%,#080c1785 28%,transparent 55%),linear-gradient(90deg,var(--base) 24%,#080c17e0 32%,#080c1770 51%,transparent 72%)}
+.hero>div{transition:transform var(--lift);position:relative}
+.hero h1,.description.tvSheet>h2,.feature strong{font-size:5.1vw;letter-spacing:-.055em;font-weight:700;max-width:49vw;line-height:1.04;text-shadow:0 .25vw 1.5vw #0003}
+.hero h1.long,.description.tvSheet>h2.long{font-size:3.85vw}
+.hero .meta,.description.tvSheet>small,.feature small{display:block;margin:1.1vw 0;color:#d0d5df;font-size:1.36vw;font-weight:550;line-height:1.3;white-space:pre-wrap;max-width:41vw}
+.hero p,.synopsis,.feature p{font-size:1.49vw;max-width:39vw;line-height:1.36;color:#e3e5ec;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 .12vw .6vw #0008}
+.hero .actions,.description.tvSheet .actions{gap:1.2vw;margin-top:1.9vw}
+.hero .actions button,.description.tvSheet .actions button{background:var(--glass);backdrop-filter:blur(22px)}
+.hero .actions button:not(.round),.hero .actions .round{border-radius:4vw;font-size:1.55vw;height:4.15vw;min-width:4.15vw}
+.hero .actions .primary{padding:0 1.9vw;gap:.72vw}
+.hero .actions .primary:before{content:'';width:1.24vw;height:1.45vw;background:currentColor;clip-path:polygon(5% 0,96% 50%,5% 100%);border-radius:.32vw}
+.hero .actions .tvInfo,.hero .actions .round{padding:0;width:4.15vw}
+.tvInfo svg,.tvSheet [data-act=download] svg{width:2.1vw;height:2.1vw}
+html body .hero .actions .primary:not(:focus),html body .tvSheet .actions .primary:not(:focus){background:#ffffff46}
+main:not(.page)>:not(.hero){position:relative}
+main h2,.seasonBar strong,.description .seasonBar>strong{font-size:1.99vw;font-weight:650;letter-spacing:-.035em;margin-bottom:0}
+.line{padding:1.26vw var(--edge) 2.2vw var(--pad);gap:1.5vw;scroll-padding-left:var(--pad);scroll-snap-type:none}
+.line>.card,.line>.resumeTile{flex-basis:23.6vw}
+.line .card span{font-size:1.5vw;font-weight:600;letter-spacing:-.025em;margin:.78vw 0 .22vw}
+.line .card>small{font-size:1.3vw;color:var(--dim);line-height:1.3}
+html body .card>div,html body .episode .still{border-radius:.92vw}
+html body .card:focus>div,html body .episode:focus .still{transform:scale(1.06) translateY(-.1vw)}
+.card i{bottom:6%;height:.3vw}
+html body .resumeRemove{width:2.5vw;height:2.5vw;background:#0009}
+.resumeRemove:before,.resumeRemove:after{width:1.1vw}
+.page{padding-top:3.5vw;min-height:100vh;background:radial-gradient(ellipse at 68% -32%,#232c3c,transparent 58%)}
+.page h2{margin-top:0;font-size:2.25vw}
+.page>h2,.page .myTitle h2{font-size:3vw;letter-spacing:-.048em}
+.page>h2{position:relative;z-index:1;max-width:24vw}
+.page .filters{justify-content:flex-end;margin:-3.6vw 0 0 32vw;padding:0 var(--edge) 0 0;gap:.9vw}
+.filters summary,.filters .extraToggle,.myTitle button{padding:.92vw 1.42vw;min-height:3.55vw;border-radius:5vw;background:#282c36bf;backdrop-filter:blur(28px);font-size:1.37vw}
+.filters details:last-child>div{left:auto;right:0}
+.filters details>div,.stage #subMenu,.stage #episodePicker,.stage .device,#voiceList:not([hidden]){background:#1b1e27ed;backdrop-filter:blur(35px);border:0;border-radius:1.6vw;padding:.76vw;box-shadow:0 .75vw 3.2vw #0006}
+.filters details>div button,.stage #subMenu button,.stage #episodePicker button{border-radius:.96vw}
+.catalogExtras:not([hidden]){margin:1vw var(--edge) 1vw var(--pad);position:relative;z-index:1}
+.feature{padding:0 var(--edge) 1.8vw var(--pad);min-height:18.9vw;display:flex;flex-direction:column;justify-content:flex-end}
+.feature img,.feature:after{height:33.5vw;object-position:50% 36%;pointer-events:none}
+.feature:after{background:linear-gradient(0deg,var(--base) 0%,#080c17b3 22%,transparent 58%,#080c1754),linear-gradient(90deg,var(--base) 25%,#080c17d4 36%,transparent 70%)}
+.feature strong,.feature p,.feature small{position:relative;z-index:1}
+.feature strong{font-size:4.1vw}
+.feature small{margin:.8vw 0}
+.feature p{font-size:1.42vw;-webkit-line-clamp:2}
+.page .line.grid{position:relative;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:2vw;overflow:visible}
+.page .line.grid .card>small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.myTitle,.searchTools,.myTabs{margin-right:var(--edge);margin-bottom:2vw}
+.myTabs{border-radius:5vw;background:var(--glass);padding:.38vw;max-width:46vw}
+.myTabs button{padding:.8vw 0}
+.page input[type=search]{margin:0 var(--edge) 1.7vw var(--pad);width:calc(100% - var(--edge) - var(--pad));border-radius:5vw;padding:1.22vw 2vw;font-size:1.9vw}
+.page .searchTools{margin-top:0}
+.page #results h2{margin-top:1.3vw}
+dialog:has(.description){background:var(--base)}
+dialog:has(.description) #body:before{z-index:1;pointer-events:none}
+dialog:has(.description) .box.description{padding:5.5vw 5vw 6vw;z-index:2}
+dialog:has(.description) .cover{width:74vw;height:42vw}
+dialog:has(.description) #body:before{background:linear-gradient(0deg,var(--base) 3%,#080c17cf 18%,transparent 49%),linear-gradient(90deg,var(--base) 26%,#080c17cc 36%,transparent 68%)}
+.description.tvSheet .actions :is([data-act=go],#voices):not([hidden]){border-radius:1.2vw;padding:.6vw 1.8vw;min-height:4.85vw;line-height:1.16}
+.description.tvSheet .actions small{font-size:1.2vw;font-weight:500;line-height:1.35;opacity:.85}
+.description.tvSheet .actions button[data-act=download],.description.tvSheet .actions .round{border-radius:50%;height:4.25vw;min-height:0;width:4.25vw;padding:0}
+.description.tvSheet .chapters{margin-top:3.6vw}
+.tvSheet .episode{flex-basis:22vw}
+.tvSheet .episodes{padding-top:1.2vw;gap:1.52vw}
+.tvSheet .episode .still{margin-bottom:.55vw}
+.tvSheet .episode strong{font-size:1.52vw}
+.tvSheet .episode span:last-child{font-size:1.33vw;color:#bdc1ca}
+.tvSheet .episodeState{margin-top:1vw}
+.tvSheet .episodeState button{font-size:1.3vw;min-height:3vw;padding:.7vw 1.35vw}
+.tvSheet .episodeState small{color:#a0a6b0;font-size:1.22vw}
+header nav button:not(:last-child) svg{display:block}
+header nav button svg{margin-left:.04vw}
+html body header nav button:not(.card):focus{transform:scale(1.025)}
+
+
+body{overflow-x:hidden}
+.description.tvSheet .episodeState{margin-top:3.1vw}
+
+.page #results button:not(.card){font-size:1.32vw}
+.page .myTitle button[data-mine=sources]{padding:0 1.65vw;font-size:1.4vw}
+.page .myTitle{gap:1vw}
+.page:has(input[type=search])::before{content:'Поиск';display:block;margin:0 0 1.9vw var(--pad);font-size:3vw;font-weight:650;letter-spacing:-.04em}
+.page input[type=search]{font-size:1.6vw;background:#ffffff16}
+/* Keep the subject of the frame clear. */
+.stage .control{background:linear-gradient(transparent,#07091199 31%,#070910ec 72%);padding:11vw 4vw 2.45vw;height:23vw;display:flex;flex-direction:column;justify-content:flex-end;pointer-events:none}
+.stage .control>*{pointer-events:auto}
+.stage .film{padding:2.55vw 4vw;background:linear-gradient(#0006,transparent);height:10vw;z-index:1}
+.stage .film #toCard,.stage #p-episodes,dialog.player #close{height:3.65vw;background:#10101866;backdrop-filter:blur(24px);top:2.55vw;font-size:1.4vw}
+dialog.player #close{right:4vw;width:3.65vw;font-size:0}
+.stage #p-episodes{right:8.6vw}
+.stage #episodePicker{top:7vw;right:8.6vw}
+.stage .nowPlaying{position:absolute;top:40.45vw;left:4vw;max-width:34vw;color:#e3e5e9;font-size:1.42vw;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage .nowPlaying strong{font-size:2.45vw;display:block;letter-spacing:-.035em;text-overflow:ellipsis;overflow:hidden}
+.stage .transport{z-index:2;top:auto;bottom:10.45vw;left:50%;transform:translateX(-50%);gap:1.15vw}
+.stage .transport button{width:4.15vw;height:4.15vw}
+.stage .transport svg{width:2.63vw;height:2.63vw}
+.stage .transport button:not(#p-play):after{font-size:.92vw}
+.stage .transport #p-play{height:5vw;width:5vw}
+.stage .transport #p-play svg{height:2.75vw;width:2.75vw}
+html body .stage .transport button:not(:focus),html body .stage .transport #p-play:not(:focus){background:#ffffff21}
+.stage .tvEpisodes{position:absolute;right:4vw;bottom:11vw;gap:.9vw;margin:0;max-width:38vw;align-items:center}
+.stage .tvEpisodes button{background:#ffffff24;font-size:1.32vw;padding:0 1.18vw;height:3.55vw;min-width:0;max-width:18vw}
+.stage .timeline{margin:0 0 1vw;height:2.35vw;font-size:1.27vw;gap:1vw}
+.stage .timeline input{background-size:100% .34vw}
+.stage .timeline input::-webkit-slider-thumb{height:.97vw;width:.97vw}
+.stage .bottom{height:4.12vw;gap:1.3vw;justify-content:center}
+html body .stage .bottom button:not(:focus){background:#ffffff18;color:#f5f5f7}
+.stage .bottom button:not(.trackPick){width:4.05vw;height:4.05vw}
+.stage .bottom svg{width:2.08vw;height:2.08vw}
+.stage .bottom .trackPick{display:flex;flex:0 1 auto;gap:.84vw;align-items:center;justify-content:center;padding:.5vw 1.54vw;max-width:26vw;font-size:0;height:4vw;border-radius:4vw}
+.stage .bottom .trackPick svg{flex:none}
+.stage .trackPick strong{font-size:1.37vw;font-weight:550;letter-spacing:-.012em;padding:0}
+.stage .bottom .trackPick:after{display:none}
+.stage .bottom .trackPick:disabled{opacity:.68}
+.stage:not(.idle) .caption:not(:empty){bottom:31%}
+.stage .device{bottom:8vw;right:4vw}
+.stage #subMenu{width:26vw}
+.stage .playPrompt{top:16%;right:4vw}
+.stage .tvEpisodes button[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){header,header button span,main,.hero>div,main:not(.page)>:not(.hero){transition:none}}
+html:has(header:focus-within){overflow-x:clip}
+header:focus-within ~ main:not(.page){overflow:clip}
+header:focus-within ~ main:not(.page)>:not(.hero){transform:none;padding-left:15vw}
+header:focus-within ~ main:not(.page)>:not(.hero) .line{padding-right:0}
+header:focus-within ~ main:not(.page)>:not(.hero) h2{margin-right:0}
+@font-face{font-family:Onest;src:url('fonts/files/onest-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:Onest;src:url('fonts/files/onest-cyrillic-wght-normal.woff2') format('woff2');font-weight:100 900;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;font-display:swap}
+body{font-family:Onest,"Segoe UI",sans-serif;font-weight:450;line-height:1.22;color:#f4f6fa}
+header .logo svg{padding:.32vw;background:none;color:white;border-radius:0}
+header .logo{font-weight:650;letter-spacing:-.06em}
+header nav button,header #account{font-weight:530;letter-spacing:-.02em}
+.hero .meta{display:flex;gap:1.15vw;flex-wrap:wrap;font-weight:500;line-height:1.1;margin:.9vw 0}
+.hero .meta span+span{color:#bdc4d2}
+.hero .actions .primary{min-height:4.7vw;height:auto;padding:.6vw 1.65vw;gap:1vw}
+.hero .primary span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.16;font-weight:650}
+.hero .primary span small{font-size:1.22vw;line-height:1.3;font-weight:480;color:inherit;opacity:.81;margin-top:.1vw}
+.hero .actions button.primary:not(.round){border-radius:1.2vw}
+.hero .actions .tvInfo,.hero .actions button.round{width:3.95vw;height:3.95vw}
+.hero .actions{margin-top:1.6vw}
+.hero h1,.description.tvSheet>h2,.feature strong{font-weight:670;letter-spacing:-.043em}
+.hero p,.synopsis,.feature p{font-size:1.46vw;line-height:1.37;letter-spacing:-.014em;text-wrap:pretty}
+.line .card span{font-weight:580;letter-spacing:-.022em}
+.hero{padding-top:2.9vw}
+header:focus-within ~ main .hero>div{transform:translateX(14vw)}
+header:focus-within ~ main:not(.page)>:not(.hero){padding-left:14vw}
+.stage .nowPlaying{top:auto;position:fixed;bottom:10.55vw}
+.stage .tvEpisodes button{letter-spacing:-.022em;font-weight:560}
+.stage .trackPick strong{font-size:1.33vw;font-weight:550}
+.stage .nowPlaying strong{font-weight:620;letter-spacing:-.04em}
+html body header:focus-within .logo:focus svg{background:white;color:var(--base);border-radius:.7vw}
+.filters details[open] summary{background:#242730d9}
+.tvSheet .episode .still em,.tvSheet .episode .still small{font-family:Onest,sans-serif}
+.tvSheet .episode .still em{font-weight:550;letter-spacing:-.05em;color:#e0e6f4}
+.tvSheet .episode .still small{font-size:1.13vw}
+.tvSheet .episode .still:has(img) em{visibility:hidden}
+.tvSheet .episode strong{font-weight:600}
+.stage .bottom .trackPick:disabled{opacity:.83}
+.stage .bottom .trackPick{max-width:28vw}
+.stage .bottom .trackPick svg{min-width:2vw}
+.stage .nowPlaying{white-space:nowrap;line-height:1.34}

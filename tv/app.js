@@ -3326,7 +3326,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
   }
 
   // update.js
-  var version = "1.8.5";
+  var version = "1.8.6";
   var newer = (v) => {
     const current2 = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current2[i]).find((n) => n !== 0);
@@ -5069,14 +5069,16 @@ const sessionStorage = tvStorage(window.sessionStorage);
   var box = (title, text2, buttons = "") => `<div class="box"><h2>${esc(title)}</h2><p>${esc(text2)}</p><div class="actions">${buttons}</div></div>`;
   var btn = (a, t, c = "") => `<button class="${c}" data-act="${a}">${t}</button>`;
   var meta = (x) => [validRating(x.kpRating) ? "\u041A\u041F " + x.kpRating.toFixed(1) : validRating(x.imdbRating) ? "IMDb " + x.imdbRating.toFixed(1) : "", x.year, x.genre, x.info].filter(Boolean).map(esc).join("\u3000\xB7\u3000");
-  function row(title, list3, grid = false, pairs = null) {
+  function row(title, list3, grid = false, pairs = null, inlineSource = false) {
     if (!list3.length) return "";
     return `<section>${title ? "<h2>" + esc(title) + "</h2>" : ""}<div class="line ${grid ? "grid" : ""}">${list3.map((x, index) => {
       var _a;
       const pair = pairs == null ? void 0 : pairs[index];
       const source = pair ? pair.kp && pair.gets ? "\u041A\u0438\u043D\u043E\u043F\u0430\u0431 \xB7 GetsTV" : pair.gets ? "GetsTV" : "\u041A\u0438\u043D\u043E\u043F\u0430\u0431" : "";
+      const info = x.info || [x.year, x.genre].filter(Boolean).join(" \xB7 ");
+      const caption = inlineSource ? [source, info].filter(Boolean).join(" \xB7 ") : info;
       if ((!pair || pair.kp) && !((_a = items.get(x.id)) == null ? void 0 : _a.resume)) items.set(x.id, x);
-      return `<button class="card" ${pair ? 'data-match="' + index + '"' : 'data-detail="' + x.id + '"'}><div>${pair && !x.img ? '<div class="missingPoster">Frame</div>' : `<picture><source media="(max-width: 650px)" srcset="${esc(x.poster || x.img)}"><img loading="lazy" src="${esc(x.img)}" alt=""></picture>`}${rating(x)}${x.pct ? `<i><b style="width:${Math.min(x.pct, 100)}%"></b></i>` : ""}</div><span>${esc(x.title)}</span>${source ? '<small class="sourceName">' + source + "</small>" : ""}<small>${esc(x.info || [x.year, x.genre].filter(Boolean).join(" \xB7 "))}</small></button>`;
+      return `<button class="card" data-summary="${esc([x.year,x.genre,x.info].filter(Boolean).join(" · "))}" data-plot="${esc(x.plot)}" ${pair ? 'data-match="' + index + '"' : 'data-detail="' + x.id + '"'}><div>${pair && !x.img ? '<div class="missingPoster">Frame</div>' : `<picture><source media="(max-width: 650px)" srcset="${esc(x.poster || x.img)}"><img loading="lazy" src="${esc(x.img)}" alt=""></picture>`}${rating(x)}${x.pct ? `<i><b style="width:${Math.min(x.pct, 100)}%"></b></i>` : ""}</div><span>${esc(x.title)}</span>${source && !inlineSource ? '<small class="sourceName">' + source + "</small>" : ""}<small>${esc(caption)}</small></button>`;
     }).join("")}</div></section>`;
   }
   var saveButton = (x) => `<button class="round" data-save="${x.id}" aria-label="${saved.has(x.id) ? "\u0423\u0431\u0440\u0430\u0442\u044C \u0438\u0437 \u041C\u043E\u0435\u0433\u043E" : "\u0412 \u041C\u043E\u0451"}">${saved.has(x.id) ? "\u2713" : "+"}</button>`;
@@ -5499,7 +5501,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
     });
     const visible2 = pairs.map((p) => p.kp && (!p.gets || section2 !== "recent" || p.kp.at >= p.gets.at) ? p.kp : p.gets);
     const template = document.createElement("template");
-    template.innerHTML = row(title, visible2, grid, pairs);
+    template.innerHTML = row(title, visible2, grid, pairs, true);
     template.content.querySelectorAll("[data-match]").forEach((el, i) => {
       const pair = pairs[i];
       if (pair.kp) items.set(pair.kp.id, pair.kp);
@@ -6244,7 +6246,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
       });
       if (ready && !rows.some(([id]) => id === subChoice)) subChoice = "off";
       subs.disabled = rows.length === 1;
-      subs.querySelector("strong").textContent = subs.disabled ? "\u041D\u0435\u0442 \u0440\u0443\u0441\u0441\u043A\u0438\u0445" : ((_f = rows.find((r) => r[0] === subChoice)) == null ? void 0 : _f[1]) || "\u0412\u044B\u043A\u043B";
+      subs.querySelector("strong").textContent = subs.disabled ? "Нет русских субтитров" : ((_f = rows.find((r) => r[0] === subChoice)) == null ? void 0 : _f[1]) || "\u0412\u044B\u043A\u043B";
       subs.rows = rows;
       subs.value = subChoice;
       if (!menu.hidden && anchor === subs) paintMenu();
