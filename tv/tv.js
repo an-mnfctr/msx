@@ -43,6 +43,7 @@
     if (!items.includes(current)) return select(items[0])
     if (key==='ArrowUp' && current.closest('.myTabs')) return select($('[data-mine=sources]'))
     if (key==='ArrowDown' && current.matches('[data-mine=sources][aria-pressed=true]')) return select($('.kpRelay summary'))
+    if (key==='ArrowDown' && current.matches('.kpRelay:not([open]) summary')) return select($('#sourceConnect:not([hidden]),#sourceLogout:not([hidden])'))
     if (key==='ArrowDown' && current.matches('.kpRelay[open] summary')) return select($('.kpRelay button[type=submit]'))
     if (current.matches('header button') && key==='ArrowDown') {
       const first=$('.hero .primary,.filters summary,.myTabs [aria-pressed=true],main input[type=search]')

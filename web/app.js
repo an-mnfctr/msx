@@ -496,6 +496,7 @@
   var SERVER = "frame.getstv.server";
   var DEVICE = "frame.getstv.device";
   var PREFERRED = "frame.sources.preferred";
+  var GETS_DEFAULT = "https://gets.tastysender.ru";
   var expired = "\u0421\u0435\u0430\u043D\u0441 GetsTV \u0438\u0441\u0442\u0451\u043A. \u0412\u043E\u0439\u0434\u0438 \u0441\u043D\u043E\u0432\u0430 \u0432 \xAB\u041C\u043E\u0451 \u2192 \u0418\u0441\u0442\u043E\u0447\u043D\u0438\u043A\u0438\xBB.";
   function server(value) {
     const invalid = Error("\u0423\u043A\u0430\u0436\u0438 \u0430\u0434\u0440\u0435\u0441 \u0441\u0435\u0440\u0432\u0435\u0440\u0430 \u0441 https:// \u0431\u0435\u0437 \u043F\u0443\u0442\u0438, \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u043E\u0432 \u0438 \u043F\u0430\u0440\u043E\u043B\u044F.");
@@ -593,7 +594,7 @@
  <button id="sourceLogout" hidden>\u041E\u0442\u043A\u043B\u044E\u0447\u0438\u0442\u044C</button></div>
  <form id="sourceSetup" hidden>
  <label>\u0421\u0435\u0440\u0432\u0435\u0440 Frame<input id="sourceOrigin" type="url" autocomplete="off" placeholder="https://frame.example.org" required></label>
- <small>\u041D\u0443\u0436\u0435\u043D \u0441\u043E\u0431\u0441\u0442\u0432\u0435\u043D\u043D\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 Frame \u0434\u043B\u044F \u0441\u0432\u044F\u0437\u0438 \u0441 GetsTV. \u0423\u043A\u0430\u0437\u044B\u0432\u0430\u0439 \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043E\u0432\u0435\u0440\u0435\u043D\u043D\u044B\u0439 \u0430\u0434\u0440\u0435\u0441.</small>
+ <small>\u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0430\u0434\u0440\u0435\u0441 \u043F\u0435\u0440\u0435\u0434 \u0432\u0445\u043E\u0434\u043E\u043C. \u0423\u043A\u0430\u0437\u044B\u0432\u0430\u0439 \u0442\u043E\u043B\u044C\u043A\u043E \u0441\u0435\u0440\u0432\u0435\u0440, \u043A\u043E\u0442\u043E\u0440\u043E\u043C\u0443 \u0434\u043E\u0432\u0435\u0440\u044F\u0435\u0448\u044C.</small>
  <button type="submit">\u0414\u0430\u043B\u0435\u0435</button>
  </form>
  <form id="sourceLogin" method="post" hidden>
@@ -633,20 +634,21 @@
       localStorage.setItem(PREFERRED, preferred2.value);
       changed();
     };
-    function chooseServer() {
+    function chooseServer(edit = false) {
       login2.reset();
       login2.hidden = true;
       setup.hidden = false;
       connect.setAttribute("aria-expanded", "true");
       connect.textContent = "\u041E\u0442\u043C\u0435\u043D\u0430";
       notice2.textContent = "";
-      address.focus();
+      const target = edit ? address : setup.querySelector("button");
+      target.focus();
     }
-    find("#sourceBack").onclick = chooseServer;
+    find("#sourceBack").onclick = () => chooseServer(true);
     connect.onclick = () => {
       notice2.textContent = "";
       if (!setup.hidden || !login2.hidden) return draw2();
-      address.value = localStorage.getItem(SERVER) || "";
+      address.value = localStorage.getItem(SERVER) || GETS_DEFAULT;
       chooseServer();
     };
     setup.onsubmit = (e) => {
@@ -3151,7 +3153,7 @@
   }
 
   // update.js
-  var version = "1.8.2";
+  var version = "1.8.3";
   var newer = (v) => {
     const current2 = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current2[i]).find((n) => n !== 0);
