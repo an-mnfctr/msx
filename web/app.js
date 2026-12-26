@@ -485,37 +485,138 @@
     const part = u.snumber ? "S" + u.snumber + "E" + u.number : "\u0427\u0430\u0441\u0442\u044C " + u.number;
     return [clean(title) || "Frame", part, clean(f.quality || f.h + "p"), clean(f.codec || "")].filter(Boolean).join(" - ") + ".mp4";
   }
-  async function writeMP4(url, handle, signal, progress) {
-    const r = await fetch(url, { signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
-    if (r.status !== 200 || !r.body || !r.url.startsWith("https:")) throw Error();
-    const total = Number(r.headers.get("content-length")) || 0;
-    const reader = r.body.getReader();
-    let file, bytes = 0, header = new Uint8Array(12), verified = false;
+  function fail(message, retry = false) {
+    throw Object.assign(new Error(message), { reason: message, retry });
+  }
+  function delay2(ms, signal) {
+    return new Promise((resolve, reject) => {
+      const abort = () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      };
+      const timer = setTimeout(() => {
+        signal.removeEventListener("abort", abort);
+        resolve();
+      }, ms);
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    });
+  }
+  async function writeMP4(url, handle, signal, progress, refresh, wait = delay2) {
+    const file = await handle.createWritable();
+    let bytes = 0, total = 0, tag = "", tail = new Uint8Array(), attempts = 0, verified = false;
+    const header = new Uint8Array(12), windowSize = 65536;
+    function remember(chunk) {
+      if (chunk.length >= windowSize) tail = chunk.slice(-windowSize);
+      else {
+        const next = new Uint8Array(Math.min(windowSize, tail.length + chunk.length));
+        next.set(tail.subarray(Math.max(0, tail.length + chunk.length - windowSize)));
+        next.set(chunk, next.length - chunk.length);
+        tail = next;
+      }
+    }
+    async function receive() {
+      const connection = new AbortController();
+      const abort = () => connection.abort();
+      signal.addEventListener("abort", abort, { once: true });
+      const offset = bytes - tail.length;
+      let reader, timer, phase = "network";
+      const arm = () => {
+        clearTimeout(timer);
+        timer = setTimeout(abort, 45e3);
+      };
+      try {
+        signal.throwIfAborted();
+        arm();
+        const r = await fetch(url, { headers: offset ? { Range: "bytes=" + offset + "-" } : {}, signal: connection.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
+        clearTimeout(timer);
+        if (![200, 206].includes(r.status)) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u0432\u0438\u0434\u0435\u043E \u0432\u0435\u0440\u043D\u0443\u043B HTTP " + r.status + ".", [401, 403, 408, 410, 429].includes(r.status) || r.status >= 500);
+        if (!r.body || !r.url.startsWith("https:")) fail("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D \u0437\u0430\u0449\u0438\u0449\u0451\u043D\u043D\u044B\u0439 \u0432\u0438\u0434\u0435\u043E\u043F\u043E\u0442\u043E\u043A.");
+        if (/text\/html|json|mpegurl/i.test(r.headers.get("content-type") || "")) fail("\u0412\u043C\u0435\u0441\u0442\u043E MP4 \u0441\u0435\u0440\u0432\u0435\u0440 \u0432\u0435\u0440\u043D\u0443\u043B \u0434\u0440\u0443\u0433\u043E\u0439 \u0444\u043E\u0440\u043C\u0430\u0442.");
+        const range = r.headers.get("content-range");
+        const parsed = range == null ? void 0 : range.match(/^bytes (\d+)-(\d+)\/(\d+)$/i);
+        const len = Number(r.headers.get("content-length")) || 0;
+        const start2 = r.status === 206 ? offset : 0;
+        if (r.status === 206 && range && (!parsed || +parsed[1] !== start2 || +parsed[2] < start2 || len && +parsed[2] + 1 - start2 !== len)) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u043D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D \u0444\u0430\u0439\u043B\u0430.");
+        const size = parsed ? +parsed[3] : len ? len + start2 : 0;
+        const etag = r.headers.get("etag");
+        if (total && size && size !== total || etag && tag && etag !== tag) fail("\u0412\u0435\u0440\u0441\u0438\u044F \u0444\u0430\u0439\u043B\u0430 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0430\u0441\u044C. \u0412\u044B\u0431\u0435\u0440\u0438 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u0437\u0430\u043D\u043E\u0432\u043E.");
+        total = total || size;
+        tag = tag || etag;
+        if (bytes && !total) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043D\u0435 \u0441\u043E\u043E\u0431\u0449\u0438\u043B \u0440\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u0434\u043B\u044F \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438 \u0434\u043E\u043A\u0430\u0447\u043A\u0438.");
+        let cursor = start2;
+        const resume = bytes;
+        if (resume && start2 === 0) progress(bytes, total, "\u0421\u0432\u0435\u0440\u044F\u0435\u043C \u0443\u0436\u0435 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043D\u0443\u044E \u0447\u0430\u0441\u0442\u044C\u2026");
+        reader = r.body.getReader();
+        for (; ; ) {
+          arm();
+          const { done, value } = await reader.read();
+          clearTimeout(timer);
+          signal.throwIfAborted();
+          if (done) break;
+          let pos = 0;
+          if (cursor < resume) {
+            pos = Math.min(value.length, resume - cursor);
+            for (let i = Math.max(0, offset - cursor); i < pos; i++) {
+              if (value[i] !== tail[cursor + i - offset]) fail("\u0427\u0430\u0441\u0442\u0438 \u0432\u0438\u0434\u0435\u043E \u043D\u0435 \u0441\u043E\u0432\u043F\u0430\u043B\u0438. \u0417\u0430\u043F\u0438\u0441\u044C \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.");
+            }
+          }
+          cursor += value.length;
+          if (pos === value.length) continue;
+          const chunk = value.subarray(pos);
+          if (!verified) {
+            header.set(chunk.subarray(0, 12 - bytes), bytes);
+            if (bytes + chunk.length >= 12) {
+              if (String.fromCharCode(...header.slice(4, 8)) !== "ftyp") fail("\u041E\u0442\u0432\u0435\u0442 \u0441\u0435\u0440\u0432\u0435\u0440\u0430 \u043D\u0435 \u043F\u043E\u0445\u043E\u0436 \u043D\u0430 MP4.");
+              verified = true;
+            }
+          }
+          if (total && bytes + chunk.length > total) fail("\u0420\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u043E\u0442\u043B\u0438\u0447\u0430\u0435\u0442\u0441\u044F \u043E\u0442 \u043E\u0436\u0438\u0434\u0430\u0435\u043C\u043E\u0433\u043E.");
+          phase = "disk";
+          await file.write(chunk);
+          remember(chunk);
+          bytes += chunk.length;
+          progress(bytes, total, "");
+          phase = "network";
+        }
+        if (!verified || bytes === resume || total && bytes < total) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0435\u0440\u0432\u0430\u043B \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443.", true);
+      } catch (e) {
+        if (signal.aborted || e.reason || phase === "disk") throw e;
+        fail(bytes ? "\u0421\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u0435 \u0441 \u0432\u0438\u0434\u0435\u043E\u0441\u0435\u0440\u0432\u0435\u0440\u043E\u043C \u043F\u0440\u0435\u0440\u0432\u0430\u043B\u043E\u0441\u044C." : "\u0411\u0440\u0430\u0443\u0437\u0435\u0440 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B \u0444\u0430\u0439\u043B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u0435\u0442\u044C \u0438\u043B\u0438 \u043E\u0442\u043A\u0440\u043E\u0439 \u043F\u0440\u044F\u043C\u0443\u044E \u0441\u0441\u044B\u043B\u043A\u0443.", true);
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", abort);
+        abort();
+        reader == null ? void 0 : reader.cancel().catch(() => {
+        });
+      }
+    }
     try {
-      file = await handle.createWritable();
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (!verified) {
-          header.set(value.subarray(0, 12 - bytes), bytes);
-          if (bytes + value.length >= 12) {
-            if (String.fromCharCode(...header.slice(4, 8)) !== "ftyp") throw Error();
-            verified = true;
+      for (; ; ) {
+        const before = bytes;
+        try {
+          await receive();
+          break;
+        } catch (e) {
+          if (signal.aborted || !e.retry) throw e;
+          if (bytes - before >= 1048576) attempts = 0;
+          if (++attempts > 5) throw e;
+          progress(bytes, total, "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u043C \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u0435 \xB7 " + attempts + "/5");
+          await wait(1e3 * 2 ** (attempts - 1), signal);
+          if (refresh && (attempts === 2 || /HTTP (401|403|410)/.test(e.reason))) {
+            try {
+              url = await refresh() || url;
+            } catch {
+            }
           }
         }
-        await file.write(value);
-        bytes += value.length;
-        progress(bytes, total);
       }
-      if (!verified || signal.aborted || total && bytes !== total) throw Error();
+      signal.throwIfAborted();
       await file.close();
     } catch (e) {
-      await (file == null ? void 0 : file.abort().catch(() => {
-      }));
-      throw e;
-    } finally {
-      await reader.cancel().catch(() => {
+      await file.abort().catch(() => {
       });
+      throw e;
     }
   }
 
@@ -1089,10 +1190,10 @@
         v.play().catch(() => {
         });
       };
-      const fail = () => {
+      const fail2 = () => {
         if (serial === loadId) warn("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u043E\u0435 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u0438\u043B\u0438 \u043A\u043E\u0434\u0435\u043A.");
       };
-      v.onerror = fail;
+      v.onerror = fail2;
       if (url && !v.canPlayType("application/vnd.apple.mpegurl") && ((_a2 = window.Hls) == null ? void 0 : _a2.isSupported())) {
         const h = stream = new Hls({ maxBufferLength: 25 });
         h.on(Hls.Events.ERROR, (_, d) => {
@@ -1101,7 +1202,7 @@
               h.destroy();
               stream = null;
               v.src = f.direct;
-            } else fail();
+            } else fail2();
           }
         });
         h.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
@@ -1258,12 +1359,13 @@
         }
         const android = location.hostname === "appassets.androidplatform.net";
         const picker = !android && typeof window.showSaveFilePicker === "function";
-        panel.innerHTML = '<strong>\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C MP4</strong><p>\u0412 \u0444\u0430\u0439\u043B\u0435 \u043E\u0441\u0442\u0430\u043D\u0443\u0442\u0441\u044F \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0435 \u0437\u0432\u0443\u043A\u043E\u0432\u044B\u0435 \u0434\u043E\u0440\u043E\u0436\u043A\u0438. \u041F\u0435\u0440\u0435\u0434 \u043F\u043E\u0435\u0437\u0434\u043A\u043E\u0439 \u043F\u0440\u043E\u0432\u0435\u0440\u044C \u043E\u0437\u0432\u0443\u0447\u043A\u0443.</p><div class="actions"></div><p role="status"></p>';
+        panel.innerHTML = '<strong>\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C MP4</strong><p>\u0412 \u0444\u0430\u0439\u043B\u0435 \u043E\u0441\u0442\u0430\u043D\u0443\u0442\u0441\u044F \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0435 \u0437\u0432\u0443\u043A\u043E\u0432\u044B\u0435 \u0434\u043E\u0440\u043E\u0436\u043A\u0438. \u041D\u0435 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0439 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0443 \u0434\u043E \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u0437\u0430\u043F\u0438\u0441\u0438.</p><div class="actions"></div><p role="status"></p>';
         const actions = panel.querySelector(".actions"), status = panel.querySelector("[role=status]");
         const tip = "\u0415\u0441\u043B\u0438 \u043E\u0442\u043A\u0440\u044B\u043B\u043E\u0441\u044C \u0432\u0438\u0434\u0435\u043E, \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439 \u043C\u0435\u043D\u044E \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430. \u041D\u0430 iPhone \u0432\u044B\u0431\u0435\u0440\u0438 \xAB\u041F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F\xBB \u2192 \xAB\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0432 \u0424\u0430\u0439\u043B\u044B\xBB \u2192 \xAB\u041D\u0430 iPhone\xBB.";
         if (!picker && !android) status.textContent = tip;
         for (const f of files) {
-          const url = f.urls.http, name = filename(x.title, u, f);
+          let url = f.urls.http;
+          const name = filename(x.title, u, f);
           const link = document.createElement("a");
           link.textContent = [f.quality || f.h + "p", f.codec].filter(Boolean).join(" \xB7 ");
           link.href = url;
@@ -1282,20 +1384,31 @@
             cancel.dataset.act = "cancel";
             cancel.textContent = "\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C";
             cancel.onclick = () => ac.abort();
+            status.textContent = "";
             busy(true);
             actions.hidden = true;
             panel.append(cancel);
             try {
               const handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "\u0412\u0438\u0434\u0435\u043E MP4", accept: { "video/mp4": [".mp4"] } }] });
               status.textContent = "\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u2026 \u041D\u0435 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0439 \u043E\u043A\u043D\u043E.";
-              await writeMP4(url, handle, ac.signal, (bytes, total) => {
-                status.textContent = "\u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043E " + (bytes / 1048576).toFixed(1) + " \u041C\u0411" + (total ? " \xB7 " + Math.floor(100 * bytes / total) + "%" : "");
-              });
+              const refresh = async () => {
+                const data = await api.get("/items/media-links", { mid: u.id }, { signal: ac.signal });
+                const fresh = mp4Files(parseMediaLinks(data).files).find((v) => v.file === f.file && v.quality === f.quality && v.codec === f.codec && v.h === f.h && v.w === f.w);
+                if (fresh) {
+                  url = fresh.urls.http;
+                  link.href = url;
+                }
+                return url;
+              };
+              await writeMP4(url, handle, ac.signal, (bytes, total, msg) => {
+                status.textContent = (msg ? msg + " \xB7 " : "") + "\u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043E " + (bytes / 1048576).toFixed(1) + " \u041C\u0411" + (total ? " \xB7 " + Math.floor(100 * bytes / total) + "%" : "");
+              }, refresh);
               status.textContent = "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u043E \u0432 \xAB" + handle.name + "\xBB. \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0444\u0430\u0439\u043B \u043C\u043E\u0436\u043D\u043E \u0447\u0435\u0440\u0435\u0437 \xAB\u041C\u043E\u0451\xBB.";
             } catch (err) {
-              if (ac.signal.aborted || err.name === "AbortError") status.textContent = "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u043E.";
+              if (ac.signal.aborted || err.name === "AbortError" && status.textContent === "") status.textContent = "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u043E.";
               else {
-                status.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u0444\u0430\u0439\u043B. " + tip;
+                const reason = err.reason || { QuotaExceededError: "\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u043C\u0435\u0441\u0442\u0430 \u043D\u0430 \u0434\u0438\u0441\u043A\u0435.", NotAllowedError: "\u041D\u0435\u0442 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F \u043D\u0430 \u0437\u0430\u043F\u0438\u0441\u044C.", NotFoundError: "\u041F\u0430\u043F\u043A\u0430 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430." }[err.name] || "\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u043F\u0438\u0441\u0438 \u043D\u0430 \u0434\u0438\u0441\u043A (" + err.name + ").";
+                status.textContent = reason + " \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \xAB\u041E\u0442\u043A\u0440\u044B\u0442\u044C MP4\xBB \u2192 \u043C\u0435\u043D\u044E \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430 \u2192 \xAB\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0432\u0438\u0434\u0435\u043E \u043A\u0430\u043A\u2026\xBB. ";
                 const fallback = link.cloneNode(true);
                 fallback.textContent = "\u041E\u0442\u043A\u0440\u044B\u0442\u044C MP4";
                 status.append(" ", fallback);
