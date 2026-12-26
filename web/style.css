@@ -231,8 +231,33 @@ dialog:has(.description) .description{padding-bottom:calc(44px + env(safe-area-i
 #trip summary{border-radius:18px}
 #health summary:focus,#trip summary:focus,.filters summary:focus{outline:none}
 #health summary:focus-visible,#trip summary:focus-visible,.filters summary:focus-visible{outline:2px solid #fff;outline-offset:-3px}
-.hlsPicker {background:#23262e;border-radius:18px;margin:0 0 20px}
-.hlsPicker summary {cursor:pointer;padding:16px 18px;font-weight:650;border-radius:18px}
-.hlsPicker summary:focus-visible {outline:2px solid white;outline-offset:-2px}
-.hlsPicker .batch {padding:0 16px 16px}
-.hlsPicker .batch [hidden]{display:none}
+.myTitle,.myTabs{display:flex;align-items:center;margin:0 var(--pad) 18px;gap:8px}
+.myTitle h2{margin:0 auto 0 0;font-size:clamp(28px,3vw,42px)}
+.myTitle button{display:grid;place-items:center;width:42px;height:42px;padding:0}
+.myTitle svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+.myTabs{border-radius:24px;padding:4px;background:#1a1b20;max-width:480px;gap:0;margin-bottom:24px}
+.myTabs button{background:transparent;flex:1;padding:12px 0;font-size:clamp(13px,3.55vw,16px);color:#c3c4cc}
+.myTabs i:not(:empty){font:inherit;font-size:11px;color:white;background:#f03561;border-radius:20px;margin-left:4px;padding:2px 5px}
+.page [data-mine][aria-pressed=true]{background:#fafafa;color:#121217}
+[data-pane][hidden],.batch details[hidden]{display:none}
+.downloads>.batch:first-child{margin:0;padding:0;border:0}
+.batch details{border-bottom:1px solid #ffffff15}
+.batch summary,.directSave summary{display:flex;gap:14px;cursor:pointer;align-items:center;padding:15px 4px;font-weight:600;list-style:none;border-radius:12px;font-size:16px}
+.batch summary::-webkit-details-marker,.directSave summary::-webkit-details-marker{display:none}
+.batch summary span{margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:450;color:#c5c6cf}
+.batch summary:after,.directSave summary:after{content:'';width:7px;height:7px;flex:none;margin-right:5px;border:solid #c5c6cf;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.batch details[open] summary:after,.directSave[open] summary:after{transform:rotate(135deg)}
+.downloads summary:focus-visible{outline:2px solid white;outline-offset:-2px}
+.batchQuality,.batchAudio{display:grid;gap:4px;max-height:230px;overflow:auto;padding:4px 0 10px}
+.batchQuality button,.batchAudio button{border-radius:11px;text-align:left;background:transparent;overflow-wrap:anywhere}
+.batch button[aria-pressed=true]{background:#ffffff19;color:white}
+.batch button[aria-pressed=true]:after{content:'✓';float:right}
+.batch .batchFoot{border:0;margin:16px 0 0;padding:0}
+.batchFoot small{color:#babcc6;font-size:13px}
+.directSave summary{font-size:13px;color:#b9bac3;font-weight:500;justify-content:center;padding:15px 0 0;gap:8px}
+.directSave summary:after{width:5px;height:5px}
+@media(max-width:650px){.batch summary{font-size:15px}.batchFoot>div{width:100%;text-align:center}.batchFoot button{min-height:45px}}
+.description .downloads{max-width:680px}
+.batchQuality button,.batchAudio button{justify-content:space-between}
+#copies small a{padding:5px 9px}
+.myTabs button{gap:0}
