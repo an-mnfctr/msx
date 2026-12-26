@@ -415,6 +415,10 @@
     const o = obj(x);
     return { id: num(o.id), title: str(o.title), count: num(o.count) };
   }
+  function parseGenre(x) {
+    const o = obj(x);
+    return { id: num(o.id), title: str(o.title) };
+  }
   function parseItems(x, parse) {
     return objs(obj(x).items).map((v) => parse(v)).filter((v) => v.id > 0);
   }
@@ -723,22 +727,132 @@
   }
   var box = (title, text, buttons = "") => `<div class="box"><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="actions">${buttons}</div></div>`;
   var btn = (a, t, c = "") => `<button class="${c}" data-act="${a}">${t}</button>`;
-  var meta = (x) => [x.year, x.genre, x.info].filter(Boolean).map(esc).join("\u3000\xB7\u3000");
+  var meta = (x) => [validRating(x.kpRating) ? "\u041A\u041F " + x.kpRating.toFixed(1) : validRating(x.imdbRating) ? "IMDb " + x.imdbRating.toFixed(1) : "", x.year, x.genre, x.info].filter(Boolean).map(esc).join("\u3000\xB7\u3000");
   function row(title, list2, grid = false) {
     if (!list2.length) return "";
-    return `<section><h2>${esc(title)}</h2><div class="line ${grid ? "grid" : ""}">${list2.map((x) => {
+    return `<section>${title ? "<h2>" + esc(title) + "</h2>" : ""}<div class="line ${grid ? "grid" : ""}">${list2.map((x) => {
       var _a;
       if (!((_a = items.get(x.id)) == null ? void 0 : _a.resume)) items.set(x.id, x);
-      return `<button class="card" data-detail="${x.id}"><div><picture><source media="(max-width: 650px)" srcset="${esc(x.poster || x.img)}"><img loading="lazy" src="${esc(x.img)}" alt=""></picture>${x.pct ? `<i><b style="width:${Math.min(x.pct, 100)}%"></b></i>` : ""}</div><span>${esc(x.title)}</span><small>${esc(x.info || [x.year, x.genre].filter(Boolean).join(" \xB7 "))}</small></button>`;
+      return `<button class="card" data-detail="${x.id}"><div><picture><source media="(max-width: 650px)" srcset="${esc(x.poster || x.img)}"><img loading="lazy" src="${esc(x.img)}" alt=""></picture>${rating(x)}${x.pct ? `<i><b style="width:${Math.min(x.pct, 100)}%"></b></i>` : ""}</div><span>${esc(x.title)}</span><small>${esc(x.info || [x.year, x.genre].filter(Boolean).join(" \xB7 "))}</small></button>`;
     }).join("")}</div></section>`;
   }
   var saveButton = (x) => `<button class="round" data-save="${x.id}" aria-label="${saved.has(x.id) ? "\u0423\u0431\u0440\u0430\u0442\u044C \u0438\u0437 \u041C\u043E\u0435\u0433\u043E" : "\u0412 \u041C\u043E\u0451"}">${saved.has(x.id) ? "\u2713" : "+"}</button>`;
   function hero(x) {
-    items.set(x.id, x);
-    return `<section class="hero"><img src="${esc(x.img)}" alt=""><div><h1>${esc(x.title)}</h1><div class="meta">${meta(x)}</div><p>${esc(x.plot)}</p><div class="actions"><button class="primary" data-play="${x.id}">\u25B6\u3000${x.pct ? "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C" : "\u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C"}</button><button data-detail="${x.id}" class="detail"><span>\u24D8</span> \u041F\u043E\u0434\u0440\u043E\u0431\u043D\u0435\u0435</button>${saveButton(x)}</div></div></section>`;
+    var _a;
+    if (!((_a = items.get(x.id)) == null ? void 0 : _a.resume)) items.set(x.id, x);
+    return `<section class="hero"><img src="${esc(x.img)}" alt=""><div><h1>${esc(x.title)}</h1><div class="meta">${meta(x)}</div><p>${esc(x.plot)}</p><div class="actions"><button class="primary" data-play="${x.id}">\u25B6\u3000${x.pct ? "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C" : "\u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C"}</button><button data-detail="${x.id}" class="detail"><span>\u24D8</span> ${live && x.type === "serial" ? "\u041F\u043E\u0434\u0440\u043E\u0431\u043D\u0435\u0435 \u0438 \u0441\u0435\u0440\u0438\u0438" : "\u041F\u043E\u0434\u0440\u043E\u0431\u043D\u0435\u0435"}</button>${saveButton(x)}</div></div></section>`;
   }
   var list = async (path, params = {}) => parsePage(await api.get(path, { perpage: 32, ...params }), parseListItem).items.map(normalize);
-  var history = async () => parseHistory(await api.get("/history", { perpage: 24 })).map(({ item, media, time }) => ({ ...normalize(item), resume: media.id, time, pct: media.duration ? 100 * time / media.duration : 0, info: media.snumber ? `\u0421\u0435\u0437\u043E\u043D ${media.snumber} \xB7 \u0421\u0435\u0440\u0438\u044F ${media.number}` : "" }));
+  var sorts = [["-updated", "\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F"], ["-created", "\u0414\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u0438\u044F"], ["-views", "\u041F\u043E\u043F\u0443\u043B\u044F\u0440\u043D\u043E\u0435"], ["-year", "\u041F\u043E \u0433\u043E\u0434\u0430\u043C"], ["-kinopoisk_rating", "\u0420\u0435\u0439\u0442\u0438\u043D\u0433 \u041A\u0438\u043D\u043E\u043F\u043E\u0438\u0441\u043A\u0430"], ["-imdb_rating", "\u0420\u0435\u0439\u0442\u0438\u043D\u0433 IMDb"]];
+  var filters = { movie: { sort: "-updated", genre: "" }, serial: { sort: "-updated", genre: "" } };
+  var validRating = (r) => r > 0 && r <= 10;
+  function rating(x) {
+    const imdb = page < 3 && page > 0 && filters[page === 1 ? "movie" : "serial"].sort === "-imdb_rating";
+    const pairs = [["\u041A\u041F", x.kpRating], ["IMDb", x.imdbRating]];
+    const r = (imdb ? pairs.reverse() : pairs).find(([, v]) => validRating(v));
+    return r ? '<em class="score">' + r[0] + " " + r[1].toFixed(1) + "</em>" : "";
+  }
+  async function catalog(type, n) {
+    const f = filters[type], title = type === "movie" ? "\u0424\u0438\u043B\u044C\u043C\u044B" : "\u0421\u0435\u0440\u0438\u0430\u043B\u044B";
+    let genres = [], number = 1, total = 1, data = [];
+    async function fetchPage(p) {
+      if (!live) {
+        const all = demos.filter((x) => x.type === type);
+        genres = [...new Set(all.map((x) => x.genre))].map((title2) => ({ id: title2, title: title2 }));
+        const result = all.filter((x) => !f.genre || x.genre === f.genre);
+        return f.sort === "-year" ? result.sort((a, b) => b.year - a.year) : result;
+      }
+      const response = await api.get("/items", { type, sort: f.sort, ...f.genre ? { genre: f.genre } : {}, page: p, perpage: 32 });
+      const parsed = parsePage(response, parseListItem);
+      total = parsed.pagination.total;
+      return parsed.items.map(normalize);
+    }
+    const [rows, lookup] = await Promise.all([fetchPage(1), live ? api.get("/genres", { type }).catch(() => null) : null]);
+    if (n !== run) return;
+    data = rows;
+    if (live) {
+      genres = parseItems(lookup || {}, parseGenre).filter((g) => g.id && g.title);
+      if (!genres.length) genres = [...new Map(rows.flatMap((x) => x.genres).filter((g) => g.id).map((g) => [g.id, g])).values()];
+    }
+    const groups = { genre: [["", "\u0412\u0441\u0435 \u0436\u0430\u043D\u0440\u044B"], ...genres.map((g) => [String(g.id), g.title])], sort: live ? sorts : [["-updated", "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E"], ["-year", "\u041F\u043E \u0433\u043E\u0434\u0430\u043C"]] };
+    function control(key, label) {
+      var _a;
+      const options = groups[key];
+      return `<details><summary>${label} \xB7 ${esc(((_a = options.find(([id]) => id === f[key])) == null ? void 0 : _a[1]) || "\u0412\u044B\u0431\u0440\u0430\u043D\u043E")}</summary><div>${options.map(([id, text]) => `<button data-filter="${key}" value="${esc(id)}" aria-pressed="${id === f[key]}">${esc(text)}</button>`).join("")}</div></details>`;
+    }
+    main.innerHTML = "<h2>" + title + '</h2><div class="filters">' + control("genre", "\u0416\u0430\u043D\u0440") + control("sort", "\u0421\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u043A\u0430") + '</div><div id="catalogGrid"></div><button id="more">\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0435\u0449\u0451</button>' + (!live ? '<p class="note">\u0414\u0435\u043C\u043E\u043A\u0430\u0442\u0430\u043B\u043E\u0433 \xB7 \u0412\u043E\u0439\u0434\u0438 \u0434\u043B\u044F \u043F\u043E\u043B\u043D\u043E\u0433\u043E \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0438 \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u043E\u0432.</p>' : "");
+    const more = $("#more"), grid = $("#catalogGrid");
+    grid.innerHTML = row("", data, true) || '<p class="note">\u041F\u043E \u044D\u0442\u043E\u043C\u0443 \u0444\u0438\u043B\u044C\u0442\u0440\u0443 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043D\u0430\u0448\u043B\u043E\u0441\u044C.</p>';
+    more.hidden = number >= total || !data.length;
+    more.onclick = async () => {
+      more.disabled = true;
+      more.textContent = "\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u2026";
+      try {
+        const next = await fetchPage(number + 1);
+        if (n !== run) return;
+        number++;
+        const fresh = next.filter((x) => !items.has(x.id));
+        if (fresh.length) {
+          const tmp = document.createElement("div");
+          tmp.innerHTML = row("", fresh, true);
+          grid.querySelector(".line").append(...tmp.querySelectorAll(".card"));
+        }
+        more.hidden = number >= total || !next.length;
+        more.textContent = "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0435\u0449\u0451";
+      } catch {
+        more.textContent = "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443";
+      } finally {
+        more.disabled = false;
+      }
+    };
+    for (const d of main.querySelectorAll("details")) d.ontoggle = () => {
+      if (d.open) {
+        for (const other of main.querySelectorAll("details[open]")) if (other !== d) other.open = false;
+      }
+    };
+    for (const button of main.querySelectorAll("[data-filter]")) button.onclick = () => {
+      f[button.dataset.filter] = button.value;
+      render(page);
+    };
+  }
+  document.addEventListener("pointerdown", (e) => {
+    for (const d of main.querySelectorAll("details[open]")) if (!d.contains(e.target)) d.open = false;
+  });
+  document.addEventListener("keydown", (e) => {
+    const open = main.querySelector("details[open]");
+    if (open && e.key === "Escape") {
+      e.stopImmediatePropagation();
+      open.open = false;
+      open.querySelector("summary").focus();
+    }
+  });
+  var progressDirty = false;
+  var progressKey = "frame.recent.v1";
+  function localRecent() {
+    try {
+      return JSON.parse(localStorage.getItem(progressKey) || "[]").filter((x) => x.id && x.time > 0);
+    } catch {
+      return [];
+    }
+  }
+  function rememberPosition(x, u, time, duration) {
+    var _a, _b;
+    progressDirty = true;
+    const recent = localRecent().filter((r) => r.id !== x.id);
+    if (time > 0 && (!duration || time < duration - 2)) {
+      const { id, title, year, type, genre, kpRating, imdbRating } = x;
+      recent.unshift({ id, title, year, type, genre, kpRating, imdbRating, img: (_a = secure(x.img)) == null ? void 0 : _a.split("?")[0], poster: (_b = secure(x.poster)) == null ? void 0 : _b.split("?")[0], resume: u.id, time, at: Date.now(), pct: duration ? 100 * time / duration : 0, info: u.snumber ? "\u0421\u0435\u0437\u043E\u043D " + u.snumber + " \xB7 \u0421\u0435\u0440\u0438\u044F " + u.number : "" });
+    }
+    try {
+      localStorage.setItem(progressKey, JSON.stringify(recent.slice(0, 32)));
+    } catch {
+    }
+  }
+  async function history() {
+    const remote = parseHistory(await api.get("/history", { page: 1, perpage: 32 }).catch(() => ({}))).map(({ item, media, time, lastSeen }) => ({ ...normalize(item), resume: media.id, time, at: lastSeen < 1e12 ? lastSeen * 1e3 : lastSeen, pct: media.duration ? 100 * time / media.duration : 0, info: media.snumber ? "\u0421\u0435\u0437\u043E\u043D " + media.snumber + " \xB7 \u0421\u0435\u0440\u0438\u044F " + media.number : "" }));
+    const seen = /* @__PURE__ */ new Set();
+    return [...localRecent(), ...remote].sort((a, b) => b.at - a.at).filter((x) => !seen.has(x.id) && seen.add(x.id)).slice(0, 32);
+  }
   async function bookmarks() {
     var _a;
     const folders = parseItems(await api.get("/bookmarks"), parseBookmarkFolder);
@@ -796,6 +910,8 @@
   }
   async function render(i = 0) {
     const n = ++run;
+    searchRun++;
+    progressDirty = false;
     page = i;
     items.clear();
     scrollTo(0, 0);
@@ -840,17 +956,15 @@
         if (n !== run) return;
         after = () => mobile(top, popular, fresh);
         html = hero(top) + row("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", recent) + row("\u0421\u0435\u0439\u0447\u0430\u0441 \u0441\u043C\u043E\u0442\u0440\u044F\u0442", popular) + row("\u041D\u043E\u0432\u0438\u043D\u043A\u0438", fresh);
-        if (matchMedia("(max-width:650px)").matches) html = hero(top) + row("\u0421\u0442\u043E\u0438\u0442 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C", live ? popular : demos.filter((x) => x.poster && x !== top)) + row("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", recent) + row("\u041D\u043E\u0432\u0438\u043D\u043A\u0438", fresh);
+        if (matchMedia("(max-width:650px)").matches) html = hero(top) + row("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", recent) + row("\u0421\u0442\u043E\u0438\u0442 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C", live ? popular : demos.filter((x) => x.poster && x !== top)) + row("\u041D\u043E\u0432\u0438\u043D\u043A\u0438", fresh);
       } else if (i === 3) {
         const mine = live ? await bookmarks() : demos.filter((x) => saved.has(x.id));
         if (n !== run) return;
         html = "<h2>\u041C\u043E\u0451</h2>" + tools() + (row("\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0435 \xB7 Frame", mine, true) || '<p class="note">\u041D\u0430\u0436\u043C\u0438 \xAB+\xBB \u043D\u0430 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0435, \u0447\u0442\u043E\u0431\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0435\u0451 \u0437\u0434\u0435\u0441\u044C.</p>');
         if (live) html += row("\u0418\u0441\u0442\u043E\u0440\u0438\u044F", await history().catch(() => []));
       } else {
-        const type = i === 1 ? "movie" : "serial";
-        const data = live ? await list("/items", { type, page: 1 }) : demos.filter((x) => x.type === type);
-        if (n !== run) return;
-        html = row(i === 1 ? "\u0424\u0438\u043B\u044C\u043C\u044B" : "\u0421\u0435\u0440\u0438\u0430\u043B\u044B", data, true) || '<p class="note">\u0421\u043F\u0438\u0441\u043E\u043A \u043F\u0443\u0441\u0442</p>';
+        await catalog(i === 1 ? "movie" : "serial", n);
+        return;
       }
       if (n === run) main.innerHTML = html + (!live ? '<p class="note">\u0414\u0435\u043C\u043E\u043A\u0430\u0442\u0430\u043B\u043E\u0433 \xB7 \u0412\u043E\u0439\u0434\u0438 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431 \u0434\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430 \u0438 \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u0438.</p>' : "");
       if (n === run) after();
@@ -886,7 +1000,7 @@
     return normalize(parseItemDetail(await api.get("/items/" + id, { nolinks: 1 })));
   }
   async function detail(id, play = false) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c;
     const n = show(box("\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u2026", ""));
     try {
       let toggleVoices = function(on) {
@@ -948,9 +1062,12 @@
         const d = await details(id);
         if (n !== task) return;
         units = d.seasons.length ? d.seasons.flatMap((s) => s.episodes.map((e) => ({ ...e, snumber: s.number }))) : d.videos;
+        const local = localRecent().find((r) => r.id === id);
+        if (local && (!x.at || local.at >= x.at)) x = { ...x, resume: local.resume, time: local.time };
         selected = Math.max(0, units.findIndex((u) => u.id === x.resume));
-        if (((_a = units[selected]) == null ? void 0 : _a.id) === x.resume) units[selected].watching.time = x.time;
+        if (units[selected] && x.resume && units[selected].id === x.resume) units[selected].watching = { time: x.time, status: 0 };
         x = { ...x, ...d, img: d.img || x.img, genre: d.genre || x.genre };
+        items.set(id, x);
         if (play && units.length) return start(id, units[selected]);
       } else if (play) return account();
       const extras = {
@@ -965,7 +1082,7 @@
       };
       const [tv, plot, cast] = live ? [] : extras[id] || [];
       const ratings = [["\u041A\u0438\u043D\u043E\u043F\u043E\u0438\u0441\u043A", x.kpRating], ["IMDb", x.imdbRating], ["TVmaze", tv]].filter(([, v]) => v > 0 && v <= 10).map(([k, v]) => `<span>\u2605 ${v.toFixed(1)} <small>${k}</small></span>`).join("");
-      const info = [["\u0420\u0435\u0436\u0438\u0441\u0441\u0451\u0440", (_b = x.director) == null ? void 0 : _b.join(", ")], ["\u0412 \u0440\u043E\u043B\u044F\u0445", ((_c = x.cast) == null ? void 0 : _c.join(", ")) || cast], ["\u0421\u0442\u0440\u0430\u043D\u0430", (_d = x.countries) == null ? void 0 : _d.join(", ")], ["\u041E\u0437\u0432\u0443\u0447\u043A\u0430", x.voice]].filter(([, v]) => v).map(([k, v]) => `<div><small>${k}</small> ${esc(v)}</div>`).join("");
+      const info = [["\u0420\u0435\u0436\u0438\u0441\u0441\u0451\u0440", (_a = x.director) == null ? void 0 : _a.join(", ")], ["\u0412 \u0440\u043E\u043B\u044F\u0445", ((_b = x.cast) == null ? void 0 : _b.join(", ")) || cast], ["\u0421\u0442\u0440\u0430\u043D\u0430", (_c = x.countries) == null ? void 0 : _c.join(", ")], ["\u041E\u0437\u0432\u0443\u0447\u043A\u0430", x.voice]].filter(([, v]) => v).map(([k, v]) => `<div><small>${k}</small> ${esc(v)}</div>`).join("");
       const serial = x.type === "serial" || units.some((u) => u.snumber);
       const seasons = serial ? [...new Set(units.map((u) => u.snumber))] : [];
       const picker = units.length && (serial || units.length > 1) ? `<section class="chapters"><div class="seasonBar"><strong>${serial ? "\u0421\u0435\u0437\u043E\u043D" : "\u0427\u0430\u0441\u0442\u0438"}</strong><div class="seasons">${seasons.map((s) => `<button data-season="${s}" aria-label="\u0421\u0435\u0437\u043E\u043D ${s}">${s}</button>`).join("")}</div><button data-step="-1" aria-label="\u041F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0435 \u0441\u0435\u0440\u0438\u0438">\u2039</button><button data-step="1" aria-label="\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0435 \u0441\u0435\u0440\u0438\u0438">\u203A</button></div><div class="episodes"></div></section>` : "";
@@ -1041,8 +1158,12 @@
       const options = sources(media.files);
       if (!options.length) throw Error();
       const x = items.get(id);
-      player(options, u.watching.status === 1 ? 0 : u.watching.time, (time) => api.get("/watching/marktime", { id, video: u.number, time, ...u.snumber ? { season: u.snumber } : {} }).catch(() => {
-      }), null, {
+      player(options, u.watching.status === 1 ? 0 : u.watching.time, (time, duration) => {
+        rememberPosition(x, u, time, duration || u.duration);
+        return api.get("/watching/marktime", { id, video: u.number, time, ...u.snumber ? { season: u.snumber } : {} }).catch(() => {
+        });
+      }, null, {
+        id,
         title: (x == null ? void 0 : x.title) || u.title,
         sub: u.snumber ? "\u0421\u0435\u0437\u043E\u043D " + u.snumber + " \xB7 \u0421\u0435\u0440\u0438\u044F " + u.number : "",
         audios: u.audios,
@@ -1068,19 +1189,21 @@
     };
     const icon = (k) => '<svg width="23" height="23" viewBox="0 0 24 24" fill="' + (k === "play" ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="' + (k === "pause" ? 4 : 2) + '" stroke-linecap="round" stroke-linejoin="round"><path d="' + icons[k] + '"/></svg>';
     const key = (k, t) => '<button id="p-' + k + '" aria-label="' + t + '" title="' + t + '">' + icon(k) + "</button>";
-    const pick = (k, t) => "<label>" + t + '<select id="' + k + '" aria-label="' + t + '"></select></label>';
-    const owner = show(`<div class="stage"><video playsinline tabindex="0"></video><div class="caption"></div><div class="film"><strong>${esc(info.title || (file == null ? void 0 : file.name))}</strong> ${esc(info.sub)}</div>
+    const pick = (k, t) => '<button class="trackPick" id="' + k + '" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" data-label="' + t + '">' + t + "<strong></strong></button>";
+    const owner = show(`<div class="stage"><video playsinline tabindex="0"></video><div class="caption"></div><div class="film">${info.id ? '<button id="toCard">\u2039 ' + (info.sub ? "\u041A \u0441\u0435\u0440\u0438\u044F\u043C" : "\u041A \u0444\u0438\u043B\u044C\u043C\u0443") + "</button>" : ""}<strong>${esc(info.title || (file == null ? void 0 : file.name))}</strong> ${esc(info.sub)}</div>
  <span class="loader" role="status" aria-label="\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u0432\u0438\u0434\u0435\u043E"></span><div class="transport">${key("back", "\u041D\u0430\u0437\u0430\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}${key("play", "\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438")}${key("forward", "\u0412\u043F\u0435\u0440\u0451\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}</div>
  <div class="control"><div class="timeline"><time id="elapsed">0:00</time><input type="range" min="0" max="100" step="0.1" value="0" aria-label="\u041F\u0435\u0440\u0435\u043C\u043E\u0442\u043A\u0430"><time id="total">\u2013:\u2013\u2013</time></div>
- <div class="bottom">${key("sound", "\u0417\u0432\u0443\u043A")}${pick("quality", "\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E")}${pick("audio", "\u041E\u0437\u0432\u0443\u0447\u043A\u0430")}<button id="subs" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu">\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B<strong>\u0412\u044B\u043A\u043B</strong></button>${file ? "" : key("gear", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 4K")}${key("full", "\u041D\u0430 \u0432\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D")}</div></div>
+ <div class="bottom">${key("sound", "\u0417\u0432\u0443\u043A")}${pick("quality", "\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E")}${pick("audio", "\u041E\u0437\u0432\u0443\u0447\u043A\u0430")}<button id="subs" class="trackPick" data-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu">\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B<strong>\u0412\u044B\u043A\u043B</strong></button>${file ? "" : key("gear", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 4K")}${key("full", "\u041D\u0430 \u0432\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D")}</div></div>
  <div id="subMenu" role="menu" aria-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" hidden></div><div class="device" hidden></div><div id="error" role="status"></div></div>`, true);
     const v = $("video"), stage = $(".stage"), seek = $(".timeline input"), quality = $("#quality"), audio = $("#audio"), subs = $("#subs"), gear = $(".stage .device"), error2 = $("#error");
+    if (info.id) $("#toCard").onclick = () => detail(info.id);
     if (file) {
       localURL = URL.createObjectURL(file);
       options[0].direct = localURL;
     }
     let last = -1, ready = false, timeout, manual = 0, subUrl, subRequest, loadId = 0, subChoice = "off", langChoice = "", level = -1;
     const menu = $("#subMenu");
+    let anchor = subs;
     const busy = (on) => stage.classList.toggle("loading", on);
     const warn = (t) => {
       error2.textContent = t;
@@ -1111,7 +1234,7 @@
       }, 3100);
     }
     function persist() {
-      if (ready && v.currentTime > 0 && last !== Math.floor(v.currentTime)) save(last = Math.floor(v.currentTime));
+      if (ready && v.currentTime > 0 && last !== Math.floor(v.currentTime)) save(last = Math.floor(v.currentTime), v.duration);
     }
     function clearSub() {
       stage.querySelector(".caption").textContent = "";
@@ -1120,7 +1243,14 @@
       if (subUrl) URL.revokeObjectURL(subUrl);
       subUrl = null;
     }
+    const pageSave = () => {
+      if (document.hidden) persist();
+    };
+    document.addEventListener("visibilitychange", pageSave);
+    window.addEventListener("pagehide", persist);
     stop = () => {
+      document.removeEventListener("visibilitychange", pageSave);
+      window.removeEventListener("pagehide", persist);
       observer.disconnect();
       for (const type of ["pointerdown", "focusin"]) dialog.removeEventListener(type, dismiss);
       persist();
@@ -1148,7 +1278,7 @@
     };
     v.ontimeupdate = () => {
       liftCaptions();
-      if (v.currentTime >= last + 20) persist();
+      if (last < 0 ? v.currentTime >= 1 : Math.abs(v.currentTime - last) >= 15) persist();
       $("#elapsed").textContent = stamp(v.currentTime);
       if (Number.isFinite(v.duration) && v.duration) {
         seek.max = v.duration;
@@ -1233,16 +1363,19 @@
     };
     const lang = (s) => ({ ru: "\u0420\u0443\u0441\u0441\u043A\u0438\u0439", rus: "\u0420\u0443\u0441\u0441\u043A\u0438\u0439", en: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439", eng: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439", uk: "\u0423\u043A\u0440\u0430\u0438\u043D\u0441\u043A\u0438\u0439" })[s] || s;
     const put2 = (el, rows, val) => {
-      el.replaceChildren(...rows.map(([id, t]) => new Option(t, id)));
-      if (rows.some((r) => String(r[0]) === String(val))) el.value = val;
+      el.rows = rows.map(([id, text]) => [String(id), text]);
+      const selected = el.rows.find(([id]) => id === String(val)) || el.rows[0];
+      el.value = selected[0];
+      el.querySelector("strong").textContent = selected[1];
       el.disabled = rows.length < 2;
+      if (!menu.hidden && anchor === el) paintMenu();
     };
     const fillQuality = () => put2(quality, options.map((f, i) => [i, file ? "\u0424\u0430\u0439\u043B" : f.label]), level);
     const describe = (a, i) => [lang(a.lang || a.language), a.authorTitle || a.typeTitle || a.name || a.label || "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + (i + 1), a.codec].filter(Boolean).join(" \xB7 ");
     const external = (info.subtitles || []).filter((s) => secure(s.url));
     const nativeSubs = () => Array.from(v.textTracks || []).filter((t) => t.label !== "Frame MP4" && ["captions", "subtitles"].includes(t.kind));
     function tracks() {
-      var _a2, _b, _c, _d, _e, _f, _g;
+      var _a2, _b, _c, _d, _e, _f;
       const direct = /master-v1a\d+\.m3u8/.test((_a2 = options[level]) == null ? void 0 : _a2.hls) && ((_b = info.audios) == null ? void 0 : _b.length);
       const list2 = direct ? info.audios : ((_c = stream == null ? void 0 : stream.audioTracks) == null ? void 0 : _c.length) ? stream.audioTracks : Array.from(v.audioTracks || []);
       const index = direct ? info.audios.findIndex((a) => a.index === manual) : ((_d = stream == null ? void 0 : stream.audioTracks) == null ? void 0 : _d.length) ? stream.audioTrack : list2.findIndex((a) => a.enabled);
@@ -1250,13 +1383,12 @@
       audio.onchange = () => {
         var _a3;
         const i = +audio.value;
-        langChoice = audio.selectedOptions[0].text;
+        langChoice = audio.querySelector("strong").textContent;
         if (direct) {
           manual = list2[i].index;
           load(level, v.currentTime);
         } else if ((_a3 = stream == null ? void 0 : stream.audioTracks) == null ? void 0 : _a3.length) stream.audioTrack = i;
         else list2.forEach((a, j) => a.enabled = i === j);
-        audio.blur();
         wake();
       };
       const embedded = ((_e = stream == null ? void 0 : stream.subtitleTracks) == null ? void 0 : _e.length) ? stream.subtitleTracks : nativeSubs();
@@ -1271,49 +1403,65 @@
       if (ready && !rows.some(([id]) => id === subChoice)) subChoice = "off";
       subs.disabled = rows.length === 1;
       subs.querySelector("strong").textContent = subs.disabled ? "\u041D\u0435\u0442 \u0440\u0443\u0441\u0441\u043A\u0438\u0445" : ((_f = rows.find((r) => r[0] === subChoice)) == null ? void 0 : _f[1]) || "\u0412\u044B\u043A\u043B";
+      subs.rows = rows;
+      subs.value = subChoice;
+      if (!menu.hidden && anchor === subs) paintMenu();
+    }
+    function paintMenu() {
+      var _a2;
       const focus = menu.contains(document.activeElement);
-      menu.replaceChildren(...rows.map(([id, text]) => {
+      menu.setAttribute("aria-label", anchor.dataset.label);
+      menu.replaceChildren(...anchor.rows.map(([id, text]) => {
         const b = document.createElement("button");
         b.textContent = text;
         b.setAttribute("role", "menuitemradio");
-        b.setAttribute("aria-checked", id === subChoice);
+        b.setAttribute("aria-checked", id === anchor.value);
         b.onclick = () => {
-          subChoice = id;
+          const el = anchor;
           hideMenu(true);
-          tracks();
-          setSub();
+          if (el.value === id) return;
+          el.value = id;
+          el.querySelector("strong").textContent = text;
+          if (el === subs) {
+            subChoice = id;
+            tracks();
+            setSub();
+          } else el.onchange();
         };
         return b;
       }));
-      if (focus) (_g = menu.querySelector("[aria-checked=true]")) == null ? void 0 : _g.focus();
+      if (focus) (_a2 = menu.querySelector("[aria-checked=true]")) == null ? void 0 : _a2.focus();
     }
     function hideMenu(restore = false) {
       menu.hidden = true;
-      subs.setAttribute("aria-expanded", "false");
-      if (restore) subs.focus({ preventScroll: true });
+      anchor.setAttribute("aria-expanded", "false");
+      if (restore) anchor.focus({ preventScroll: true });
       wake();
     }
     function positionMenu() {
       if (menu.hidden) return;
-      const a = subs.getBoundingClientRect(), r = stage.getBoundingClientRect();
+      const a = anchor.getBoundingClientRect(), r = stage.getBoundingClientRect();
       menu.style.bottom = r.bottom - a.top + 10 + "px";
       menu.style.maxHeight = Math.max(40, a.top - r.top - 24) + "px";
       menu.style.left = Math.max(10, Math.min(r.width - menu.offsetWidth - 10, a.left - r.left)) + "px";
     }
     const observer = new ResizeObserver(positionMenu);
     observer.observe(stage);
-    subs.onclick = () => {
-      var _a2;
-      if (!menu.hidden) return hideMenu(true);
+    for (const el of [subs, quality, audio]) el.onclick = () => {
+      if (!menu.hidden && anchor === el) return hideMenu(true);
+      anchor = el;
+      paintMenu();
       gear.hidden = true;
       menu.hidden = false;
-      subs.setAttribute("aria-expanded", "true");
+      el.setAttribute("aria-expanded", "true");
       positionMenu();
-      (_a2 = menu.querySelector("[aria-checked=true]")) == null ? void 0 : _a2.focus({ preventScroll: true });
+      const current = menu.querySelector("[aria-checked=true]");
+      current == null ? void 0 : current.focus({ preventScroll: true });
+      if (current) menu.scrollTop = current.offsetTop - menu.clientHeight / 2 + current.offsetHeight / 2;
     };
     for (const type of ["pointerdown", "focusin"]) dialog.addEventListener(type, dismiss);
     function dismiss(e) {
-      if (!menu.hidden && !subs.contains(e.target) && !menu.contains(e.target)) hideMenu();
+      if (!menu.hidden && !anchor.contains(e.target) && !menu.contains(e.target)) hideMenu();
     }
     async function setSub() {
       var _a2;
@@ -1445,7 +1593,6 @@
       });
     };
     quality.onchange = () => {
-      quality.blur();
       gear.hidden = true;
       load(+quality.value, v.currentTime);
       wake();
@@ -1461,15 +1608,19 @@
     player([{ label: f.name }], Number(localStorage.getItem(k)), (t) => localStorage.setItem(k, t), f);
     e.target.value = "";
   };
-  $("#close").onclick = close;
+  function leave() {
+    close();
+    if (progressDirty && live && [0, 3].includes(page)) render(page);
+  }
+  $("#close").onclick = leave;
   $("#account").onclick = account;
   dialog.oncancel = (e) => {
     e.preventDefault();
-    close();
+    leave();
   };
   window.frameBack = () => {
     if (dialog.open) {
-      close();
+      leave();
       return true;
     }
     if (page) {
@@ -1497,6 +1648,7 @@
     if (d.act === "login") login();
     if (d.act === "file") $("#file").click();
     if (d.act === "logout") {
+      localStorage.removeItem(progressKey);
       api.logout();
       live = false;
       folder = null;
