@@ -259,13 +259,13 @@ header #account{padding:0 0 0 4.2vw;background:transparent;backdrop-filter:none}
 header .profile svg{position:absolute;left:.35vw;top:.35vw;width:3.2vw;height:3.2vw;border-radius:50%;background:linear-gradient(130deg,#a1bedb,#455a77);padding:.56vw;z-index:1;pointer-events:none}
 header:not(:focus-within) #account{font-size:0;padding:0}
 .hero{padding:4vw var(--edge) 3vw var(--pad);min-height:32vw}
-.hero img,.feature img,dialog:has(.description) .cover{position:absolute;inset:0 0 auto auto;width:76%;height:43vw;object-fit:cover;object-position:50% 38%;max-height:none;mask-image:none;-webkit-mask-image:none}
-.hero:after,.feature:after,dialog:has(.description) #body:before{content:'';position:absolute;inset:0 0 auto 0;height:43vw;background:linear-gradient(0deg,var(--base) 3%,#080c17f5 10%,#080c1785 28%,transparent 55%),linear-gradient(90deg,var(--base) 24%,#080c17e0 32%,#080c1770 51%,transparent 72%)}
+.hero img,dialog:has(.description) .cover{position:absolute;inset:0 0 auto auto;width:76%;height:43vw;object-fit:cover;object-position:50% 38%;max-height:none;mask-image:none;-webkit-mask-image:none}
+.hero:after,dialog:has(.description) #body:before{content:'';position:absolute;inset:0 0 auto 0;height:43vw;background:linear-gradient(0deg,var(--base) 3%,#080c17f5 10%,#080c1785 28%,transparent 55%),linear-gradient(90deg,var(--base) 24%,#080c17e0 32%,#080c1770 51%,transparent 72%)}
 .hero>div{transition:transform var(--lift);position:relative}
-.hero h1,.description.tvSheet>h2,.feature strong{font-size:5.1vw;letter-spacing:-.055em;font-weight:700;max-width:49vw;line-height:1.04;text-shadow:0 .25vw 1.5vw #0003}
+.hero h1,.description.tvSheet>h2{font-size:5.1vw;letter-spacing:-.055em;font-weight:700;max-width:49vw;line-height:1.04;text-shadow:0 .25vw 1.5vw #0003}
 .hero h1.long,.description.tvSheet>h2.long{font-size:3.85vw}
-.hero .meta,.description.tvSheet>small,.feature small{display:block;margin:1.1vw 0;color:#d0d5df;font-size:1.36vw;font-weight:550;line-height:1.3;white-space:pre-wrap;max-width:41vw}
-.hero p,.synopsis,.feature p{font-size:1.49vw;max-width:39vw;line-height:1.36;color:#e3e5ec;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 .12vw .6vw #0008}
+.hero .meta,.description.tvSheet>small{display:block;margin:1.1vw 0;color:#d0d5df;font-size:1.36vw;font-weight:550;line-height:1.3;white-space:pre-wrap;max-width:41vw}
+.hero p,.synopsis{font-size:1.49vw;max-width:39vw;line-height:1.36;color:#e3e5ec;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 .12vw .6vw #0008}
 .hero .actions,.description.tvSheet .actions{gap:1.2vw;margin-top:1.9vw}
 .hero .actions button,.description.tvSheet .actions button{background:var(--glass);backdrop-filter:none}
 .hero .actions button:not(.round),.hero .actions .round{border-radius:4vw;font-size:1.55vw;height:4.15vw;min-width:4.15vw}
@@ -293,13 +293,13 @@ html body .card:focus>div,html body .episode:focus .still{transform:scale(1.06) 
 .filters details>div,.stage #subMenu,.stage #episodePicker,.stage .device,#voiceList:not([hidden]){background:#1b1e27ed;backdrop-filter:none;border:0;border-radius:1.6vw;padding:.76vw;box-shadow:0 .75vw 3.2vw #0006}
 .filters details>div button,.stage #subMenu button,.stage #episodePicker button{border-radius:.96vw}
 .catalogExtras:not([hidden]){margin:1vw var(--edge) 1vw var(--pad);position:relative;z-index:1}
-.feature{padding:0 var(--edge) 1.8vw var(--pad);min-height:18.9vw;display:flex;flex-direction:column;justify-content:flex-end}
-.feature img,.feature:after{height:33.5vw;object-position:50% 36%;pointer-events:none}
-.feature:after{background:linear-gradient(0deg,var(--base) 0%,#080c17b3 22%,transparent 58%,#080c1754),linear-gradient(90deg,var(--base) 25%,#080c17d4 36%,transparent 70%)}
-.feature strong,.feature p,.feature small{position:relative;z-index:1}
-.feature strong{font-size:4.1vw}
-.feature small{margin:.8vw 0}
-.feature p{font-size:1.42vw;-webkit-line-clamp:2}
+#catalogGrid .line.grid{padding-top:2.2vw}
+/* Keep text metrics and stacking contexts stable as focus moves. */
+#catalogGrid .card{z-index:0}
+#catalogGrid .card>span{font-weight:600}
+#catalogGrid .card:not(:focus)>span{color:#d0d5df}
+#catalogGrid .card>div{transition:none;transform:scale(1)}
+#catalogGrid .card:focus>div{transform:scale(1.07)}
 .page .line.grid{position:relative;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:2vw;overflow:visible}
 .page .line.grid .card>small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .myTitle,.searchTools,.myTabs{margin-right:var(--edge);margin-bottom:2vw}
@@ -390,8 +390,8 @@ header nav button,header #account{font-weight:530;letter-spacing:-.02em}
 .hero .actions button.primary:not(.round){border-radius:1.2vw}
 .hero .actions .tvInfo,.hero .actions button.round{width:3.95vw;height:3.95vw}
 .hero .actions{margin-top:1.6vw}
-.hero h1,.description.tvSheet>h2,.feature strong{font-weight:670;letter-spacing:-.043em}
-.hero p,.synopsis,.feature p{font-size:1.46vw;line-height:1.37;letter-spacing:-.014em;text-wrap:pretty}
+.hero h1,.description.tvSheet>h2{font-weight:670;letter-spacing:-.043em}
+.hero p,.synopsis{font-size:1.46vw;line-height:1.37;letter-spacing:-.014em;text-wrap:pretty}
 .line .card span{font-weight:580;letter-spacing:-.022em}
 .hero{padding-top:2.9vw}
 .stage .nowPlaying{top:auto;position:fixed;bottom:10.55vw}

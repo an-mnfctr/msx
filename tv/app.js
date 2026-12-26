@@ -2676,7 +2676,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
   }
 
   // update.js
-  var version = "1.8.7";
+  var version = "1.8.8";
   var newer = (v) => {
     const current2 = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current2[i]).find((n) => n !== 0);
@@ -3218,7 +3218,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
       const info = x.info || [x.year, x.genre].filter(Boolean).join(" \xB7 ");
       const caption = inlineSource ? [source, info].filter(Boolean).join(" \xB7 ") : info;
       if ((!pair || pair.kp) && !((_a = items.get(x.id)) == null ? void 0 : _a.resume)) items.set(x.id, x);
-      return `<button class="card" data-summary="${esc([x.year,x.genre,x.info].filter(Boolean).join(" · "))}" data-plot="${esc(x.plot)}" ${pair ? 'data-match="' + index + '"' : 'data-detail="' + x.id + '"'}><div>${pair && !x.img ? '<div class="missingPoster">Frame</div>' : `<picture><source media="(max-width: 650px)" srcset="${esc(x.poster || x.img)}"><img loading="lazy" src="${esc(x.img)}" alt=""></picture>`}${rating(x)}${x.pct ? `<i><b style="width:${Math.min(x.pct, 100)}%"></b></i>` : ""}</div><span>${esc(x.title)}</span>${source && !inlineSource ? '<small class="sourceName">' + source + "</small>" : ""}<small>${esc(caption)}</small></button>`;
+      return `<button class="card" ${pair ? 'data-match="' + index + '"' : 'data-detail="' + x.id + '"'}><div>${pair && !x.img ? '<div class="missingPoster">Frame</div>' : `<picture><source media="(max-width: 650px)" srcset="${esc(x.poster || x.img)}"><img loading="lazy" src="${esc(x.img)}" alt=""></picture>`}${rating(x)}${x.pct ? `<i><b style="width:${Math.min(x.pct, 100)}%"></b></i>` : ""}</div><span>${esc(x.title)}</span>${source && !inlineSource ? '<small class="sourceName">' + source + "</small>" : ""}<small>${esc(caption)}</small></button>`;
     }).join("")}</div></section>`;
   }
   var saveButton = (x) => `<button class="round" data-save="${x.id}" aria-label="${saved.has(x.id) ? "\u0423\u0431\u0440\u0430\u0442\u044C \u0438\u0437 \u041C\u043E\u0435\u0433\u043E" : "\u0412 \u041C\u043E\u0451"}">${saved.has(x.id) ? "\u2713" : "+"}</button>`;
@@ -4584,12 +4584,26 @@ const sessionStorage = tvStorage(window.sessionStorage);
     close();
     if (progressDirty && [0, 3].includes(page)) render(page);
   }
-  $("#close").onclick = leave;
-  $("#account").onclick = () => {
+  function openSources() {
     var _a;
-    if (!getConnected()) return account();
     if (page !== 3) render(3);
     (_a = $("[data-mine=sources]")) == null ? void 0 : _a.click();
+  }
+  $("#close").onclick = leave;
+  $("#account").onclick = () => {
+    if (!getConnected()) return account();
+    if (document.documentElement.dataset.frameClient === "tv") return openSources();
+    show(`<div class="box profileBox">
+ <h2>\u041F\u0440\u043E\u0444\u0438\u043B\u044C</h2>
+ <div class="sourceLine"><div><strong>\u041A\u0438\u043D\u043E\u043F\u0430\u0431</strong><small>${live ? "\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D" : "\u041D\u0435\u0442 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F"}</small></div>
+ ${btn("account", live ? "\u0410\u043A\u043A\u0430\u0443\u043D\u0442" : "\u0412\u043E\u0439\u0442\u0438")}</div>
+ <div class="sourceLine"><div><strong>GetsTV</strong><small>\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D</small></div>
+ <button data-open-sources>\u041A \u0438\u0441\u0442\u043E\u0447\u043D\u0438\u043A\u0430\u043C</button></div>
+ </div>`);
+    body.querySelector("[data-open-sources]").onclick = () => {
+      close();
+      openSources();
+    };
   };
   dialog.oncancel = (e) => {
     e.preventDefault();

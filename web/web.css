@@ -8,7 +8,9 @@ button,summary{font-weight:560}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:3px}
 svg{width:21px;height:21px;flex-shrink:0}
 header{height:88px;padding:0 var(--pad);background:linear-gradient(#05070bbd,transparent);z-index:5;gap:14px}
-header .logo{font-size:30px;font-weight:650;letter-spacing:-.062em;gap:9px}
+header .logo{font-size:30px;font-weight:650;letter-spacing:-.062em;gap:9px;border-radius:6px}
+header .logo:hover,header .logo:active{background:transparent;color:#fff}
+header .logo:focus-visible{outline-offset:6px}
 .logo svg{width:30px;height:30px}
 header nav{position:static;transform:none;width:auto;margin:auto;gap:clamp(10px,2.1vw,38px);padding:0;background:transparent;backdrop-filter:none}
 nav button,header #account{height:44px;background:transparent;font-size:clamp(14px,1.08vw,19px);color:#dadde5;line-height:1;font-weight:510;padding:0;white-space:nowrap;position:relative}
@@ -24,6 +26,13 @@ nav [data-tab="4"].active:after{display:none}
 .person svg{position:absolute;inset:0;margin:auto;pointer-events:none;width:24px;height:24px}
 header #account{font-size:0;background:none;backdrop-filter:none}
 header #account:hover{background:#fff2}
+dialog:has(.profileBox){width:min(460px,94%);background:var(--surface)}
+.profileBox{padding:30px clamp(20px,4vw,32px)}
+.profileBox h2{margin:0 40px 10px 0;font-size:26px;letter-spacing:-.035em}
+.profileBox small{display:block;color:var(--muted);font-size:14px;margin-top:3px}
+.profileBox .sourceLine{gap:8px}
+.profileBox .sourceLine:last-child{padding-bottom:0}
+.profileBox button{font-size:15px;min-height:42px;padding:10px 16px}
 .other,.categories{display:none}
 .hero{min-height:clamp(486px,39vw,760px);padding:clamp(112px,10vw,196px) var(--pad) clamp(56px,4.9vw,100px)}
 .hero img,dialog:has(.description) .cover{position:absolute;inset:0 0 auto auto;width:77%;height:116%;max-height:none;object-fit:cover;object-position:center 36%;mask-image:none}

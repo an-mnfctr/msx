@@ -55,28 +55,6 @@
     if(key==='ArrowLeft')return
     select(railItems[railItems.indexOf(el)+(key==='ArrowDown'?1:-1)])
   }
-  let featureTimer
-  function feature(card){
-    clearTimeout(featureTimer)
-    const target=$('.feature')
-    if(!target||!card?.isConnected)return
-    const src=card.querySelector('img')?.src
-    const img=target.querySelector('img')
-    if(src&&img.src!==src)img.src=src
-    img.hidden=!src
-    const title=target.querySelector('strong')
-    const name=card.querySelector('span').textContent
-    if(title.textContent!==name)title.textContent=name
-    target.querySelector('small').textContent=card.dataset.summary||''
-    target.querySelector('p').textContent=card.dataset.plot||''
-  }
-  main.addEventListener('focusin',event=>{
-    const card=event.target
-    if(!card.matches('#catalogGrid .card'))return
-    // Focus moves immediately. Decode the large cover only after scrolling settles.
-    clearTimeout(featureTimer)
-    featureTimer=setTimeout(()=>feature(card),140)
-  })
   function decorate(){
     const hero=$('.hero')
     if(hero&&!hero.querySelector('.tvInfo')){
@@ -105,19 +83,10 @@
       }
       hero.querySelector('h1').classList.toggle('long',hero.querySelector('h1').textContent.length>16)
     }
-    const grid=$('#catalogGrid')
-    if(grid&&!$('.feature')&&grid.querySelector('.card')){
-      const lead=document.createElement('div')
-      lead.className='feature'
-      lead.setAttribute('aria-hidden','true')
-      lead.innerHTML='<img alt=""><strong></strong><small></small><p></p>'
-      grid.before(lead)
-      for(const summary of main.querySelectorAll('.filters summary')){
-        const label=summary.textContent
-        summary.setAttribute('aria-label',label)
-        summary.textContent=label.replace(/^.+? · /,'').replace(/^По умолчанию$/,'Сортировка')
-      }
-      feature(grid.querySelector('.card'))
+    for(const summary of main.querySelectorAll('.filters summary:not([aria-label])')){
+      const label=summary.textContent
+      summary.setAttribute('aria-label',label)
+      summary.textContent=label.replace(/^.+? · /,'').replace(/^По умолчанию$/,'Сортировка')
     }
   }
   main.addEventListener('frameRendered',()=>{
@@ -274,8 +243,12 @@
     const step=sign<0?'previousElementSibling':'nextElementSibling'
     let next=current[step]
     if(horizontal){
-      if(next && next.offsetTop===current.offsetTop)select(next)
-      else if(sign<0)select(nav())
+      if(next && next.offsetTop===current.offsetTop){
+        // Moving along a visible row should never nudge the page.
+        const rect=next.getBoundingClientRect()
+        if(rect.top>=0 && rect.bottom<=innerHeight)next.focus({preventScroll:true})
+        else select(next)
+      }else if(sign<0)select(nav())
       return true
     }
     const columns=getComputedStyle(grid).gridTemplateColumns.split(' ').length
