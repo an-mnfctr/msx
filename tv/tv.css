@@ -1,10 +1,21 @@
-html { scroll-padding-block: 9vh; }
-html body :focus:not(video) {
-  outline: max(3px,.23vw) solid white !important;
-  outline-offset: -3px !important;
-  box-shadow: inset 0 0 0 6px #151722 !important;
+html {
+  --ring:max(3px,.32vw); --gap:max(2px,.18vw); --clearance:max(8px,.75vw);
+  scroll-padding-block:9vh; -webkit-text-size-adjust:100%;
 }
-.line, .episodes { scroll-padding-inline: 3vw }
+/* Keep the remote cursor distinct from selection, even on a white button. */
+html body :focus:not(video), html body .card:focus>div, html body .episode:focus .still {
+  outline:var(--ring) solid #65e5ff !important;
+  outline-offset:var(--gap) !important;
+  box-shadow:0 0 0 calc(var(--ring) + var(--gap) + .09vw) #060b13 !important;
+}
+html body :is(.episode,.card):focus {
+  outline:none !important;
+  box-shadow:none !important;
+}
+.description .episode[aria-pressed=true] .still, .stage .trackPick[aria-expanded=true] { outline:none }
+.description .episode:not([aria-pressed=true]) .still i { display:none }
+.line, .episodes { scroll-padding-inline:3vw }
+:focus { scroll-margin:var(--clearance) }
 dialog.player, dialog.player .stage {
   width:100vw; max-width:100vw; height:100vh; max-height:100vh;
   border-radius:0; margin:0; padding:0;
@@ -20,38 +31,115 @@ dialog.player, dialog.player .stage {
 
 /* Scale to the TV viewport, including panels where the web UI uses fixed pixels. */
 @media (min-width: 851px) {
-  body { --pad:3.5vw; --text:1.55vw; --label:1.38vw; font-size:var(--text) }
-  html body :focus:not(video) { outline-width:.32vw!important; outline-offset:-.32vw!important }
+  body { --pad:3.5vw; --text:1.55vw; --label:1.38vw; --section:1.9vw; font-size:var(--text) }
   header { padding-block:1.6vw }
   header .logo { font-size:2.9vw }
   header nav button, header #account { font-size:1.52vw; padding-inline:.73em; white-space:nowrap }
   header nav button { gap:.3em }
-  header nav svg { display:none }
+  header nav button[data-tab="4"] svg { display:block; width:1.9vw; height:1.9vw }
   .hero { padding-block:9vw 2.8vw }
   .hero h1 { font-size:5.7vw }
   .hero p { font-size:1.76vw; max-width:49vw; line-height:1.32 }
   .hero .meta, main small, .description small { font-size:var(--label) }
   .hero .actions, .box .actions, .tools { font-size:1.65vw }
   .actions button:not(.round) { padding:.76em 1.15em }
+  .actions .round { width:4.5vw; height:4.5vw; font-size:2.4vw }
+  .actions .round[data-save]:before,.actions .round[data-save]:after { height:.19vw }
+  .actions .round[data-save][aria-label="Убрать из Моего"]:before { border-width:.23vw }
   main h2 { font-size:2.45vw }
+  .line { padding-top:var(--clearance) }
+  .card:hover,.primary:hover { transform:none }
+  .line .card .score, .myTabs i:not(:empty) { font-size:var(--label); padding:.2vw .5vw }
+  .card i,.still b { height:.28vw }
+  #results .line.grid { overflow:visible }
   .line.grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
   .line>.card, .line>.resumeTile { flex-basis:30vw }
   .line .card span { font-size:1.7vw }
   .resumeRemove { width:3.5vw; height:3.5vw }
   .resumeRemove:before,.resumeRemove:after { width:1.6vw; height:.18vw }
   .page { padding-top:8.5vw }
-  .myTabs { max-width:54vw }
+  .myTabs { max-width:58vw; padding:var(--clearance) }
   .myTitle button { width:4vw; height:4vw }
   .myTitle svg { width:2vw }
   .myTitle button[data-mine=sources], .myTabs button, .filters summary, .filters button,
   .catalogExtras :is(input,button,select), .description .actions button.primary,
   .description p, .episode strong, .episodeState button, .seasonBar button,
   .description #voices, #voiceList button, main input[type=search] { font-size:var(--text) }
-  .filters details>div { min-width:21vw; max-height:52vh; overflow:auto }
-  dialog:not(.player) { width:90vw; font-size:var(--text) }
+  .filters details>div { min-width:24vw; max-height:52vh; overflow:auto; padding:var(--clearance) }
+  .filters button,.filters .extraToggle,.filters summary,.searchTools button,
+  .searchTools .searchHead button,.providerPicker button,.searchFilters button {
+    font-size:var(--text); padding:.65vw 1.1vw
+  }
+  .searchTools span button:last-child { min-width:3vw; font-size:var(--section) }
+  .filters,.sourceLine,.myTabs,.seasonBar,.seasons,.tvEpisodes { gap:.8vw }
+  .filters summary:after,.stage #p-episodes:after,.frameCalendar summary:after {
+    width:.5vw; height:.5vw; border-width:0 .13vw .13vw 0
+  }
+  .catalogExtras label,.searchTools,.searchMessage,#results .card .sourceName { font-size:var(--label) }
+  .catalogExtras label { flex-basis:15vw }
+  dialog:not(.player) { font-size:var(--text) }
+  dialog:not(.player):not(:has(.description)) { width:90vw }
+  dialog:has(.description) .cover { height:45vh }
+  dialog:has(.description) .box.description { padding:7vh 4.5vw 6vh }
+  dialog #close,dialog.player #close,dialog:has(.description) #close {
+    top:1.6vw; right:1.8vw; height:3.9vw; width:3.9vw; font-size:0
+  }
+  #close:before,#close:after { width:1.75vw; height:.22vw }
+  .description .actions :is([data-act=go],#voices):not([hidden]) {
+    height:auto; min-height:5.3vw; padding:.65vw 1.5vw; font-size:var(--text);
+    gap:.16vw; line-height:1.2; border-radius:1.2vw
+  }
+  .description .actions small { opacity:.9 }
+  #voiceList:not([hidden]) { padding:var(--clearance); max-height:34vh }
+  #voiceList button { padding:.75vw; min-height:3.6vw }
   .description h2,.myTitle h2 { font-size:3vw }
-  .description .episode { flex-basis:25vw }
+  .description h3,main h3,.seasonBar>strong { font-size:var(--section) }
+  .description>.chapters { margin-top:2.3vw }
+  .description>.chapters .seasonBar { background:none }
+  .seasons { padding:var(--clearance) }
+  .seasons:empty { padding:0 }
+  .seasonBar button { width:3.45vw; height:3.45vw }
+  .seasonBar button[data-step] { font-size:2.45vw }
+  .episodes {
+    padding:var(--clearance); margin:.15vw calc(-1 * var(--clearance)) 0;
+    gap:1.35vw; scroll-padding-inline:var(--clearance)
+  }
+  .description .episode { flex-basis:25vw; gap:.3vw }
+  .episode .still { margin-bottom:.48vw; border-radius:1vw }
+  .still em { font-size:3.5vw }
+  .episode .still i { width:2.9vw; height:2.9vw; background:#0a0b10ee; bottom:.75vw; left:.75vw }
+  .description .playMark { border-left-width:1vw; border-block-width:.65vw }
+  .episode .still small { right:.75vw; bottom:.75vw; padding:.18vw .45vw }
   .description .actions small, .episode span:last-child, .episodeState small { font-size:var(--label) }
+  .episodeState button, .frameCalendar article button { font-size:var(--text); padding:.62vw 1vw }
+  .frameCalendar { gap:.75vw }
+  .calendarCard { max-width:72vw; margin-top:1.6vw }
+  .frameCalendar article { padding:1vw 1.25vw; gap:.75vw }
+  .frameCalendar article .dateRow,.frameCalendar .availableEpisode { font-size:var(--text) }
+  .frameCalendar .dateRow .premiereName,.frameCalendar summary,.frameCalendar small,
+  .frameCalendar .datesInfo>*:not(summary),.facts,.facts small,
+  .discoverPeople button,.discoverTrigger button { font-size:var(--label) }
+  .facts div { grid-template-columns:10vw 1fr }
+  .discoverOutput .line { padding-inline:var(--clearance); margin-inline:calc(-1 * var(--clearance)) }
+
+  /* Match settings, account and library controls to the main TV type scale. */
+  #updates,#health,#homeLayout,#trip,#jobs,.sourcePanel { max-width:78vw }
+  .sourcePanel { font-size:var(--text); padding-inline:1.5vw }
+  .kpRelay summary,.autoCopies summary { padding:.5vw; border-radius:.6vw }
+  .sourcePanel form { max-width:54vw }
+  .sourcePanel :is(input,button,select,summary),#updates strong,
+  #trip form :is(input[type=number],select),#trip summary,.downloads summary { font-size:var(--text) }
+  .sourcePanel small,#updates small:not(:empty),#trip small,#trip form label,.tripBody p,
+  #health output,#health pre,#shelf :is(small,summary,label),.downloads small { font-size:var(--label) }
+  :is(#homeLayout,#health,#updates,#shelf,#trip,#jobs) button,.downloads .actions button {
+    font-size:var(--text); padding:.65vw 1vw; min-height:3.4vw
+  }
+  #trip form { grid-template-columns:repeat(auto-fit,minmax(14vw,1fr)) }
+  #trip :is(input[type=number],select) { height:auto; padding:.65vw }
+  #trip details { overflow:visible }
+  #homeLayout .homeEditor>div button { width:3.5vw; height:3.5vw; padding:0 }
+  #homeLayout input[type=checkbox],#trip input[type=checkbox] { width:1.75vw; height:1.75vw }
+  #copies { grid-template-columns:repeat(auto-fill,minmax(28vw,1fr)); gap:1.25vw }
 
   .stage .film { padding:1.6vw 19vw 3vw 3vw; font-size:var(--text) }
   .stage .film strong { font-size:2.1vw }
@@ -59,18 +147,25 @@ dialog.player, dialog.player .stage {
     height:3.9vw; padding-inline:1.4vw; font-size:var(--text)
   }
   .stage #p-episodes { right:6.6vw; top:1.6vw }
-  .player #close { top:1.6vw; right:1.8vw; height:3.9vw; width:3.9vw; font-size:2.6vw }
   .stage #episodePicker { top:6vw; right:6.6vw; width:32vw; max-height:74vh }
   .stage #episodePicker :is(button,select), #subMenu button, .stage .device :is(button,summary,strong) {
     font-size:var(--text); min-height:3.6vw
   }
-  .stage #episodePicker small { font-size:var(--label) }
-  .stage #subMenu { width:29vw }
-  .stage .device { width:36vw; bottom:9vw }
+  .stage #episodePicker small,.stage .device :is(p,.streamInfo,small),.stage .recoverVideo,
+  .stage .recoverVideo button,.stage #error,.stage .seekPreview { font-size:var(--label) }
+  .stage .seekPreview { --frame-width:14vw }
+  .stage #episodePicker,.stage #episodePicker .episodeChoices { padding:var(--clearance) }
+  .stage #episodePicker button { padding:.6vw 2.4vw .6vw .85vw }
+  .stage #subMenu { width:29vw; padding:var(--clearance) }
+  .stage #subMenu button { padding:.65vw .85vw .65vw 2.45vw }
+  .stage #subMenu button[aria-checked=true]:before { left:.55vw }
+  .stage .device { width:36vw; bottom:9vw; padding:1.3vw }
+  .stage .device button { height:auto; padding:.6vw .85vw; margin:.4vw .4vw .4vw 0 }
+  .stage .caption:not(:empty),.stage video::cue { font-size:calc(2.1vw * var(--caption-scale,1)) }
   .stage .transport { gap:2.1vw }
   .stage .transport button { width:5.6vw; height:5.6vw }
   .stage .transport svg { width:3.5vw; height:3.5vw }
-  .stage .transport button:not(#p-play):after { font-size:1.05vw }
+  .stage .transport button:not(#p-play):after { font-size:1.2vw }
   .stage #p-play { width:7.4vw; height:7.4vw }
   .stage #p-play svg { width:4vw; height:4vw }
   .stage .control { padding:2vw 3vw 1.6vw }

@@ -283,12 +283,10 @@ main input[type=search]:focus{outline:2px solid #fff;outline-offset:3px}
 #results>button[hidden]{display:none}
 /* Frame sources */
 .myTitle button[data-mine=sources]{width:auto;padding:0 14px;font-size:14px}
-.providerPicker,.providerControls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0}
-.providerPicker button,.providerControls select{padding:10px 16px;font-size:16px;background:#303238;color:white}
+.providerPicker{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0}
+.providerPicker button{padding:10px 16px;font-size:16px;background:#303238;color:white}
 .providerPicker button[aria-pressed=true]{background:white;color:#131419}
-.providerControls label{display:grid;gap:6px;color:#c5c6cf;font-size:14px;max-width:100%}
-.providerControls select{max-width:100%;min-width:0;border-radius:12px}
-.providerControls:empty,.description p[role=status]:empty{display:none}
+.description p[role=status]:empty{display:none}
 #results .searchMessage{color:#c3c4cc;margin-block:16px}
 #results .searchMessage:empty{display:none}
 #results .card .sourceName{font-size:.82em;color:#cecfd5;display:block;margin-top:5px}
@@ -382,6 +380,14 @@ main input[type=search]:focus{outline:2px solid #fff;outline-offset:3px}
  .searchTools button,.filters .extraToggle{font-size:14px}
  .catalogExtras label{flex:1 1 100%}
 }
+.searchFilters:not([hidden]),.searchFilters>div{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.searchFilters>div{background:#1b1c21;border-radius:30px;padding:4px}
+.searchFilters button{background:none;color:#c1c3ca;font-size:clamp(14px,1.1vw,22px);padding:.7em 1em;min-height:40px}
+.searchFilters button[aria-pressed=true]:not(.sortSearch){background:white;color:#101115}
+.searchFilters .sortSearch{margin-left:auto;background:#ffffff10}
+.searchFilters .sortSearch[aria-pressed=true]{background:white;color:#101115}
+.searchFilters button[hidden]{display:none}
+@media(max-width:550px){.searchFilters .sortSearch{margin:6px 0 0}.searchFilters button{padding-inline:.8em}}
 .offlineCheck:not([hidden]){display:grid;gap:10px;justify-items:start;margin-top:12px;overflow-wrap:anywhere}
 .offlineCheck[hidden],.offlineCheck :empty{display:none}
 .offlineCheck button{font-size:14px;padding:11px 16px}
@@ -424,6 +430,8 @@ main input[type=search]:focus{outline:2px solid #fff;outline-offset:3px}
 .seekPreview span{display:block;padding:4px 8px}
 .stage.idle .seekPreview,.stage .recoverVideo[hidden],.stage .seekPreview[hidden],.seekPreview canvas[hidden]{display:none}
 @media(max-width:650px){.stage .recoverVideo{font-size:14px;padding:10px 12px}}
+
+.preparing[role=status]{display:grid;place-items:center}
 .frameCalendar article{grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center}
 .frameCalendar article>*{grid-column:1/-1}
 .frameCalendar article>footer{grid-column:1;min-width:0}
