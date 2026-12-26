@@ -27,12 +27,12 @@
         {
           "type": "separate",
           "layout": "8,1,4,4",
-          "title": "Кинопаб Beta",
+          "title": "Frame",
           "alignment": "center",
-          "image": "https://an-mnfctr.github.io/msx/beta.png",
+          "image": "https://an-mnfctr.github.io/msx/frame/icon.png",
           "imageFiller": "fit",
-          "color": "#1c202b",
-          "action": "content:https://an-mnfctr.github.io/msx/test.json"
+          "color": "#080c17",
+          "action": "menu:request:interaction:init@https://an-mnfctr.github.io/msx/frame/app/index.html"
         }
       ]
     }
