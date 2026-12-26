@@ -271,8 +271,13 @@ dialog:has(.description) .description{padding-bottom:calc(44px + env(safe-area-i
 .stage .viewerSettings button{margin:4px 4px 4px 0;height:auto;padding:10px 12px}
 .viewerSettings .fontSizes{display:flex;flex-wrap:wrap;margin-top:8px}
 .deviceSettings:not(:empty){border-top:1px solid #fff3;margin-top:12px;padding-top:12px}
-#results>div:not(:empty){margin:24px 0}
+main input[type=search]{display:block;width:calc(100% - 2 * var(--pad));margin-bottom:0}
+main input[type=search]:focus{outline:2px solid #fff;outline-offset:3px}
+#results{padding-inline:var(--pad);overflow-wrap:anywhere}
+#results h2{margin-inline:0}
+#results .line.grid{padding-inline:0}
+#results>div:not(:empty){margin:20px 0}
+#results>button,#reference button{max-width:100%;height:auto}
 #reference button,#results>button{font-size:14px;padding:10px 15px;white-space:normal}
-#reference p{margin:12px 0}
-#reference p button{margin-left:10px}
+#reference p{margin:12px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #results>button[hidden]{display:none}
