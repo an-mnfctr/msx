@@ -110,3 +110,12 @@ nav [data-jobs]:after{content:attr(data-jobs);position:absolute;top:0;right:0;bo
 @media(min-width:851px) and (max-width:1150px){nav button{padding-inline:.75em}}
 @media(min-width:651px) and (max-width:850px){nav button{padding-inline:.64em;font-size:14px}}
 @media(max-width:650px){nav{width:97vw;max-width:520px}nav button{min-width:0;font-size:clamp(8px,2.25vw,11px)}nav button[data-tab="5"]{flex:1.22}}
+#shelf{margin:24px var(--pad)}
+#shelf h3{margin:0 0 6px}
+#shelf small{color:#bbbcc3}
+#copies{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:12px;margin-top:12px}
+#copies article{display:flex;flex-direction:column;gap:12px;background:linear-gradient(125deg,#252630,#17181b);padding:19px;border-radius:20px;overflow-wrap:anywhere}
+#copies article div{margin-top:auto;display:flex;flex-wrap:wrap;gap:8px}
+#copies button,.downloads .actions button{font-size:14px;padding:11px 16px}
+#copies button:first-child,.downloads .actions button{background:white;color:#141418}
+.downloads>div:first-child{padding-bottom:18px;margin-bottom:16px;border-bottom:1px solid #ffffff24}
