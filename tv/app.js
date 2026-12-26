@@ -2676,7 +2676,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
   }
 
   // update.js
-  var version = "1.8.8";
+  var version = "1.8.9";
   var newer = (v) => {
     const current2 = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current2[i]).find((n) => n !== 0);
@@ -3513,7 +3513,6 @@ const sessionStorage = tvStorage(window.sessionStorage);
       saving = false;
     }
   }
-  var tools = () => `<div class="tools">${btn("file", "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0432\u0438\u0434\u0435\u043E \u0441 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430")}</div>`;
   var searchRun = 0;
   var searchController;
   async function search() {
@@ -3804,7 +3803,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
     }
   }
   function account() {
-    show(box(live ? "\u041A\u0438\u043D\u043E\u043F\u0430\u0431" : "\u0412\u0445\u043E\u0434 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431", live ? "\u0417\u0430\u043A\u043B\u0430\u0434\u043A\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F \u0432 \u043F\u0430\u043F\u043A\u0435 Frame. \u0412\u044B\u0445\u043E\u0434 \u0443\u0434\u0430\u043B\u0438\u0442 \u0441\u0435\u0430\u043D\u0441 \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435." : "\u0421\u0435\u0439\u0447\u0430\u0441 \u043E\u0442\u043A\u0440\u044B\u0442 \u0434\u0435\u043C\u043E\u043A\u0430\u0442\u0430\u043B\u043E\u0433. \u0414\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430 \u0432\u043E\u0439\u0434\u0438 \u043F\u043E \u043A\u043E\u0434\u0443. \u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u043E\u0441\u0442\u0430\u043D\u0435\u0442\u0441\u044F \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 \u0434\u043E \u0432\u044B\u0445\u043E\u0434\u0430.", live ? btn("logout", "\u0412\u044B\u0439\u0442\u0438") : btn("login", "\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043A\u043E\u0434", "primary")) + (live ? '<div class="device"></div>' : "") + tools());
+    show(box(live ? "\u041A\u0438\u043D\u043E\u043F\u0430\u0431" : "\u0412\u0445\u043E\u0434 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431", live ? "\u0417\u0430\u043A\u043B\u0430\u0434\u043A\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F \u0432 \u043F\u0430\u043F\u043A\u0435 Frame. \u0412\u044B\u0445\u043E\u0434 \u0443\u0434\u0430\u043B\u0438\u0442 \u0441\u0435\u0430\u043D\u0441 \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435." : "\u0421\u0435\u0439\u0447\u0430\u0441 \u043E\u0442\u043A\u0440\u044B\u0442 \u0434\u0435\u043C\u043E\u043A\u0430\u0442\u0430\u043B\u043E\u0433. \u0414\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430 \u0432\u043E\u0439\u0434\u0438 \u043F\u043E \u043A\u043E\u0434\u0443. \u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u043E\u0441\u0442\u0430\u043D\u0435\u0442\u0441\u044F \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 \u0434\u043E \u0432\u044B\u0445\u043E\u0434\u0430.", live ? btn("logout", "\u0412\u044B\u0439\u0442\u0438") : btn("login", "\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043A\u043E\u0434", "primary")) + (live ? '<div class="device"></div>' : ""));
     if (live) settings(api, $(".device"));
   }
   async function login() {
@@ -4573,13 +4572,6 @@ const sessionStorage = tvStorage(window.sessionStorage);
     load2(0, time2);
     v.focus();
   }
-  $("#file").onchange = (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    const k = "frame.file." + f.name + f.size + f.lastModified;
-    player([{ label: f.name }], Number(localStorage.getItem(k)), (t) => localStorage.setItem(k, t), f);
-    e.target.value = "";
-  };
   function leave() {
     close();
     if (progressDirty && [0, 3].includes(page)) render(page);
@@ -4642,7 +4634,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
     if (d.act === "retry") render(page);
     if (d.act === "account") account();
     if (d.act === "login") login();
-    if (d.act === "file") $("#file").click();
+
     if (d.act === "logout") {
       sync.reset();
 
