@@ -920,7 +920,7 @@
     }).filter((f) => f.hls || f.direct).sort((a, b) => b.height - a.height);
   }
   async function start(id, u) {
-    const n = show(box("\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u0432\u0438\u0434\u0435\u043E", ""));
+    const n = show('<div class="preparing"><span class="loader" role="status" aria-label="\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u0432\u0438\u0434\u0435\u043E"></span></div>', true);
     try {
       if (!u) throw Error();
       const links = async () => parseMediaLinks(await api.get("/items/media-links", { mid: u.id }));
@@ -957,17 +957,29 @@
     const key = (k, t) => '<button id="p-' + k + '" aria-label="' + t + '" title="' + t + '">' + icon(k) + "</button>";
     const pick = (k, t) => "<label>" + t + '<select id="' + k + '" aria-label="' + t + '"></select></label>';
     const owner = show(`<div class="stage"><video playsinline tabindex="0"></video><div class="caption"></div><div class="film"><strong>${esc(info.title || (file == null ? void 0 : file.name))}</strong> ${esc(info.sub)}</div>
- <div class="transport">${key("back", "\u041D\u0430\u0437\u0430\u0434 10 \u0441\u0435\u043A\u0443\u043D\u0434")}${key("play", "\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438")}${key("forward", "\u0412\u043F\u0435\u0440\u0451\u0434 10 \u0441\u0435\u043A\u0443\u043D\u0434")}</div>
+ <span class="loader" role="status" aria-label="\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u0432\u0438\u0434\u0435\u043E"></span><div class="transport">${key("back", "\u041D\u0430\u0437\u0430\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}${key("play", "\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438")}${key("forward", "\u0412\u043F\u0435\u0440\u0451\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}</div>
  <div class="control"><div class="timeline"><time id="elapsed">0:00</time><input type="range" min="0" max="100" step="0.1" value="0" aria-label="\u041F\u0435\u0440\u0435\u043C\u043E\u0442\u043A\u0430"><time id="total">\u2013:\u2013\u2013</time></div>
- <div class="bottom">${key("sound", "\u0417\u0432\u0443\u043A")}${pick("quality", "\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E")}${pick("audio", "\u041E\u0437\u0432\u0443\u0447\u043A\u0430")}${pick("subs", "\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B")}${file ? "" : key("gear", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 4K")}${key("full", "\u041D\u0430 \u0432\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D")}</div></div>
- <div class="device" hidden></div><div id="error" role="status"></div></div>`, true);
+ <div class="bottom">${key("sound", "\u0417\u0432\u0443\u043A")}${pick("quality", "\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E")}${pick("audio", "\u041E\u0437\u0432\u0443\u0447\u043A\u0430")}<button id="subs" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu">\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B<strong>\u0412\u044B\u043A\u043B</strong></button>${file ? "" : key("gear", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 4K")}${key("full", "\u041D\u0430 \u0432\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D")}</div></div>
+ <div id="subMenu" role="menu" aria-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" hidden></div><div class="device" hidden></div><div id="error" role="status"></div></div>`, true);
     const v = $("video"), stage = $(".stage"), seek = $(".timeline input"), quality = $("#quality"), audio = $("#audio"), subs = $("#subs"), gear = $(".stage .device"), error2 = $("#error");
     if (file) {
       localURL = URL.createObjectURL(file);
       options[0].direct = localURL;
     }
     let last = -1, ready = false, timeout, manual = 0, subUrl, subRequest, loadId = 0, subChoice = "off", langChoice = "", level = -1;
-    const warn = (t) => error2.textContent = t;
+    const menu = $("#subMenu");
+    const busy = (on) => stage.classList.toggle("loading", on);
+    const warn = (t) => {
+      error2.textContent = t;
+    };
+    v.onwaiting = v.onseeking = () => {
+      if (!v.error) busy(true);
+    };
+    v.onplaying = v.oncanplay = v.onended = () => busy(false);
+    v.onseeked = () => busy(!v.paused && v.readyState < 3);
+    v.addEventListener("pause", () => {
+      if (!v.seeking && ready) busy(false);
+    });
     const stamp = (t) => {
       t = Math.floor(t || 0);
       return (t >= 3600 ? Math.floor(t / 3600) + ":" : "") + String(Math.floor(t / 60) % 60).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
@@ -977,8 +989,8 @@
       dialog.classList.remove("quiet");
       liftCaptions();
       clearTimeout(timeout);
-      if (!v.paused && gear.hidden) timeout = setTimeout(() => {
-        if (!v.paused && gear.hidden && !stage.querySelector("select:focus")) {
+      if (!v.paused && gear.hidden && menu.hidden) timeout = setTimeout(() => {
+        if (!v.paused && gear.hidden && menu.hidden && !stage.querySelector("select:focus")) {
           stage.classList.add("idle");
           dialog.classList.add("quiet");
           liftCaptions();
@@ -996,6 +1008,8 @@
       subUrl = null;
     }
     stop = () => {
+      observer.disconnect();
+      for (const type of ["pointerdown", "focusin"]) dialog.removeEventListener(type, dismiss);
       persist();
       clearTimeout(timeout);
       clearSub();
@@ -1035,8 +1049,11 @@
     };
     const toggle2 = () => v.paused ? v.play().catch(() => warn("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0432\u0438\u0434\u0435\u043E. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E.")) : v.pause();
     $("#p-play").onclick = toggle2;
-    $("#p-back").onclick = () => v.currentTime = Math.max(0, v.currentTime - 10);
-    $("#p-forward").onclick = () => v.currentTime += 10;
+    const jump = (d) => {
+      if (Number.isFinite(v.duration)) v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + d));
+    };
+    $("#p-back").onclick = () => jump(-30);
+    $("#p-forward").onclick = () => jump(30);
     $("#p-sound").onclick = () => {
       v.muted = !v.muted;
       $("#p-sound").innerHTML = icon(v.muted ? "mute" : "sound");
@@ -1060,12 +1077,23 @@
     };
     stage.onkeydown = (e) => {
       wake();
-      if (e.target !== v) return;
-      if ([" ", "k", "ArrowLeft", "ArrowRight", "f"].includes(e.key)) {
+      if (!menu.hidden) {
+        const keys = ["ArrowDown", "ArrowUp", "Home", "End", "Escape"];
+        if (!keys.includes(e.key)) return;
         e.preventDefault();
-        if (e.key === "f") $("#p-full").click();
-        else if (e.key.startsWith("Arrow")) v.currentTime += e.key === "ArrowRight" ? 10 : -10;
-        else toggle2();
+        if (e.key === "Escape") return hideMenu(true);
+        const all = [...menu.children], i = all.indexOf(document.activeElement);
+        all[e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : (i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length].focus();
+        return;
+      }
+      if (e.target.matches("select") || !gear.hidden) return;
+      if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+        jump(e.key === "ArrowRight" ? 30 : -30);
+      } else if (e.key === "f") $("#p-full").click();
+      else if (e.key === "k" || e.key === " " && e.target === v) {
+        e.preventDefault();
+        toggle2();
       }
     };
     function liftCaptions() {
@@ -1085,6 +1113,10 @@
     }
     v.textTracks.onaddtrack = (e) => {
       e.track.oncuechange = liftCaptions;
+      if (ready && owner === task && e.track.label !== "Frame MP4") {
+        tracks();
+        if (subChoice === "off") e.track.mode = "disabled";
+      }
     };
     const lang = (s) => ({ ru: "\u0420\u0443\u0441\u0441\u043A\u0438\u0439", rus: "\u0420\u0443\u0441\u0441\u043A\u0438\u0439", en: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439", eng: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439", uk: "\u0423\u043A\u0440\u0430\u0438\u043D\u0441\u043A\u0438\u0439" })[s] || s;
     const put2 = (el, rows, val) => {
@@ -1097,7 +1129,7 @@
     const external = (info.subtitles || []).filter((s) => secure(s.url));
     const nativeSubs = () => Array.from(v.textTracks || []).filter((t) => t.label !== "Frame MP4" && ["captions", "subtitles"].includes(t.kind));
     function tracks() {
-      var _a2, _b2, _c, _d, _e;
+      var _a2, _b2, _c, _d, _e, _f, _g;
       const direct = /master-v1a\d+\.m3u8/.test((_a2 = options[level]) == null ? void 0 : _a2.hls) && ((_b2 = info.audios) == null ? void 0 : _b2.length);
       const list2 = direct ? info.audios : ((_c = stream == null ? void 0 : stream.audioTracks) == null ? void 0 : _c.length) ? stream.audioTracks : Array.from(v.audioTracks || []);
       const index = direct ? info.audios.findIndex((a) => a.index === manual) : ((_d = stream == null ? void 0 : stream.audioTracks) == null ? void 0 : _d.length) ? stream.audioTrack : list2.findIndex((a) => a.enabled);
@@ -1115,7 +1147,60 @@
         wake();
       };
       const embedded = ((_e = stream == null ? void 0 : stream.subtitleTracks) == null ? void 0 : _e.length) ? stream.subtitleTracks : nativeSubs();
-      put2(subs, [["off", embedded.length || external.length ? "\u0412\u044B\u043A\u043B" : "\u041D\u0435\u0442"], ...embedded.map((s, i) => ["i" + i, s.name || s.label || lang(s.lang || s.language) || "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + (i + 1)]), ...external.map((s, i) => ["e" + i, (lang(s.lang) || "\u0422\u0435\u043A\u0441\u0442 " + (i + 1)) + (s.forced ? " \xB7 \u0444\u043E\u0440\u0441\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0435" : "")])], subChoice);
+      const rows = [["off", "\u0412\u044B\u043A\u043B"]];
+      for (const [prefix, list3] of [["i", embedded], ["e", external]]) list3.forEach((s, i) => {
+        const name = [s.name, s.label].join(" ");
+        if (!/(?:^|[^a-z])(?:ru|rus|russian)(?:$|[^a-z])|русск/i.test([s.lang, s.language, name].join(" "))) return;
+        const label = s.forced || /forced|форсир/i.test(name) ? "\u0420\u0443\u0441\u0441\u043A\u0438\u0435 \xB7 \u0444\u043E\u0440\u0441\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0435" : /sdh|слабослыш/i.test(name) ? "\u0420\u0443\u0441\u0441\u043A\u0438\u0435 \xB7 SDH" : "\u0420\u0443\u0441\u0441\u043A\u0438\u0435";
+        const n = rows.filter((r) => r[1] === label || r[1].startsWith(label + " \u2116")).length;
+        rows.push([prefix + i, label + (n ? " \u2116" + (n + 1) : "")]);
+      });
+      if (ready && !rows.some(([id]) => id === subChoice)) subChoice = "off";
+      subs.disabled = rows.length === 1;
+      subs.querySelector("strong").textContent = subs.disabled ? "\u041D\u0435\u0442 \u0440\u0443\u0441\u0441\u043A\u0438\u0445" : ((_f = rows.find((r) => r[0] === subChoice)) == null ? void 0 : _f[1]) || "\u0412\u044B\u043A\u043B";
+      const focus = menu.contains(document.activeElement);
+      menu.replaceChildren(...rows.map(([id, text]) => {
+        const b = document.createElement("button");
+        b.textContent = text;
+        b.setAttribute("role", "menuitemradio");
+        b.setAttribute("aria-checked", id === subChoice);
+        b.onclick = () => {
+          subChoice = id;
+          hideMenu(true);
+          tracks();
+          setSub();
+        };
+        return b;
+      }));
+      if (focus) (_g = menu.querySelector("[aria-checked=true]")) == null ? void 0 : _g.focus();
+    }
+    function hideMenu(restore = false) {
+      menu.hidden = true;
+      subs.setAttribute("aria-expanded", "false");
+      if (restore) subs.focus({ preventScroll: true });
+      wake();
+    }
+    function positionMenu() {
+      if (menu.hidden) return;
+      const a = subs.getBoundingClientRect(), r = stage.getBoundingClientRect();
+      menu.style.bottom = r.bottom - a.top + 10 + "px";
+      menu.style.maxHeight = Math.max(40, a.top - r.top - 24) + "px";
+      menu.style.left = Math.max(10, Math.min(r.width - menu.offsetWidth - 10, a.left - r.left)) + "px";
+    }
+    const observer = new ResizeObserver(positionMenu);
+    observer.observe(stage);
+    subs.onclick = () => {
+      var _a2;
+      if (!menu.hidden) return hideMenu(true);
+      gear.hidden = true;
+      menu.hidden = false;
+      subs.setAttribute("aria-expanded", "true");
+      positionMenu();
+      (_a2 = menu.querySelector("[aria-checked=true]")) == null ? void 0 : _a2.focus({ preventScroll: true });
+    };
+    for (const type of ["pointerdown", "focusin"]) dialog.addEventListener(type, dismiss);
+    function dismiss(e) {
+      if (!menu.hidden && !subs.contains(e.target) && !menu.contains(e.target)) hideMenu();
     }
     async function setSub() {
       var _a2;
@@ -1162,16 +1247,11 @@
         if (!ac.signal.aborted) warn("\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u0443\u044E \u0434\u043E\u0440\u043E\u0436\u043A\u0443.");
       }
     }
-    subs.onchange = () => {
-      subChoice = subs.value;
-      subs.blur();
-      wake();
-      setSub();
-    };
     function load(i, pos) {
       var _a2;
       const serial = ++loadId;
       ready = false;
+      busy(true);
       stream == null ? void 0 : stream.destroy();
       stream = null;
       level = i;
@@ -1188,9 +1268,11 @@
         tracks();
         setSub();
         v.play().catch(() => {
+          if (serial === loadId && v.paused) busy(false);
         });
       };
       const fail2 = () => {
+        if (serial === loadId) busy(false);
         if (serial === loadId) warn("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u043E\u0435 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u0438\u043B\u0438 \u043A\u043E\u0434\u0435\u043A.");
       };
       v.onerror = fail2;
