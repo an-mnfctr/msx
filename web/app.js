@@ -1,1052 +1,147 @@
 (() => {
-  // frame-web-src/update.js
-  var version = "1.3.0";
-  var newer = (v) => {
-    const current = version.split(".").map(Number);
-    const diff = v.split(".").map((n, i) => Number(n) - current[i]).find((n) => n !== 0);
-    return diff > 0;
-  };
-  function afterUpdate() {
-    const url = new URL(location.href);
-    const requested = url.searchParams.get("frameUpdate");
-    if (!requested) return false;
-    url.searchParams.delete("frameUpdate");
-    window.history.replaceState(window.history.state, "", url);
-    return requested;
-  }
-  function updates(host, blocked, requested) {
-    host.innerHTML = "<div><strong>Frame \xB7 " + version + '</strong><small role="status"></small></div><button>\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F</button>';
-    const status = host.querySelector("small"), button = host.querySelector("button");
-    if (requested) status.textContent = newer(requested) ? "\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u043D\u0435 \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u043B\u043E\u0441\u044C. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0435\u0449\u0451 \u0440\u0430\u0437." : "Frame \u043E\u0431\u043D\u043E\u0432\u043B\u0451\u043D";
-    if (!/^https?:$/.test(location.protocol) || location.hostname === "appassets.androidplatform.net") {
-      status.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0439 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0432 \u0432\u0435\u0431-\u0432\u0435\u0440\u0441\u0438\u0438";
-      button.hidden = true;
-      return;
-    }
-    let next = "";
-    button.onclick = async () => {
-      var _a, _b;
-      if (!navigator.onLine) {
-        status.textContent = "\u041D\u0435\u0442 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F \u043A \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0443";
-        return;
-      }
-      if (next) {
-        const reason = blocked();
-        if (reason) {
-          status.textContent = reason;
-          return;
-        }
-        const target = new URL(location.href);
-        target.searchParams.set("frameUpdate", next);
-        location.replace(target.href);
-        return;
-      }
-      button.disabled = true;
-      status.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C\u2026";
-      const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 1e4);
-      try {
-        const res = await fetch("./index.html?check=" + Date.now(), { cache: "no-store", signal: ac.signal, redirect: "error", credentials: "omit" });
-        if (!res.ok) throw Error();
-        const doc = new DOMParser().parseFromString(await res.text(), "text/html");
-        const src = (_a = doc.querySelector('script[src^="app.js?v="]')) == null ? void 0 : _a.getAttribute("src");
-        const found = (_b = src == null ? void 0 : src.match(/^app\.js\?v=(\d+\.\d+\.\d+)$/)) == null ? void 0 : _b[1];
-        if (!found || !doc.querySelector('link[href="style.css?v=' + found + '"]')) throw Error();
-        if (found === version) status.textContent = "\u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u044F\u044F \u0432\u0435\u0440\u0441\u0438\u044F";
-        else if (newer(found)) {
-          next = found;
-          status.textContent = "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0432\u0435\u0440\u0441\u0438\u044F " + next + " \xB7 \u0421\u0442\u0440\u0430\u043D\u0438\u0446\u0430 \u043F\u0435\u0440\u0435\u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0441\u044F";
-          button.textContent = "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C Frame";
-        } else status.textContent = "\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u043E\u043A\u0430 \u043E\u0442\u0434\u0430\u0451\u0442 \u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0443\u044E \u0432\u0435\u0440\u0441\u0438\u044E. \u041F\u043E\u0432\u0442\u043E\u0440\u0438 \u043F\u043E\u0437\u0436\u0435.";
-      } catch {
-        status.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.";
-      } finally {
-        clearTimeout(timer);
-        button.disabled = false;
-      }
-    };
-  }
-
-  // frame-web-src/export.js
-  var active = /* @__PURE__ */ new Map();
-  function exportAction(r, row2, del) {
-    const button = document.createElement("button");
-    const info = document.createElement("small");
-    info.setAttribute("role", "status");
-    del.before(button);
-    row2.append(info);
-    const name = r.name.replace(/ · HLS$/, "") + ".mp4";
-    function draw2() {
-      const job = active.get(r.key);
-      button.textContent = job ? "\u041E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0441\u0431\u043E\u0440\u043A\u0443" : "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C MP4";
-      del.disabled = !!job;
-      info.hidden = !job;
-      if (job) {
-        job.info = info;
-        job.draw = draw2;
-        info.textContent = "\u0421\u0431\u043E\u0440\u043A\u0430 MP4 \xB7 " + job.percent + "%";
-      }
-    }
-    draw2();
-    button.onclick = async () => {
-      const existing = active.get(r.key);
-      if (existing) {
-        existing.worker.postMessage({ cancel: true });
-        return;
-      }
-      button.disabled = del.disabled = true;
-      let worker, handle;
-      function end(msg) {
-        worker == null ? void 0 : worker.terminate();
-        const current = active.get(r.key);
-        const status = (current == null ? void 0 : current.info) || info;
-        active.delete(r.key);
-        if (current) current.draw();
-        else draw2();
-        status.hidden = false;
-        status.textContent = msg;
-        return status;
-      }
-      try {
-        if (window.showSaveFilePicker) handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "\u0412\u0438\u0434\u0435\u043E MP4", accept: { "video/mp4": [".mp4"] } }] });
-        if (active.has(r.key)) {
-          draw2();
-          return;
-        }
-        worker = new Worker("./export-worker.js?v=" + version);
-        const job = { worker, percent: 0, draw: draw2 };
-        active.set(r.key, job);
-        draw2();
-        worker.onerror = () => end("\u041C\u043E\u0434\u0443\u043B\u044C \u0441\u0431\u043E\u0440\u043A\u0438 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u041E\u0431\u043D\u043E\u0432\u0438 Frame \u043F\u0440\u0438 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0438 \u043A \u0441\u0435\u0442\u0438.");
-        worker.onmessage = ({ data }) => {
-          if (data.error) return end(data.error);
-          if (!data.done) {
-            job.percent = data.percent;
-            job.draw();
-            return;
-          }
-          if (!data.blob) return end("MP4 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D \u043D\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435");
-          const status = end("MP4 \u0433\u043E\u0442\u043E\u0432. \u0415\u0441\u043B\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u043D\u0435 \u043D\u0430\u0447\u0430\u043B\u0430\u0441\u044C, ");
-          const link = document.createElement("a");
-          const url = URL.createObjectURL(data.blob);
-          link.href = url;
-          link.download = name;
-          link.textContent = "\u0441\u043A\u0430\u0447\u0430\u0439 \u0444\u0430\u0439\u043B";
-          status.append(link);
-          link.click();
-          setTimeout(() => {
-            URL.revokeObjectURL(url);
-            if (link.isConnected) status.hidden = true;
-          }, 3e5);
-        };
-        worker.postMessage({ r, handle });
-      } catch (e) {
-        end(e.name === "AbortError" ? "\u0412\u044B\u0431\u043E\u0440 \u0444\u0430\u0439\u043B\u0430 \u043E\u0442\u043C\u0435\u043D\u0451\u043D" : "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043D\u0430\u0447\u0430\u0442\u044C \u0437\u0430\u043F\u0438\u0441\u044C MP4.");
-      } finally {
-        button.disabled = false;
-      }
-    };
-  }
-  var exporting = () => active.size > 0;
-
-  // frame-web-src/download.js
-  async function mp4Size(url, signal) {
-    signal.throwIfAborted();
-    const c = new AbortController(), cancel = () => c.abort();
-    const t = setTimeout(cancel, 7e3);
-    signal.addEventListener("abort", cancel, { once: true });
-    try {
-      const r = await fetch(url, { method: "HEAD", credentials: "omit", cache: "no-store", signal: c.signal, referrerPolicy: "no-referrer" });
-      const length = Number(r.headers.get("content-length"));
-      if (r.status === 200 && r.url.startsWith("https:") && Number.isSafeInteger(length) && length > 0 && !/text|json/i.test(r.headers.get("content-type") || "")) return length;
-    } catch {
-    } finally {
-      clearTimeout(t);
-      signal.removeEventListener("abort", cancel);
-    }
-  }
-  function mp4Files(files) {
-    return files.filter((f) => {
-      try {
-        const url = new URL(f.urls.http);
-        return url.protocol === "https:" && !url.username && !url.password && !/\.(m3u8|mpd)(?:$|[?#])/i.test(url.href) && /\.mp4$/i.test(f.file || url.pathname);
-      } catch {
-        return false;
-      }
-    }).sort((a, b) => b.h - a.h);
-  }
-  function filename(title, u, f) {
-    const clean = (s) => String(s).replace(/[^\p{L}\p{N} ._()-]/gu, " ").trim().slice(0, 55);
-    const part2 = u.snumber ? "S" + u.snumber + "E" + u.number : "\u0427\u0430\u0441\u0442\u044C " + u.number;
-    return [clean(title) || "Frame", part2, clean(f.quality || f.h + "p"), clean(f.codec || "")].filter(Boolean).join(" - ") + ".mp4";
-  }
-  function fail(message, retry = false) {
-    throw Object.assign(new Error(message), { reason: message, retry });
-  }
-  function delay(ms, signal) {
-    return new Promise((resolve, reject) => {
-      const abort = () => {
-        clearTimeout(timer);
-        reject(signal.reason);
-      };
-      const timer = setTimeout(() => {
-        signal.removeEventListener("abort", abort);
-        resolve();
-      }, ms);
-      if (signal.aborted) abort();
-      else signal.addEventListener("abort", abort, { once: true });
-    });
-  }
-  async function writeMP4(url, handle, signal, progress, refresh, wait = delay, blockSize = 16 * 1024 * 1024, control = {}) {
-    var _a, _b, _c, _d;
-    function stage(phase) {
-      control.phase = phase;
-      control.phaseSince = Date.now();
-    }
-    stage("disk");
-    control.lastData = control.phaseSince;
-    control.headerMs = null;
-    const file = await handle.createWritable();
-    let bytes = 0, total = 0, tag = "", tail = new Uint8Array(), attempts = 0, verified = false;
-    const header = new Uint8Array(12), windowSize = 65536;
-    function remember(chunk) {
-      if (chunk.length >= windowSize) tail = chunk.slice(-windowSize);
-      else {
-        const next = new Uint8Array(Math.min(windowSize, tail.length + chunk.length));
-        next.set(tail.subarray(Math.max(0, tail.length + chunk.length - windowSize)));
-        next.set(chunk, next.length - chunk.length);
-        tail = next;
-      }
-    }
-    let span = blockSize;
-    const adaptive = blockSize === 16 * 1024 * 1024;
-    const maxSpan = 32 * 1024 * 1024;
-    const ahead = [];
-    let bounded = true, lanes = adaptive ? 3 : 2, stalls = 0, healthy = 0, breaks = 0;
-    async function reconnect() {
-      discard();
-      control.restart = false;
-      attempts = stalls = healthy = breaks = 0;
-      if (adaptive) {
-        lanes = 1;
-        span = 4 * 1024 * 1024;
-      }
-      if (refresh) {
-        stage("refresh");
-        progress(bytes, total, "\u041F\u0435\u0440\u0435\u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0435\u043C\u0441\u044F \xB7 \u043E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u043C \u0441\u0441\u044B\u043B\u043A\u0443");
-        try {
-          url = await refresh() || url;
-        } catch {
-        }
-        signal.throwIfAborted();
-      }
-    }
-    function bufferRange(body2, signal2) {
-      const source = body2.getReader();
-      return new ReadableStream({
-        start(controller2) {
-          signal2.addEventListener("abort", () => {
-            source.cancel().catch(() => {
-            });
-            controller2.error(signal2.reason);
-          }, { once: true });
-        },
-        async pull(controller2) {
-          const { value, done } = await source.read();
-          if (done) controller2.close();
-          else controller2.enqueue(value);
-        },
-        cancel() {
-          return source.cancel();
-        }
-      }, { highWaterMark: 8 * 1024 * 1024, size: (chunk) => chunk.byteLength });
-    }
-    function request2(offset, end, background = false) {
-      const connection = new AbortController();
-      const abort = () => connection.abort();
-      const headers = end !== null || offset ? { Range: "bytes=" + offset + "-" + (end ?? "") } : {};
-      const sent = Date.now();
-      const result = fetch(url, { headers, signal: connection.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" }).then((response) => {
-        const stream2 = background && adaptive && response.status === 206 && response.body && !connection.signal.aborted ? bufferRange(response.body, connection.signal) : response.body;
-        return { response, stream: stream2, headerMs: Date.now() - sent };
-      }).catch((error2) => ({ error: error2 }));
-      return { offset, end, abort, result, sent };
-    }
-    function discard() {
-      for (const r of ahead.splice(0)) r.abort();
-      control.lanes = 0;
-    }
-    async function receive() {
-      var _a2, _b2, _c2, _d2, _e;
-      signal.throwIfAborted();
-      const offset = bytes - tail.length;
-      if (ahead.length && ahead[0].offset !== offset) discard();
-      const back = adaptive && bounded && total && bytes > 8 * 1048576 && !ahead.length && (stalls === 1 || stalls === 2) ? (stalls === 1 ? 2 : 8) * 1048576 : 0;
-      const end = back ? Math.min(total, bytes + 1048576) - 1 : ((_a2 = ahead[0]) == null ? void 0 : _a2.end) ?? (bounded && total && stalls !== 2 ? Math.min(total, bytes + Math.ceil(span / 2 ** Math.min(3, attempts))) - 1 : null);
-      const replay = control.replay && bytes > 0;
-      control.replay = false;
-      if (replay) discard();
-      const current = replay ? request2(0, null) : ahead.shift() || request2(back ? bytes - back : offset, end);
-      if (back) (_b2 = control.report) == null ? void 0 : _b2.call(control, "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0443\u0447\u0430\u0441\u0442\u043E\u043A \u0441 " + ((bytes - back) / 1048576).toFixed(1) + " \u041C\u0411 \xB7 \u043F\u0435\u0440\u0435\u043A\u0440\u044B\u0442\u0438\u0435 " + back / 1048576 + " \u041C\u0411");
-      control.lanes = 1 + ahead.length;
-      const abort = () => {
-        current.abort();
-        discard();
-      };
-      control.reconnect = abort;
-      signal.addEventListener("abort", abort, { once: true });
-      const replayTarget = bytes;
-      let replayCursor;
-      let reader, timer, phase = "network";
-      let timedOut = false;
-      const arm = () => {
-        clearTimeout(timer);
-        const headers = control.phase === "headers";
-        const budget = stalls === 1 ? 35e3 : 18e3;
-        const ms = headers ? Math.max(3e3, budget - (Date.now() - current.sent)) : budget;
-        timer = setTimeout(() => {
-          timedOut = true;
-          abort();
-        }, ms);
-      };
-      try {
-        let prefetch = function() {
-          if (!partial || attempts || !verified || control.hold || signal.aborted || expected !== end + 1) return;
-          let start3 = ahead.length ? ahead[ahead.length - 1].end + 1 : expected;
-          while (ahead.length < lanes - 1 && start3 < total) {
-            const next = adaptive ? Math.min(maxSpan, span * 2 ** (ahead.length + 1)) : span;
-            const stop2 = Math.min(total, start3 + next);
-            ahead.push(request2(Math.max(0, start3 - windowSize), stop2 - 1, true));
-            start3 = stop2;
-          }
-          control.lanes = 1 + ahead.length;
-        };
-        stage("headers");
-        arm();
-        control.headerMs = null;
-        const { response: r, stream: stream2, error: error2, headerMs } = await current.result;
-        control.headerMs = headerMs ?? null;
-        if (error2) throw error2;
-        signal.throwIfAborted();
-        clearTimeout(timer);
-        if (current.end !== null && [400, 416].includes(r.status)) {
-          bounded = false;
-          fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043E\u0442\u043A\u043B\u043E\u043D\u0438\u043B \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D.", true);
-        }
-        if (![200, 206].includes(r.status)) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u0432\u0438\u0434\u0435\u043E \u0432\u0435\u0440\u043D\u0443\u043B HTTP " + r.status + ".", [401, 403, 408, 410, 429].includes(r.status) || r.status >= 500);
-        if (current.offset > 0 && bytes > 8 * 1048576 && r.status === 200) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u043E\u0438\u0433\u043D\u043E\u0440\u0438\u0440\u043E\u0432\u0430\u043B \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D. \u041F\u043E\u0432\u0442\u043E\u0440 \u0432\u0441\u0435\u0433\u043E \u0444\u0430\u0439\u043B\u0430 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D.", true);
-        if (!r.body || !r.url.startsWith("https:")) fail("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D \u0437\u0430\u0449\u0438\u0449\u0451\u043D\u043D\u044B\u0439 \u0432\u0438\u0434\u0435\u043E\u043F\u043E\u0442\u043E\u043A.");
-        if (/text\/html|json|mpegurl/i.test(r.headers.get("content-type") || "")) fail("\u0412\u043C\u0435\u0441\u0442\u043E MP4 \u0441\u0435\u0440\u0432\u0435\u0440 \u0432\u0435\u0440\u043D\u0443\u043B \u0434\u0440\u0443\u0433\u043E\u0439 \u0444\u043E\u0440\u043C\u0430\u0442.");
-        const node = (_c2 = new URL(r.url).hostname.match(/\.(ams|msk)-static-\d+\.cdntogo\.net$/i)) == null ? void 0 : _c2[1];
-        (_d2 = control.report) == null ? void 0 : _d2.call(control, "HTTP " + r.status + " \xB7 " + headerMs + " \u043C\u0441 \u0434\u043E \u043E\u0442\u0432\u0435\u0442\u0430" + (node ? " \xB7 \u0443\u0437\u0435\u043B " + node.toUpperCase() : ""));
-        const range2 = r.headers.get("content-range");
-        const parsed = range2 == null ? void 0 : range2.match(/^bytes (\d+)-(\d+)\/(\d+)$/i);
-        const len = Number(r.headers.get("content-length")) || 0;
-        const start2 = r.status === 206 ? current.offset : 0;
-        if (r.status === 206 && range2 && (!parsed || +parsed[1] !== start2 || +parsed[2] < start2 || +parsed[2] >= +parsed[3] || len && +parsed[2] + 1 - start2 !== len)) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u043D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D \u0444\u0430\u0439\u043B\u0430.");
-        const partial = r.status === 206 && current.end !== null;
-        const size2 = parsed ? +parsed[3] : partial ? total : len ? len + start2 : 0;
-        if (partial && len && len > total - start2) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u043B\u0438\u0448\u043D\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435.");
-        const expected = parsed ? +parsed[2] + 1 : partial ? end + 1 : size2;
-        const etag = r.headers.get("etag");
-        if (total && size2 && size2 !== total || etag && tag && etag !== tag) fail("\u0412\u0435\u0440\u0441\u0438\u044F \u0444\u0430\u0439\u043B\u0430 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0430\u0441\u044C. \u0412\u044B\u0431\u0435\u0440\u0438 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u0437\u0430\u043D\u043E\u0432\u043E.");
-        total = total || size2;
-        tag = tag || etag;
-        if (bytes && !total) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043D\u0435 \u0441\u043E\u043E\u0431\u0449\u0438\u043B \u0440\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u0434\u043B\u044F \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438 \u0434\u043E\u043A\u0430\u0447\u043A\u0438.");
-        let cursor = start2;
-        const resume = bytes;
-        let reportAt = 0;
-        if (resume && start2 === 0) progress(bytes, total, "\u0421\u0432\u0435\u0440\u044F\u0435\u043C \u0443\u0436\u0435 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043D\u0443\u044E \u0447\u0430\u0441\u0442\u044C\u2026");
-        if (partial) progress(bytes, total, "\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u043D\u044F\u043B \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D \xB7 HTTP 206");
-        if (resume && start2 > 0) progress(bytes, total, "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u043C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443");
-        reader = stream2.getReader();
-        if (adaptive) prefetch();
-        for (; ; ) {
-          stage("read");
-          arm();
-          const { done, value } = await reader.read();
-          clearTimeout(timer);
-          signal.throwIfAborted();
-          if (done) break;
-          if (value.length) control.lastData = Date.now();
-          let pos = 0;
-          if (cursor < resume) {
-            pos = Math.min(value.length, resume - cursor);
-            if (start2 === 0 && Date.now() >= reportAt) {
-              reportAt = Date.now() + 500;
-              progress(bytes, total, "\u041F\u043E\u0432\u0442\u043E\u0440\u043D\u043E \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E " + ((cursor + pos) / 1048576).toFixed(1) + " \u0438\u0437 " + (resume / 1048576).toFixed(1) + " \u041C\u0411");
-            }
-            for (let i = Math.max(0, offset - cursor); i < pos; i++) {
-              if (value[i] !== tail[cursor + i - offset]) fail("\u0427\u0430\u0441\u0442\u0438 \u0432\u0438\u0434\u0435\u043E \u043D\u0435 \u0441\u043E\u0432\u043F\u0430\u043B\u0438. \u0417\u0430\u043F\u0438\u0441\u044C \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.");
-            }
-          }
-          cursor += value.length;
-          if (replay) replayCursor = cursor;
-          if (pos === value.length) continue;
-          const chunk = value.subarray(pos);
-          if (!verified) {
-            header.set(chunk.subarray(0, 12 - bytes), bytes);
-            if (bytes + chunk.length >= 12) {
-              if (String.fromCharCode(...header.slice(4, 8)) !== "ftyp") fail("\u041E\u0442\u0432\u0435\u0442 \u0441\u0435\u0440\u0432\u0435\u0440\u0430 \u043D\u0435 \u043F\u043E\u0445\u043E\u0436 \u043D\u0430 MP4.");
-              verified = true;
-            }
-          }
-          if (partial && cursor > end + 1) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0435\u0432\u044B\u0441\u0438\u043B \u0437\u0430\u043F\u0440\u043E\u0448\u0435\u043D\u043D\u044B\u0439 \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D.");
-          if (total && bytes + chunk.length > total) fail("\u0420\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u043E\u0442\u043B\u0438\u0447\u0430\u0435\u0442\u0441\u044F \u043E\u0442 \u043E\u0436\u0438\u0434\u0430\u0435\u043C\u043E\u0433\u043E.");
-          if (adaptive) prefetch();
-          phase = "disk";
-          stage("disk");
-          await file.write(chunk, total, tag);
-          remember(chunk);
-          bytes += chunk.length;
-          signal.throwIfAborted();
-          if (control.hold && (!total || bytes < total)) fail("\u041F\u0430\u0443\u0437\u0430", true);
-          if (!adaptive) prefetch();
-          progress(bytes, total, "");
-          phase = "network";
-        }
-        if (!verified || bytes === resume || expected && bytes < expected) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0435\u0440\u0432\u0430\u043B \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443.", true);
-      } catch (e) {
-        discard();
-        if (replay && typeof replayCursor === "number" && bytes === replayTarget && !signal.aborted && !control.hold && !control.restart)
-          (_e = control.report) == null ? void 0 : _e.call(control, "\u041F\u043E\u0432\u0442\u043E\u0440\u043D\u043E \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E " + (replayCursor / 1048576).toFixed(1) + " \u0438\u0437 " + (replayTarget / 1048576).toFixed(1) + " \u041C\u0411");
-        if (signal.aborted || e.reason || phase === "disk") throw e;
-        if (total && bytes === total && verified) return;
-        if (timedOut) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u0432\u0438\u0434\u0435\u043E \u043D\u0435 \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u0434\u0430\u043D\u043D\u044B\u0435.", true);
-        fail(bytes ? "\u0421\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u0435 \u0441 \u0432\u0438\u0434\u0435\u043E\u0441\u0435\u0440\u0432\u0435\u0440\u043E\u043C \u043F\u0440\u0435\u0440\u0432\u0430\u043B\u043E\u0441\u044C." : "\u0411\u0440\u0430\u0443\u0437\u0435\u0440 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B \u0444\u0430\u0439\u043B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u0435\u0442\u044C \u0438\u043B\u0438 \u043E\u0442\u043A\u0440\u043E\u0439 \u043F\u0440\u044F\u043C\u0443\u044E \u0441\u0441\u044B\u043B\u043A\u0443.", true);
-      } finally {
-        control.reconnect = null;
-        clearTimeout(timer);
-        signal.removeEventListener("abort", abort);
-        current.abort();
-        reader == null ? void 0 : reader.cancel().catch(() => {
-        });
-      }
-    }
-    try {
-      signal.throwIfAborted();
-      const checkpoint = await ((_a = file.restore) == null ? void 0 : _a.call(file));
-      if (checkpoint) {
-        ;
-        ({ bytes, total, tail, tag } = checkpoint);
-        verified = bytes >= 12;
-        if (!verified) header.set(tail);
-      }
-      stage("size");
-      progress(bytes, total, "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0440\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430");
-      const measured = await mp4Size(url, signal);
-      signal.throwIfAborted();
-      if (total && measured && total !== measured) fail("\u0420\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F. \u0423\u0434\u0430\u043B\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443 \u0438 \u043D\u0430\u0447\u043D\u0438 \u0437\u0430\u043D\u043E\u0432\u043E.");
-      total = total || measured || 0;
-      while (!verified || bytes !== total) {
-        signal.throwIfAborted();
-        if (control.hold) {
-          discard();
-          control.hold = false;
-          stage("disk");
-          await ((_b = file.flush) == null ? void 0 : _b.call(file));
-          signal.throwIfAborted();
-          stage("paused");
-          await control.pause("");
-          signal.throwIfAborted();
-          control.restart = true;
-        }
-        if (control.restart) await reconnect();
-        if (control.hold) continue;
-        const before = bytes;
-        try {
-          await receive();
-          if (!total || bytes === total) break;
-          stalls = breaks = 0;
-          if (adaptive && lanes < 3 && ++healthy >= 2) {
-            lanes++;
-            healthy = 0;
-          }
-          if (adaptive && !attempts && bytes > before) span = Math.min(maxSpan, span * 2);
-          attempts = 0;
-          progress(bytes, total, "\u0417\u0430\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0435\u043C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0443\u044E \u0447\u0430\u0441\u0442\u044C");
-        } catch (e) {
-          if (signal.aborted || !e.retry) throw e;
-          if (control.hold && (!total || bytes < total)) continue;
-          if (control.restart) continue;
-          (_c = control.report) == null ? void 0 : _c.call(control, e.reason + " \xB7 " + (control.phase === "headers" ? "\u043E\u0436\u0438\u0434\u0430\u043D\u0438\u0435 \u043E\u0442\u0432\u0435\u0442\u0430" : "\u043F\u0440\u0438\u0451\u043C \u0434\u0430\u043D\u043D\u044B\u0445"));
-          breaks++;
-          healthy = 0;
-          stalls = bytes === before ? stalls + 1 : 0;
-          if (adaptive) {
-            lanes = Math.max(1, lanes - 1);
-            span = Math.max(2 ** 21, span / 2);
-          }
-          if (bytes - before >= 1048576) attempts = 0;
-          if (++attempts > 5 || stalls >= 3 && bytes > 0 && control.pause && refresh) {
-            if (stalls >= 3 && bytes > 0) e.reason = "\u0422\u0440\u0438 \u043F\u043E\u043F\u044B\u0442\u043A\u0438 \u0431\u0435\u0437 \u043D\u043E\u0432\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0432\u043E\u0437\u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443.";
-            if (!control.pause) throw e;
-            stage("disk");
-            await ((_d = file.flush) == null ? void 0 : _d.call(file));
-            signal.throwIfAborted();
-            stage("paused");
-            await control.pause(e.reason);
-            signal.throwIfAborted();
-            control.restart = true;
-            continue;
-          }
-          if (attempts === 4) bounded = false;
-          stage("retry");
-          progress(bytes, total, e.reason + " \u041F\u043E\u0432\u0442\u043E\u0440 " + attempts + "/5");
-          const sleep = new AbortController();
-          const wake = () => sleep.abort();
-          control.reconnect = wake;
-          signal.addEventListener("abort", wake, { once: true });
-          try {
-            await wait(1e3 * 2 ** (attempts - 1), sleep.signal);
-          } catch (err) {
-            if (!sleep.signal.aborted) throw err;
-          } finally {
-            control.reconnect = null;
-            signal.removeEventListener("abort", wake);
-          }
-          signal.throwIfAborted();
-          if (control.restart || control.hold) continue;
-          const rotate = breaks >= 2;
-          if (refresh) {
-            stage("refresh");
-            progress(bytes, total, "\u041E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u043C \u0441\u0441\u044B\u043B\u043A\u0443 \xB7 " + attempts + "/5");
-            try {
-              url = await refresh(rotate) || url;
-            } catch {
-            }
-          }
-          progress(bytes, total, "\u0416\u0434\u0451\u043C \u043E\u0442\u0432\u0435\u0442 \u0441\u0435\u0440\u0432\u0435\u0440\u0430 \xB7 " + attempts + "/5");
-        }
-      }
-      signal.throwIfAborted();
-      stage("close");
-      await file.close();
-      stage("done");
-    } catch (e) {
-      await file.abort().catch(() => {
-      });
-      throw e;
-    } finally {
-      discard();
-    }
-  }
-  async function inspectSize(url, signal) {
+  // frame-web-src/playback.js
+  var pref = (key3, initial) => localStorage.getItem("frame.player." + key3) ?? initial;
+  var set = (key3, value) => localStorage.setItem("frame.player." + key3, value);
+  function markers(o) {
     var _a, _b;
-    const size2 = await mp4Size(url, signal);
-    if (size2 || signal.aborted) return size2;
-    const c = new AbortController(), cancel = () => c.abort();
-    const timer = setTimeout(cancel, 7e3);
-    signal.addEventListener("abort", cancel, { once: true });
-    try {
-      const r = await fetch(url, { headers: { Range: "bytes=0-0" }, credentials: "omit", cache: "no-store", signal: c.signal, referrerPolicy: "no-referrer" });
-      if (!r.url.startsWith("https:") || /text|json|mpegurl/i.test(r.headers.get("content-type") || "")) return;
-      const n = Number(r.status === 206 ? (_b = (_a = r.headers.get("content-range")) == null ? void 0 : _a.match(/^bytes 0-0\/(\d+)$/i)) == null ? void 0 : _b[1] : r.status === 200 ? r.headers.get("content-length") : 0);
-      if (Number.isSafeInteger(n) && n > 0) return n;
-    } catch {
-    } finally {
-      cancel();
-      clearTimeout(timer);
-      signal.removeEventListener("abort", cancel);
+    const out = [];
+    for (const key3 of ["intro", "credits"]) {
+      const start2 = ((_a = o[key3]) == null ? void 0 : _a.start) ?? o[key3 + "_start"], end = ((_b = o[key3]) == null ? void 0 : _b.end) ?? o[key3 + "_end"];
+      if (Number.isFinite(start2) && start2 >= 0 && Number.isFinite(end) && end > start2) out.push({ key: key3, start: start2, end });
     }
+    return out;
   }
-
-  // frame-web-src/vault.js
-  var opening;
-  function db() {
-    if (!opening) opening = new Promise((resolve, reject) => {
-      const req = indexedDB.open("frame.offline.v1", 1);
-      req.onupgradeneeded = () => {
-        req.result.createObjectStore("videos", { keyPath: "key" });
-        req.result.createObjectStore("parts");
-      };
-      req.onerror = () => reject(req.error);
-      req.onsuccess = () => resolve(req.result);
-    });
-    return opening;
+  function nextEpisode(list3, u) {
+    if (!(u == null ? void 0 : u.snumber)) return;
+    return list3.find((x) => x.snumber === u.snumber && x.number === u.number + 1) || !list3.some((x) => x.snumber === u.snumber && x.number > u.number) && list3.find((x) => x.snumber === u.snumber + 1 && x.number === 1);
   }
-  async function tx(fn, write = false) {
-    const connection = await db();
-    return new Promise((resolve, reject) => {
-      const t = connection.transaction(["videos", "parts"], write ? "readwrite" : "readonly");
-      let result;
-      t.oncomplete = () => resolve(result == null ? void 0 : result.result);
-      t.onabort = () => reject(t.error || new Error("stale"));
-      result = fn(t.objectStore("videos"), t.objectStore("parts"), t);
-    });
-  }
-  var range = (k) => IDBKeyRange.bound([k, 0], [k, Number.MAX_SAFE_INTEGER]);
-  var list = () => tx((v) => v.getAll());
-  var add = (record) => tx((v) => v.add(record), true);
-  var remove = (r) => tx((v, p, t) => {
-    const q = v.get(r.key);
-    q.onsuccess = () => {
-      var _a;
-      if (((_a = q.result) == null ? void 0 : _a.created) !== r.created) return t.abort();
-      v.delete(r.key);
-      p.delete(range(r.key));
+  function playback(stage, v, gear, info, loadSubtitle) {
+    const panel = document.createElement("div");
+    panel.className = "viewerSettings";
+    panel.innerHTML = '<strong>\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B</strong><div class="fontSizes"></div><button class="shade">\u0422\u0451\u043C\u043D\u044B\u0439 \u0444\u043E\u043D</button><button class="attach">\u041E\u0442\u043A\u0440\u044B\u0442\u044C SRT / VTT</button><input type="file" accept=".srt,.vtt" hidden><div class="extras"></div>';
+    gear.prepend(panel);
+    const action = (parent, text, fn) => {
+      const b = document.createElement("button");
+      b.textContent = text;
+      b.onclick = fn;
+      parent.append(b);
+      return b;
     };
-  }, true);
-  async function video(r) {
-    const parts = await tx((v, p) => p.getAll(range(r.key)));
-    const f = new File(parts, r.name, { type: "video/mp4", lastModified: r.created });
-    if (!r.done || !r.bytes || f.size !== r.bytes) throw Error("missing");
-    return f;
-  }
-  function storage(r) {
-    return { async createWritable() {
-      let buffer = [], pending2 = 0;
-      async function commit(done = false) {
-        if (!pending2 && !done) return;
-        const blob = new Blob(buffer);
-        const next = { ...r, bytes: r.bytes + pending2, done };
-        await tx((v, p, t) => {
-          const q = v.get(r.key);
-          q.onsuccess = () => {
-            const prev = q.result;
-            if (!prev || prev.created !== r.created || prev.bytes !== r.bytes || prev.done) return t.abort();
-            if (pending2) p.add(blob, [r.key, r.bytes]);
-            v.put(next);
-          };
-        }, true);
-        Object.assign(r, next);
-        buffer = [];
-        pending2 = 0;
-      }
-      return {
-        async restore() {
-          if (!r.bytes) return;
-          const chunks = await tx((v, p) => p.getAll(IDBKeyRange.bound([r.key, Math.max(0, r.bytes - 65536 - 1)], [r.key, r.bytes])));
-          let tail = new Blob(chunks);
-          if (tail.size < Math.min(65536, r.bytes)) {
-            const prior = await tx((v, p) => p.openCursor(IDBKeyRange.bound([r.key, 0], [r.key, Math.max(0, r.bytes - 65536 - 1)], false, true), "prev"));
-            if (prior) tail = new Blob([prior.value, tail]);
-          }
-          const bytes = new Uint8Array(await tail.slice(-65536).arrayBuffer());
-          if (bytes.length !== Math.min(65536, r.bytes)) throw Error("missing");
-          return { bytes: r.bytes, total: r.total, tag: r.tag, tail: bytes };
-        },
-        async write(chunk, total, tag) {
-          r.total = total;
-          r.tag = tag;
-          buffer.push(chunk.slice());
-          pending2 += chunk.length;
-          if (pending2 >= 2097152) await commit();
-        },
-        flush: () => commit(),
-        close: () => commit(true),
-        abort: async () => {
-        }
-      };
-    } };
-  }
-  var addBatch = (records) => tx((v) => {
-    for (const r of records) v.add(r);
-  }, true);
-  async function segment(r, blob, count, signature) {
-    const next = { ...r, signature, count, parts: (r.parts || 0) + 1, bytes: r.bytes + blob.size };
-    next.done = next.parts === count;
-    await tx((v, p, t) => {
-      const q = v.get(r.key);
-      q.onsuccess = () => {
-        const prev = q.result;
-        if (!prev || prev.created !== r.created || prev.bytes !== r.bytes || prev.done) return t.abort();
-        p.add(blob, [r.key, r.parts || 0]);
-        v.put(next);
-      };
-    }, true);
-    Object.assign(r, next);
-  }
-  var part = (r, i) => tx((v, p) => p.get([r.key, i]));
-
-  // frame-web-src/trip.js
-  var gb = 1024 ** 3;
-  var size = (n) => n < gb ? Math.ceil(n / 1048576) + " \u041C\u0411" : (n / gb).toFixed(2) + " \u0413\u0411";
-  var time = (n) => {
-    const m = Math.ceil(n / 60);
-    return (m >= 60 ? Math.floor(m / 60) + " \u0447 " : "") + m % 60 + " \u043C\u0438\u043D";
-  };
-  var resolution = (f) => Math.max(f.h || 0, parseInt(f.quality) || 0, /4k|uhd/i.test(f.quality) || f.w >= 3800 ? 2160 : 0);
-  function remaining(x, d) {
-    if (x.finished && !d.seasons.length) return [];
-    const units = d.seasons.length ? d.seasons.flatMap((s) => s.episodes.map((u) => ({ ...u, snumber: s.number }))) : d.videos;
-    const start2 = Math.max(0, units.findIndex((u) => u.id === x.resume));
-    return units.slice(start2).flatMap((u) => {
-      const offset = u.id === x.resume ? x.time || 0 : u.watching.time;
-      if (!u.id || !u.duration || u.watching.status === 1 || offset >= u.duration - 3) return [];
-      return [{ u, offset, seconds: u.duration - offset }];
-    });
-  }
-  function trip(el, { sources: sources2, detail: detail2, links, voiceKey: voiceKey2, voicePref: voicePref2, voiceLabel, enqueue, sync: sync2, live: live2, account: account2 }) {
-    el.innerHTML = `<details><summary><span class="jet" aria-hidden="true">\u2708</span><span>\u0412 \u0434\u043E\u0440\u043E\u0433\u0443<small>\u041F\u043E\u0434\u0431\u043E\u0440\u043A\u0430 \u043F\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438 \u0438 \u043E\u0431\u044A\u0451\u043C\u0443 \u043F\u0430\u043C\u044F\u0442\u0438</small></span></summary>
- <div class="tripBody">
- <form><label>\u041F\u043E\u0435\u0437\u0434\u043A\u0430, \u0447<input required type="number" min="0.5" max="48" step="0.5" name="hours" value="3"></label>
- <label>\u041B\u0438\u043C\u0438\u0442, \u0413\u0411<input required type="number" min="0.1" max="500" step="0.1" name="space" value="5"></label>
- <label>\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u0434\u043E<select name="height"><option>480p</option><option>720p</option><option selected>1080p</option><option>2160p</option></select></label>
- <label>\u041E\u0437\u0432\u0443\u0447\u043A\u0430<select name="voice"><option value="pref">\u041B\u044E\u0431\u0438\u043C\u0430\u044F</option><option value="ru">\u0420\u0443\u0441\u0441\u043A\u0430\u044F</option><option value="en">\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0430\u044F</option><option value="any">\u041B\u044E\u0431\u0430\u044F</option></select></label>
- <label>\u0427\u0442\u043E \u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C<select name="kind"><option value="">\u0412\u0441\u0451</option><option value="serial">\u0421\u0435\u0440\u0438\u0430\u043B\u044B</option><option value="movie">\u0424\u0438\u043B\u044C\u043C\u044B</option></select></label>
- <button class="primary">\u041F\u043E\u0434\u043E\u0431\u0440\u0430\u0442\u044C</button></form>
- <p class="tripNote">\u0418\u0437 \u0438\u0441\u0442\u043E\u0440\u0438\u0438, \u0438\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E \u0438 \u043F\u043E\u043F\u0443\u043B\u044F\u0440\u043D\u044B\u0445 \u0444\u0438\u043B\u044C\u043C\u043E\u0432. \xAB\u041B\u044E\u0431\u0438\u043C\u0430\u044F\xBB \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442 \u043E\u0437\u0432\u0443\u0447\u043A\u0443 \u0438\u0437 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438, \u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E \u0440\u0443\u0441\u0441\u043A\u0443\u044E.</p>
- <div class="tripChoices"></div><div class="tripSummary" aria-live="polite"></div>
- <button class="primary tripStart" hidden>\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame</button>
- <div class="tripCheck"><button>\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438</button><small role="status">\u041F\u0435\u0440\u0435\u0434 \u043F\u043E\u0435\u0437\u0434\u043A\u043E\u0439 \u0432\u043A\u043B\u044E\u0447\u0438 \u0430\u0432\u0438\u0430\u0440\u0435\u0436\u0438\u043C \u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u044C \u0437\u0432\u0443\u043A, \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044B \u0438 \u043F\u0435\u0440\u0435\u043C\u043E\u0442\u043A\u0443 \u0432 \xAB\u041C\u043E\u0451\xBB.</small></div></div></details>`;
-    const $2 = (s) => el.querySelector(s), form = $2("form"), submit = $2("form button"), list3 = $2(".tripChoices"), summary = $2(".tripSummary"), start2 = $2(".tripStart");
-    const note = $2(".tripNote");
-    let cancel;
-    const reset = () => {
-      cancel == null ? void 0 : cancel.abort();
-      start2.hidden = true;
-      list3.replaceChildren();
-      summary.textContent = "";
-      submit.disabled = false;
-    };
-    form.oninput = reset;
-    if (!live2) submit.textContent = "\u0412\u043E\u0439\u0442\u0438 \u0434\u043B\u044F \u043F\u043E\u0434\u0431\u043E\u0440\u0430";
-    form.onsubmit = async (e) => {
-      var _a, _b;
-      e.preventDefault();
-      if (!live2) return account2();
-      reset();
-      if (!navigator.onLine) {
-        summary.textContent = "\u0414\u043B\u044F \u043F\u043E\u0434\u0431\u043E\u0440\u0430 \u043D\u0443\u0436\u043D\u0430 \u0441\u0435\u0442\u044C. \u0421\u043A\u0430\u0447\u0430\u043D\u043D\u043E\u0435 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u043D\u0438\u0436\u0435.";
-        return;
-      }
-      cancel = new AbortController();
-      const { signal } = cancel, stale = () => signal.aborted || !el.isConnected;
-      const p = Object.fromEntries(new FormData(form)), target = +p.hours * 3600;
-      submit.disabled = true;
-      summary.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0438\u0441\u0442\u043E\u0440\u0438\u044E \u0438 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0435 \u043C\u0435\u0441\u0442\u043E\u2026";
-      try {
-        const [items2, records, quota] = await Promise.all([sources2(), list(), (_b = (_a = navigator.storage) == null ? void 0 : _a.estimate) == null ? void 0 : _b.call(_a).catch(() => null)]);
-        if (stale()) return;
-        const reserved = records.filter((r) => !r.done).reduce((n, r) => n + Math.max(0, r.total - r.bytes), 0);
-        const free = (quota == null ? void 0 : quota.quota) ? Math.max(0, quota.quota - quota.usage - reserved) : Infinity;
-        const limit = Math.min(+p.space * gb, free);
-        const occupied = new Set(records.map((r) => r.mid));
-        const plan2 = [];
-        let seconds2 = 0, bytes = 0, failed = 0, checks = 0;
-        const seen = /* @__PURE__ */ new Set();
-        const candidates = items2.filter((x) => x.id && !seen.has(x.id) && seen.add(x.id) && (!p.kind || x.type === p.kind)).slice(0, 12);
-        for (const x of candidates) {
-          if (stale()) return;
-          if (checks >= 28 || seconds2 >= target) break;
-          summary.textContent = "\u041F\u043E\u0434\u0431\u0438\u0440\u0430\u0435\u043C \xB7 " + x.title;
-          try {
-            const d = await detail2(x.id);
-            for (const { u, offset, seconds: duration } of remaining(x, d)) {
-              if (stale()) return;
-              if (occupied.has(u.id)) continue;
-              if (checks >= 28 || seconds2 >= target) break;
-              const voices = u.audios.map((v, index) => ({ index, count: u.audios.length, label: voiceLabel(v, index), lang: v.lang, key: voiceKey2(v) }));
-              const pref = voicePref2(x.id);
-              let audio = p.voice === "pref" && pref ? voices.find((v) => v.key === pref) : voices.find((v) => p.voice === "any" || (p.voice === "en" ? /^(en|eng)$/i : /^(ru|rus)$/i).test(v.lang));
-              if (!audio && p.voice !== "any" && (p.voice !== "pref" || voices.length)) {
-                failed++;
-                break;
-              }
-              checks++;
-              const files = mp4Files(await links(u.id, signal)).filter((f) => resolution(f) > 0 && resolution(f) <= parseInt(p.height)).sort((a, b) => resolution(b) - resolution(a));
-              let chosen2;
-              for (const f of files.slice(0, 5)) {
-                if (stale()) return;
-                const url = f.urls.http;
-                const total = await inspectSize(url, signal);
-                if (!total || total > limit) continue;
-                const record = { key: [x.id, u.id, f.quality, f.codec, f.h].join("/"), name: filename(d.title, u, f), mid: u.id, quality: f.quality, codec: f.codec, h: f.h, w: f.w, created: Date.now(), bytes: 0, total, done: false, sync: sync2(d, u), audio, trip: true, offset };
-                chosen2 = { record, url, voices, duration, checked: seconds2 < target && bytes + total <= limit, label: d.title + (u.snumber ? " \xB7 S" + u.snumber + " E" + u.number : ""), quality: resolution(f) + "p" };
-                if (total <= limit - bytes || seconds2 >= target) break;
-              }
-              if (!chosen2) {
-                failed++;
-                break;
-              }
-              plan2.push(chosen2);
-              occupied.add(u.id);
-              if (!chosen2.checked) break;
-              seconds2 += duration;
-              bytes += chosen2.record.total;
-              if (seconds2 >= target) break;
-            }
-          } catch {
-            failed++;
-          }
-        }
-        if (stale()) return;
-        note.textContent = "\u041B\u0438\u043C\u0438\u0442 " + size(limit) + (Number.isFinite(free) ? " \xB7 \u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 " + size(free) : "") + (failed ? " \xB7 \u041F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043E \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u043E\u0432 \u0431\u0435\u0437 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0445 \u0444\u0430\u0439\u043B\u043E\u0432, \u043E\u0437\u0432\u0443\u0447\u043A\u0438 \u0438\u043B\u0438 \u0440\u0430\u0437\u043C\u0435\u0440\u0430: " + failed : "");
-        if (!plan2.length) {
-          summary.textContent = "\u041D\u0435\u0442 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0445 \u043D\u043E\u0432\u044B\u0445 \u0432\u0438\u0434\u0435\u043E. \u0418\u0437\u043C\u0435\u043D\u0438 \u043B\u0438\u043C\u0438\u0442 \u0438\u043B\u0438 \u043E\u0437\u0432\u0443\u0447\u043A\u0443, \u0434\u043E\u0431\u0430\u0432\u044C \u0444\u0438\u043B\u044C\u043C\u044B \u0432 \u0438\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0435.";
-          return;
-        }
-        const chosen = () => plan2.filter((o) => o.checked);
-        const refresh = () => {
-          const set = chosen(), duration = set.reduce((n, o) => n + o.duration, 0), total = set.reduce((n, o) => n + o.record.total, 0);
-          summary.textContent = time(duration) + " \u0438\u0437 " + time(target) + " \xB7 " + size(total) + (total > limit ? " \xB7 \u041F\u0440\u0435\u0432\u044B\u0448\u0435\u043D \u043B\u0438\u043C\u0438\u0442" : duration < target ? " \xB7 \u0414\u043E \u043A\u043E\u043D\u0446\u0430 \u043F\u043E\u0435\u0437\u0434\u043A\u0438 " + time(target - duration) : "");
-          start2.hidden = false;
-          start2.disabled = !set.length || total > limit;
-          start2.textContent = "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame \xB7 " + set.length;
-        };
-        for (const o of plan2) {
-          const row2 = document.createElement("div");
-          row2.innerHTML = '<label><input type="checkbox"><span><strong></strong><small></small></span></label><select aria-label="\u041E\u0437\u0432\u0443\u0447\u043A\u0430"></select>';
-          row2.querySelector("strong").textContent = o.label;
-          row2.querySelector("small").textContent = [time(o.duration), o.quality, o.record.codec, size(o.record.total)].filter(Boolean).join(" \xB7 ");
-          const input = row2.querySelector("input"), select = row2.querySelector("select");
-          input.checked = o.checked;
-          input.onchange = () => {
-            o.checked = input.checked;
-            refresh();
-          };
-          for (const v of o.voices) select.add(new Option(v.label, String(v.index), false, v === o.record.audio));
-          if (!o.voices.length) select.replaceWith("\u041A\u0430\u043A \u0432 \u0444\u0430\u0439\u043B\u0435");
-          select.onchange = () => o.record.audio = o.voices[+select.value];
-          list3.append(row2);
-        }
-        refresh();
-        start2.onclick = async () => {
-          start2.disabled = true;
-          submit.disabled = true;
-          const queue = chosen();
-          try {
-            await enqueue(queue);
-            if (stale()) return;
-            list3.replaceChildren();
-            start2.hidden = true;
-            summary.textContent = "\u0414\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u043E \u0432 \xAB\u041C\u043E\u0451 \u2192 \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB \xB7 " + queue.length;
-          } catch {
-            summary.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043E\u0447\u0435\u0440\u0435\u0434\u044C \u0438 \u043F\u043E\u0434\u0431\u0435\u0440\u0438 \u0437\u0430\u043D\u043E\u0432\u043E.";
-          } finally {
-            submit.disabled = false;
-          }
-        };
-      } catch {
-        if (!stale()) summary.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043F\u043E\u0434\u0431\u043E\u0440\u043A\u0443. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u0435\u0442\u044C \u0438 \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u043F\u0430\u043C\u044F\u0442\u0438.";
-      } finally {
-        if (!stale()) submit.disabled = false;
-      }
-    };
-    const check = $2(".tripCheck button"), result = $2(".tripCheck small");
-    check.onclick = async () => {
-      check.disabled = true;
-      try {
-        const records = await list(), done = records.filter((r) => r.done);
-        let good = 0, bad = [];
-        for (const r of done) {
-          result.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \xB7 " + r.name;
-          try {
-            await probe(await video(r));
-            good++;
-          } catch {
-            bad.push(r.name);
-          }
-        }
-        result.textContent = "\u0427\u0438\u0442\u0430\u044E\u0442\u0441\u044F " + good + " \u0438\u0437 " + done.length + " \xB7 \u041D\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u043E " + (records.length - done.length) + (bad.length ? " \xB7 \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0432\u0440\u0443\u0447\u043D\u0443\u044E \u2014 " + bad.join(", ") : "") + ". \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0437\u0432\u0443\u043A, \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044B \u0438 \u043F\u0435\u0440\u0435\u043C\u043E\u0442\u043A\u0443 \u0432 \u0430\u0432\u0438\u0430\u0440\u0435\u0436\u0438\u043C\u0435.";
-      } catch {
-        result.textContent = "\u041D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u0430 \u043A \u043F\u0430\u043C\u044F\u0442\u0438 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430.";
-      } finally {
-        check.disabled = false;
-      }
-    };
-  }
-  async function probe(file) {
-    const video2 = document.createElement("video"), url = URL.createObjectURL(file);
-    try {
-      await new Promise((ok, fail3) => {
-        const timer = setTimeout(fail3, 6e3);
-        video2.onloadedmetadata = () => {
-          clearTimeout(timer);
-          video2.duration > 0 && video2.videoWidth ? ok() : fail3();
-        };
-        video2.onerror = () => {
-          clearTimeout(timer);
-          fail3();
-        };
-        video2.preload = "metadata";
-        video2.muted = true;
-        video2.playsInline = true;
-        video2.src = url;
+    function paint() {
+      const size2 = pref("size", "100"), dark = pref("shade", "1") === "1";
+      stage.style.setProperty("--caption-scale", Number(size2) / 100);
+      stage.style.setProperty("--caption-bg", dark ? "#000b" : "transparent");
+      panel.querySelector(".shade").setAttribute("aria-pressed", String(dark));
+      for (const b of panel.querySelectorAll(".fontSizes button")) b.setAttribute("aria-pressed", String(b.value === size2));
+    }
+    for (const n of [80, 100, 125, 150]) {
+      const b = action(panel.querySelector(".fontSizes"), n + "%", () => {
+        set("size", n);
+        paint();
       });
-    } finally {
-      video2.removeAttribute("src");
-      video2.load();
-      URL.revokeObjectURL(url);
+      b.value = n;
     }
-  }
-
-  // frame-web-src/api.js
-  var origin = "https://api.service-kp.com";
-  var error = (code, status = 0) => Object.assign(new Error(code), { code, status });
-  var cancelled = () => new DOMException("Cancelled", "AbortError");
-  var valid = (s) => typeof s === "string" && !!s.trim();
-  var seconds = (n, fallback) => Number(n) > 0 && Number(n) < 2147483 ? Number(n) : fallback;
-  function delay2(ms, signal) {
-    return new Promise((resolve, reject) => {
-      if (signal == null ? void 0 : signal.aborted) return reject(cancelled());
-      const abort = () => {
-        clearTimeout(id);
-        reject(cancelled());
-      };
-      const id = setTimeout(() => {
-        signal == null ? void 0 : signal.removeEventListener("abort", abort);
-        resolve();
-      }, ms);
-      signal == null ? void 0 : signal.addEventListener("abort", abort, { once: true });
-    });
-  }
-  async function request(path, params, signal, method = "GET", form) {
-    if (signal == null ? void 0 : signal.aborted) throw cancelled();
-    const controller2 = new AbortController();
-    const abort = () => controller2.abort();
-    const timer = setTimeout(abort, 18e3);
-    signal == null ? void 0 : signal.addEventListener("abort", abort, { once: true });
-    try {
-      let r, data;
+    panel.querySelector(".shade").onclick = () => {
+      set("shade", pref("shade", "1") === "1" ? "0" : "1");
+      paint();
+    };
+    const input = panel.querySelector("input");
+    panel.querySelector(".attach").onclick = () => input.click();
+    input.onchange = () => {
+      if (input.files[0]) loadSubtitle(input.files[0]);
+      input.value = "";
+    };
+    paint();
+    const extras = panel.querySelector(".extras");
+    if (document.pictureInPictureEnabled && v.requestPictureInPicture) action(extras, "\u041A\u0430\u0440\u0442\u0438\u043D\u043A\u0430 \u0432 \u043A\u0430\u0440\u0442\u0438\u043D\u043A\u0435", async () => {
       try {
-        r = await fetch(origin + path + "?" + new URLSearchParams(params), {
-          method,
-          body: form ? new URLSearchParams(form) : void 0,
-          signal: controller2.signal,
-          cache: "no-store",
-          credentials: "omit",
-          redirect: "error",
-          referrerPolicy: "no-referrer"
+        if (document.pictureInPictureElement) await document.exitPictureInPicture();
+        else await v.requestPictureInPicture();
+        gear.hidden = true;
+      } catch {
+        stage.querySelector("#error").textContent = "\u041C\u0438\u043D\u0438-\u043F\u043B\u0435\u0435\u0440 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0434\u043B\u044F \u044D\u0442\u043E\u0433\u043E \u0432\u0438\u0434\u0435\u043E.";
+      }
+    });
+    if (v.webkitShowPlaybackTargetPicker) action(extras, "AirPlay", () => v.webkitShowPlaybackTargetPicker());
+    const strip = document.createElement("div");
+    strip.className = "playPrompt";
+    stage.append(strip);
+    const skip = action(strip, "", () => {
+      if (current) v.currentTime = current.end;
+    });
+    skip.hidden = true;
+    let current = null, timer2, stopped = false;
+    function check() {
+      var _a;
+      const t = v.currentTime;
+      current = (_a = info.markers) == null ? void 0 : _a.find((m) => m.start <= t && t < m.end && m.end <= v.duration);
+      if (!current) for (const track of Array.from(v.textTracks || [])) {
+        if (track.kind !== "chapters") continue;
+        if (track.mode === "disabled") track.mode = "hidden";
+        const cue = Array.from(track.cues || []).find((c) => {
+          var _a2;
+          return c.startTime <= t && t < c.endTime && c.endTime <= v.duration && /^(intro|opening|credits|end credits|заставка|титры)$/i.test((_a2 = c.text) == null ? void 0 : _a2.trim());
         });
-        data = await r.json().catch(() => null);
-      } catch {
-        throw error("network");
+        if (cue) current = { key: /титры|credits/i.test(cue.text) ? "credits" : "intro", end: cue.endTime };
       }
-      if (signal == null ? void 0 : signal.aborted) throw cancelled();
-      if (controller2.signal.aborted) throw error("network");
-      const status = r.ok && Number(data == null ? void 0 : data.status) >= 400 ? Number(data.status) : r.status;
-      if (!r.ok || status >= 400 || (data == null ? void 0 : data.error)) {
-        const known = ["incorrect_client_credentials", "authorization_pending", "slow_down", "invalid_grant", "invalid_client", "access_denied", "expired_token", "authorization_expired", "code_expired", "invalid_token"];
-        throw error(known.includes(data == null ? void 0 : data.error) ? data.error : "http_" + status, status);
-      }
-      if (!data || typeof data !== "object") throw error("bad_response");
-      return data;
-    } finally {
-      clearTimeout(timer);
-      signal == null ? void 0 : signal.removeEventListener("abort", abort);
-      if (signal == null ? void 0 : signal.aborted) throw cancelled();
+      skip.hidden = !current;
+      if (current) skip.textContent = current.key === "intro" ? "\u041F\u0440\u043E\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0437\u0430\u0441\u0442\u0430\u0432\u043A\u0443" : "\u041F\u0440\u043E\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0442\u0438\u0442\u0440\u044B";
     }
-  }
-  var KinoAPI = class {
-    #pair;
-    #storage;
-    #key;
-    #client;
-    #refreshing;
-    #epoch = 0;
-    constructor({ clientId, clientSecret, storage: storage2 } = {}) {
-      var _a;
-      this.#client = { client_id: clientId, client_secret: clientSecret };
-      this.#key = "frame.kp.session.v1." + (clientId || "");
-      try {
-        this.#storage = storage2 === void 0 ? window.localStorage : storage2;
-        const saved2 = JSON.parse(((_a = this.#storage) == null ? void 0 : _a.getItem(this.#key)) || "null");
-        if (valid(saved2 == null ? void 0 : saved2.access_token) && valid(saved2.refresh_token) && Number.isFinite(saved2.until)) this.#pair = saved2;
-      } catch {
-      }
-    }
-    #oauth(grant_type, fields, signal) {
-      if (!valid(this.#client.client_id) || !valid(this.#client.client_secret)) throw error("client_required");
-      return request(
-        grant_type === "refresh_token" ? "/oauth2/token" : "/oauth2/device",
-        { grant_type, ...this.#client, ...fields },
-        signal,
-        "POST"
-      );
-    }
-    async code({ signal } = {}) {
-      const d = await this.#oauth("device_code", {}, signal);
-      const code = d.code || d.device_code;
-      if (!valid(code) || !valid(d.user_code)) throw error("bad_response");
-      const uri = d.verification_uri || "https://kino.pub/device";
-      if (!/^https:\/\/(?:www\.)?(?:kino\.pub|kino\.watch)\/device\/?$/i.test(uri)) throw error("invalid_verification_uri");
-      const expires_in = seconds(d.expires_in, 600);
-      return { code, user_code: d.user_code, verification_uri: uri, interval: seconds(d.interval, 5), expires_in, expiresAt: Date.now() + expires_in * 1e3 };
-    }
-    #save(d, epoch) {
-      var _a;
-      if (epoch !== this.#epoch) throw cancelled();
-      if (!valid(d.access_token) || !valid(d.refresh_token)) throw error("bad_response");
-      this.#pair = { access_token: d.access_token, refresh_token: d.refresh_token, until: Date.now() + seconds(d.expires_in, 3600) * 1e3 };
-      try {
-        (_a = this.#storage) == null ? void 0 : _a.setItem(this.#key, JSON.stringify(this.#pair));
-      } catch {
-      }
-    }
-    async poll(ticket, { signal } = {}) {
-      const epoch = this.#epoch;
-      const end = ticket.expiresAt || Date.now() + seconds(ticket.expires_in, 600) * 1e3;
-      let ms = Math.max(5, seconds(ticket.interval, 5)) * 1e3;
-      while (true) {
-        await delay2(Math.min(ms, end - Date.now()), signal);
-        if (epoch !== this.#epoch || (signal == null ? void 0 : signal.aborted)) throw cancelled();
-        if (Date.now() >= end) throw error("code_expired");
-        try {
-          const d = await this.#oauth("device_token", { code: ticket.code }, signal);
-          if (signal == null ? void 0 : signal.aborted) throw cancelled();
-          this.#save(d, epoch);
-          this.#epoch++;
-          return true;
-        } catch (e) {
-          if (e.code === "slow_down") ms += 5e3;
-          else if (e.code !== "authorization_pending") throw e;
-        }
-      }
-    }
-    hasSession() {
-      return !!this.#pair;
-    }
-    logout() {
-      var _a;
-      this.#epoch++;
-      this.#pair = void 0;
-      this.#refreshing = void 0;
-      try {
-        (_a = this.#storage) == null ? void 0 : _a.removeItem(this.#key);
-      } catch {
-      }
-    }
-    async #renew(pair, epoch) {
-      if (epoch !== this.#epoch) throw cancelled();
-      if (pair !== this.#pair) return;
-      if (this.#refreshing) return this.#refreshing;
-      const task2 = this.#oauth("refresh_token", { refresh_token: pair.refresh_token }).then((data) => this.#save(data, epoch)).catch((e) => {
-        if (this.#epoch === epoch && (e.status === 400 || e.status === 401 || e.code === "invalid_grant")) this.logout();
-        throw e;
+    v.addEventListener("timeupdate", check);
+    const clear = () => {
+      clearInterval(timer2);
+      strip.classList.remove("finished");
+    };
+    if (info.next) {
+      let toggleAuto = function() {
+        const on = pref("auto", "1") === "1";
+        auto.textContent = "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0441\u0435\u0440\u0438\u044F \xB7 " + (on ? "\u0410\u0432\u0442\u043E" : "\u0412\u0440\u0443\u0447\u043D\u0443\u044E");
+        auto.setAttribute("aria-pressed", String(on));
+        if (!on) cancel.click();
+      };
+      const auto = action(extras, "", () => {
+        set("auto", pref("auto", "1") === "1" ? "0" : "1");
+        toggleAuto();
       });
-      this.#refreshing = task2;
-      try {
-        await task2;
-      } finally {
-        if (this.#refreshing === task2) this.#refreshing = void 0;
-      }
+      const go = action(strip, "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0441\u0435\u0440\u0438\u044F", () => {
+        if (stopped) return;
+        stopped = true;
+        clear();
+        info.next();
+      });
+      go.className = "nextEpisode";
+      const cancel = action(strip, "\u041E\u0442\u043C\u0435\u043D\u0430", () => {
+        clear();
+        go.textContent = "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0441\u0435\u0440\u0438\u044F";
+        cancel.hidden = true;
+      });
+      cancel.hidden = true;
+      toggleAuto();
+      v.addEventListener("play", () => cancel.click());
+      v.addEventListener("ended", () => {
+        if (stopped) return;
+        clear();
+        let left = 8;
+        const tick = () => {
+          go.textContent = "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0441\u0435\u0440\u0438\u044F \xB7 " + left + " \u0441";
+        };
+        if (pref("auto", "1") !== "1") return;
+        strip.classList.add("finished");
+        cancel.hidden = false;
+        tick();
+        timer2 = setInterval(() => {
+          if (document.hidden || !gear.hidden) return;
+          if (--left === 0) go.click();
+          else tick();
+        }, 1e3);
+      });
     }
-    async get(path, params = {}, { signal, form } = {}) {
-      if (!/^\/[a-zA-Z0-9_/-]+$/.test(path)) throw error("invalid_path");
-      if (!this.hasSession()) throw error("login_required");
-      const epoch = this.#epoch;
-      if (this.#pair.until <= Date.now() + 3e4) await this.#renew(this.#pair, epoch);
-      for (let i = 0; i < 2; i++) {
-        if (epoch !== this.#epoch || (signal == null ? void 0 : signal.aborted)) throw cancelled();
-        const pair = this.#pair;
-        try {
-          const data = await request("/v1" + path, { ...params, access_token: pair.access_token }, signal, form ? "POST" : "GET", form);
-          if (epoch !== this.#epoch) throw cancelled();
-          return data;
-        } catch (e) {
-          if (e.status !== 401 || i) throw e;
-          await this.#renew(pair, epoch);
-        }
-      }
-    }
-  };
-
-  // frame-web-src/client.ts
-  var KP_CLIENT = Object.freeze({
-    id: "xbmc",
-    secret: "cgg3gtifu46urtfp2zp1nqtba0k2ezxh"
-  });
+    return () => {
+      stopped = true;
+      clear();
+      v.removeEventListener("timeupdate", check);
+    };
+  }
 
   // frame-web-src/parse.ts
   function isObj(x) {
@@ -1315,6 +410,1370 @@
     return objs(obj(x).items).map((v) => parse(v)).filter((v) => v.id > 0);
   }
 
+  // frame-web-src/vault.js
+  var opening;
+  function db() {
+    if (!opening) opening = new Promise((resolve, reject) => {
+      const req = indexedDB.open("frame.offline.v1", 1);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore("videos", { keyPath: "key" });
+        req.result.createObjectStore("parts");
+      };
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => resolve(req.result);
+    });
+    return opening;
+  }
+  async function tx(fn, write = false) {
+    const connection = await db();
+    return new Promise((resolve, reject) => {
+      const t = connection.transaction(["videos", "parts"], write ? "readwrite" : "readonly");
+      let result;
+      t.oncomplete = () => resolve(result == null ? void 0 : result.result);
+      t.onabort = () => reject(t.error || new Error("stale"));
+      result = fn(t.objectStore("videos"), t.objectStore("parts"), t);
+    });
+  }
+  var range = (k) => IDBKeyRange.bound([k, 0], [k, Number.MAX_SAFE_INTEGER]);
+  var list = () => tx((v) => v.getAll());
+  var add = (record) => tx((v) => v.add(record), true);
+  var remove = (r) => tx((v, p, t) => {
+    const q = v.get(r.key);
+    q.onsuccess = () => {
+      var _a;
+      if (((_a = q.result) == null ? void 0 : _a.created) !== r.created) return t.abort();
+      v.delete(r.key);
+      p.delete(range(r.key));
+    };
+  }, true);
+  async function video(r) {
+    const parts = await tx((v, p) => p.getAll(range(r.key)));
+    const f = new File(parts, r.name, { type: "video/mp4", lastModified: r.created });
+    if (!r.done || !r.bytes || f.size !== r.bytes) throw Error("missing");
+    return f;
+  }
+  function storage(r) {
+    return { async createWritable() {
+      let buffer = [], pending2 = 0;
+      async function commit(done = false) {
+        if (!pending2 && !done) return;
+        const blob = new Blob(buffer);
+        const next = { ...r, bytes: r.bytes + pending2, done };
+        await tx((v, p, t) => {
+          const q = v.get(r.key);
+          q.onsuccess = () => {
+            const prev = q.result;
+            if (!prev || prev.created !== r.created || prev.bytes !== r.bytes || prev.done) return t.abort();
+            if (pending2) p.add(blob, [r.key, r.bytes]);
+            v.put(next);
+          };
+        }, true);
+        Object.assign(r, next);
+        buffer = [];
+        pending2 = 0;
+      }
+      return {
+        async restore() {
+          if (!r.bytes) return;
+          const chunks = await tx((v, p) => p.getAll(IDBKeyRange.bound([r.key, Math.max(0, r.bytes - 65536 - 1)], [r.key, r.bytes])));
+          let tail = new Blob(chunks);
+          if (tail.size < Math.min(65536, r.bytes)) {
+            const prior = await tx((v, p) => p.openCursor(IDBKeyRange.bound([r.key, 0], [r.key, Math.max(0, r.bytes - 65536 - 1)], false, true), "prev"));
+            if (prior) tail = new Blob([prior.value, tail]);
+          }
+          const bytes = new Uint8Array(await tail.slice(-65536).arrayBuffer());
+          if (bytes.length !== Math.min(65536, r.bytes)) throw Error("missing");
+          return { bytes: r.bytes, total: r.total, tag: r.tag, tail: bytes };
+        },
+        async write(chunk, total, tag) {
+          r.total = total;
+          r.tag = tag;
+          buffer.push(chunk.slice());
+          pending2 += chunk.length;
+          if (pending2 >= 2097152) await commit();
+        },
+        flush: () => commit(),
+        close: () => commit(true),
+        abort: async () => {
+        }
+      };
+    } };
+  }
+  var addBatch = (records) => tx((v) => {
+    for (const r of records) v.add(r);
+  }, true);
+  async function segment(r, blob, count, signature) {
+    const next = { ...r, signature, count, parts: (r.parts || 0) + 1, bytes: r.bytes + blob.size };
+    next.done = next.parts === count;
+    await tx((v, p, t) => {
+      const q = v.get(r.key);
+      q.onsuccess = () => {
+        const prev = q.result;
+        if (!prev || prev.created !== r.created || prev.bytes !== r.bytes || prev.done) return t.abort();
+        p.add(blob, [r.key, r.parts || 0]);
+        v.put(next);
+      };
+    }, true);
+    Object.assign(r, next);
+  }
+  var part = (r, i) => tx((v, p) => p.get([r.key, i]));
+  async function saveCaptions(r, captions) {
+    await tx((v, p, t) => {
+      const q = v.get(r.key);
+      q.onsuccess = () => {
+        const stored = q.result;
+        if (!(stored == null ? void 0 : stored.done) || stored.created !== r.created) return t.abort();
+        v.put({ ...stored, captions });
+      };
+    }, true);
+    r.captions = captions;
+  }
+
+  // frame-web-src/segments.js
+  function fail(reason) {
+    throw { reason };
+  }
+  function secure(path, base) {
+    let url;
+    try {
+      url = new URL(path, base);
+    } catch {
+    }
+    if (!url || url.protocol !== "https:" || url.username || url.password) fail("\u0412 \u043F\u043B\u0435\u0439\u043B\u0438\u0441\u0442\u0435 \u043D\u0435\u0442 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0439 \u0441\u0441\u044B\u043B\u043A\u0438.");
+    return url.href;
+  }
+  function hlsUrl(f) {
+    return [f.urls.hls, f.urls.hls4, f.urls.hls2].find((x) => /^https:\/\//i.test(x));
+  }
+  var attrs = (line) => Object.fromEntries(Array.from(line.matchAll(/([A-Z0-9-]+)=("[^"]*"|[^,]*)/g), (m) => [m[1], m[2].replace(/^"|"$/g, "")]));
+  async function get(item, signal, playlist = false) {
+    const c = new AbortController(), abort = () => c.abort();
+    signal.throwIfAborted();
+    signal.addEventListener("abort", abort, { once: true });
+    const timeout = setTimeout(abort, playlist ? 18e3 : 45e3);
+    try {
+      const { url, range: range2 } = item;
+      const headers = range2 ? { Range: "bytes=" + range2[0] + "-" + range2[1] } : {};
+      const r = await fetch(url, { headers, signal: c.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
+      secure(r.url);
+      if (r.status !== (range2 ? 206 : 200)) throw { http: r.status };
+      if (playlist) {
+        const text = await r.text();
+        if (!text.trimStart().startsWith("#EXTM3U")) throw Error();
+        return { base: r.url, lines: text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) };
+      }
+      const cr = r.headers.get("content-range");
+      if (range2 && cr && !cr.startsWith("bytes " + range2.join("-") + "/")) throw Error();
+      const b = await r.blob();
+      if (!b.size || range2 && b.size !== range2[1] - range2[0] + 1 || /html|json|mpegurl/i.test(b.type)) throw Error();
+      const head = new Uint8Array(await b.slice(0, 512).arrayBuffer());
+      const box2 = String.fromCharCode(...head.slice(4, 8));
+      const mp4 = /^(ftyp|styp|moof|sidx|emsg|free|mdat|prft)$/.test(box2);
+      const ts = head[0] === 71 && head[188] === 71;
+      const aac = head[0] === 255 || String.fromCharCode(...head.slice(0, 3)) === "ID3";
+      if (!mp4 && !ts && !aac) throw Error();
+      return b.slice(0, b.size, mp4 ? "video/mp4" : ts ? "video/mp2t" : "audio/aac");
+    } finally {
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", abort);
+    }
+  }
+  async function plan(url, r, signal) {
+    const direct = /master-v1a\d+\.m3u8/.test(url);
+    if (r.track && direct) url = url.replace(/master-v1a\d+\.m3u8/, "master-v1a" + r.track + ".m3u8");
+    const read2 = (url2) => get({ url: url2 }, signal, true);
+    const top = await read2(url);
+    const audio = [], variants = [];
+    top.lines.forEach((s, i) => {
+      if (s.startsWith("#EXT-X-MEDIA:") && attrs(s).TYPE === "AUDIO") audio.push(attrs(s));
+      if (s.startsWith("#EXT-X-STREAM-INF:")) variants.push({ ...attrs(s), url: secure(top.lines[i + 1], top.base) });
+    });
+    let video2 = top, sound, master = "", identity = "";
+    if (variants.length) {
+      const height = r.h || parseInt(r.quality);
+      const v = variants.find((v2) => {
+        var _a;
+        return Number((_a = v2.RESOLUTION) == null ? void 0 : _a.split("x")[1]) === height;
+      }) || (variants.length === 1 ? variants[0] : null);
+      if (!v) fail("\u0412 HLS \u043D\u0435\u0442 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u0430.");
+      const group = audio.filter((a2) => a2["GROUP-ID"] === v.AUDIO);
+      const a = group.length === 1 ? group[0] : r.audio ? group[r.audio.index] : group.find((a2) => a2.DEFAULT === "YES") || group[0];
+      if (group.length && !a) fail("\u0412 HLS \u043D\u0435\u0442 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u043E\u0437\u0432\u0443\u0447\u043A\u0438.");
+      identity = [v.RESOLUTION, v.CODECS, a == null ? void 0 : a.NAME, a == null ? void 0 : a.LANGUAGE].join("|");
+      video2 = await read2(v.url);
+      if (a == null ? void 0 : a.URI) {
+        sound = await read2(secure(a.URI, top.base));
+        master = '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="sound.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=' + (Number(v.BANDWIDTH) || 4e6) + ',AUDIO="audio"\nvideo.m3u8\n';
+      }
+    }
+    const items2 = [], lists = [];
+    function media({ lines: lines2, base }) {
+      if (!lines2.includes("#EXT-X-ENDLIST")) fail("\u0414\u043B\u044F \u0441\u043A\u0430\u0447\u0438\u0432\u0430\u043D\u0438\u044F \u043D\u0443\u0436\u0435\u043D \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D\u043D\u044B\u0439 HLS-\u043F\u043B\u0435\u0439\u043B\u0438\u0441\u0442.");
+      const out = ["#EXTM3U"];
+      let pending2, last, segments2 = 0;
+      function add3(path, spec) {
+        var _a;
+        const url2 = secure(path, base);
+        let range2;
+        if (spec) {
+          const [len, start2] = spec.split("@").map(Number);
+          const from = start2 ?? ((last == null ? void 0 : last.url) === url2 ? ((_a = last.range) == null ? void 0 : _a[1]) + 1 : NaN);
+          if (!Number.isSafeInteger(from) || from < 0 || !Number.isSafeInteger(len) || len <= 0) fail("\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D HLS.");
+          range2 = [from, from + len - 1];
+        }
+        last = { url: url2, range: range2 };
+        return String(items2.push(last) - 1);
+      }
+      for (const s of lines2) {
+        if (s.startsWith("#EXT-X-KEY:") && attrs(s).METHOD !== "NONE") fail("\u0417\u0430\u0448\u0438\u0444\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0439 HLS \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0434\u043B\u044F \u043E\u0444\u043B\u0430\u0439\u043D-\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430.");
+        if (s === "#EXT-X-GAP") fail("\u0412 \u043F\u043B\u0435\u0439\u043B\u0438\u0441\u0442\u0435 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D \u0441\u0435\u0433\u043C\u0435\u043D\u0442.");
+        if (s.startsWith("#EXT-X-BYTERANGE:")) pending2 = s.split(":")[1];
+        else if (s.startsWith("#EXT-X-MAP:")) {
+          const a = attrs(s);
+          out.push('#EXT-X-MAP:URI="' + add3(a.URI, a.BYTERANGE) + '"');
+        } else if (!s.startsWith("#")) {
+          out.push(add3(s, pending2));
+          pending2 = null;
+          segments2++;
+        } else if (/^#EXTINF:/.test(s)) out.push(s.split(",")[0] + ",");
+        else if (/^#EXT-X-(VERSION|TARGETDURATION|MEDIA-SEQUENCE|DISCONTINUITY-SEQUENCE):\d+$|^#EXT-X-(ENDLIST|DISCONTINUITY|INDEPENDENT-SEGMENTS)$/.test(s)) out.push(s);
+      }
+      if (!segments2) fail("\u0412 HLS \u043D\u0435\u0442 \u0441\u0435\u0433\u043C\u0435\u043D\u0442\u043E\u0432.");
+      lists.push(out.join("\n") + "\n");
+    }
+    media(video2);
+    if (sound) media(sound);
+    const shape = JSON.stringify([identity, lists, items2.map((i) => i.range)]);
+    const signature = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(shape)))).join(".");
+    if (r.signature && r.signature !== signature) fail("\u041F\u043B\u0435\u0439\u043B\u0438\u0441\u0442 HLS \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F. \u0414\u043E\u043A\u0430\u0447\u043A\u0430 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.");
+    const manifests = sound ? [...lists, master] : lists;
+    return { items: items2, signature, manifests };
+  }
+  async function segments(j, progress, refresh, report) {
+    const { record: r, control: c, ac: { signal } } = j;
+    c.engine = "HLS";
+    let failures = 0;
+    while (true) {
+      signal.throwIfAborted();
+      const ctrl = new AbortController();
+      const abort = () => ctrl.abort();
+      c.reconnect = abort;
+      signal.addEventListener("abort", abort, { once: true });
+      const stage = (p) => {
+        c.phase = p;
+        c.phaseSince = Date.now();
+      };
+      try {
+        if (c.hold) throw Error();
+        if (c.restart || failures) {
+          c.restart = false;
+          stage("refresh");
+          j.url = await j.refresh();
+          if (!j.url) fail("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C HLS.");
+        }
+        stage("headers");
+        const { items: items2, signature, manifests } = await plan(j.url, r, ctrl.signal);
+        report("HLS \xB7 " + items2.length + " \u0447\u0430\u0441\u0442\u0435\u0439 \xB7 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u043E " + (r.parts || 0));
+        const total = items2.length + manifests.length;
+        if (r.parts) {
+          const n = Math.min(r.parts, items2.length) - 1;
+          const saved2 = await part(r, n);
+          const check = await get(items2[n], ctrl.signal);
+          const a = new Uint8Array(await saved2.arrayBuffer()), b = new Uint8Array(await check.arrayBuffer());
+          if (a.length !== b.length || a.some((v, i) => v !== b[i])) fail("\u0421\u0435\u0433\u043C\u0435\u043D\u0442 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F. \u0414\u043E\u043A\u0430\u0447\u043A\u0430 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.");
+        }
+        const queue = [];
+        for (let i = r.parts || 0; i < total; i++) {
+          ctrl.signal.throwIfAborted();
+          let blob;
+          if (i < items2.length) {
+            stage("read");
+            while (queue.length < 3 && i + queue.length < items2.length)
+              queue.push(get(items2[i + queue.length], ctrl.signal).then((blob2) => ({ blob: blob2 }), (error2) => ({ error: error2 })));
+            c.lanes = queue.length;
+            const result = await queue.shift();
+            if (result.error) throw result.error;
+            blob = result.blob;
+            c.lastData = Date.now();
+          } else blob = new Blob([manifests[i - items2.length]], { type: "application/vnd.apple.mpegurl" });
+          ctrl.signal.throwIfAborted();
+          stage("disk");
+          await segment(r, blob, total, signature);
+          failures = 0;
+          progress(r.bytes, 0, "HLS \xB7 " + Math.min(items2.length, r.parts) + " \u0438\u0437 " + items2.length + " \u0447\u0430\u0441\u0442\u0435\u0439");
+        }
+        return;
+      } catch (e) {
+        abort();
+        signal.throwIfAborted();
+        if (c.hold) {
+          c.hold = false;
+          await c.pause("");
+          c.restart = true;
+        } else if (!c.restart) {
+          if (c.phase === "disk" || e.reason) throw e;
+          report("HLS \xB7 \u0447\u0430\u0441\u0442\u044C " + ((r.parts || 0) + 1) + (e.http ? " \xB7 HTTP " + e.http : " \xB7 \u043E\u0448\u0438\u0431\u043A\u0430 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u0438\u044F \u0434\u0430\u043D\u043D\u044B\u0445"));
+          if (++failures >= 3) fail("HLS \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u0435\u0442\u044C \u0438 \u043D\u0430\u0436\u043C\u0438 \xAB\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C\xBB.");
+          stage("retry");
+          await new Promise((resolve) => setTimeout(resolve, failures * 800));
+        }
+      } finally {
+        abort();
+        signal.removeEventListener("abort", abort);
+        c.reconnect = null;
+      }
+    }
+  }
+
+  // frame-web-src/captions.js
+  var ru = (s) => /(?:^|[^a-z])(?:ru|rus|russian)(?:$|[^a-z])|русск/i.test(s);
+  var seconds = (s) => s.replace(",", ".").split(":").reduce((n, x) => n * 60 + Number(x), 0);
+  function stamp(t) {
+    const ms = Math.round(t * 1e3);
+    const pad = (n) => String(n).padStart(2, "0");
+    return pad(Math.floor(ms / 36e5)) + ":" + pad(Math.floor(ms / 6e4) % 60) + ":" + pad(Math.floor(ms / 1e3) % 60) + "." + String(ms % 1e3).padStart(3, "0");
+  }
+  function cues(text, offset = 0) {
+    const result = [];
+    for (const block of text.replace(/\r/g, "").split(/\n[ \t]*\n/)) {
+      const m = block.match(/^(?:[^\n]*\n)?((?:\d+:)?\d\d:\d\d[.,]\d{3})\s*-->\s*((?:\d+:)?\d\d:\d\d[.,]\d{3})[^\n]*\n([\s\S]+)/);
+      if (!m) continue;
+      const start2 = Math.max(0, seconds(m[1]) + offset), end = seconds(m[2]) + offset;
+      const body2 = m[3].replace(/<[^>]*>/g, "").trim();
+      if (end > start2 && body2) result.push(stamp(start2) + " --> " + stamp(end) + "\n" + body2);
+    }
+    return result;
+  }
+  async function read(url, signal) {
+    if (!/^https:\/\//i.test(url)) throw Error();
+    const res = await fetch(url, { signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
+    if (!res.ok || !res.url.startsWith("https:") || Number(res.headers.get("content-length")) > 4194304) throw Error();
+    const text = (await res.text()).trim();
+    if (text.length > 4194304) throw Error();
+    return { text, base: res.url };
+  }
+  async function load(url, signal) {
+    var _a, _b, _c;
+    const { text, base } = await read(url, signal);
+    if (!text.startsWith("#EXTM3U")) return cues(text);
+    if (!text.includes("#EXT-X-ENDLIST") || /#EXT-X-(KEY|BYTERANGE|DISCONTINUITY)/.test(text)) throw Error();
+    const parts = text.split(/\r?\n/).filter((s) => s && !s.startsWith("#"));
+    if (parts.length > 1500) throw Error();
+    const out = [];
+    let anchor;
+    for (const part2 of parts) {
+      const piece = await read(new URL(part2, base).href, signal);
+      const map = (_a = piece.text.match(/X-TIMESTAMP-MAP=([^\r\n]+)/)) == null ? void 0 : _a[1];
+      let offset = 0;
+      if (map) {
+        const pts = Number((_b = map.match(/MPEGTS:(\d+)/)) == null ? void 0 : _b[1]) / 9e4;
+        const local = seconds(((_c = map.match(/LOCAL:([\d:.]+)/)) == null ? void 0 : _c[1]) || "0");
+        if (!Number.isFinite(pts - local)) throw Error();
+        anchor ??= pts;
+        offset = pts - anchor - local;
+      }
+      out.push(...cues(piece.text, offset));
+    }
+    return [...new Set(out)];
+  }
+  async function fetchCaptions(api2, r) {
+    var _a, _b;
+    const ac = new AbortController(), signal = ac.signal;
+    const timeout = setTimeout(() => ac.abort(), 3e4);
+    try {
+      const media = parseMediaLinks(await api2.get("/items/media-links", { mid: r.mid }, { signal }));
+      let choices2 = media.subtitles.filter((s) => ru(s.lang));
+      if (!choices2.length && ((_a = r.sync) == null ? void 0 : _a.x.id)) {
+        const d = parseItemDetail(await api2.get("/items/" + r.sync.x.id, {}, { signal }));
+        const u = [...d.videos, ...d.seasons.flatMap((s) => s.episodes)].find((u2) => u2.id === r.mid);
+        choices2 = ((u == null ? void 0 : u.subtitles) || []).filter((s) => ru(s.lang) && s.url);
+      }
+      if (!choices2.length) {
+        const url = hlsUrl(media.files.find((f) => f.quality === r.quality && f.codec === r.codec) || { urls: {} });
+        if (url) {
+          const { base, text } = await read(url, signal);
+          for (const line of text.split(/\r?\n/)) {
+            if (!line.startsWith("#EXT-X-MEDIA:") || !line.includes("TYPE=SUBTITLES")) continue;
+            const path = (_b = line.match(/URI="([^"]+)"/)) == null ? void 0 : _b[1];
+            if (path && ru(line.replace(/URI="[^"]+"/, ""))) choices2.push({ url: new URL(path, base).href, forced: line.includes("FORCED=YES") });
+          }
+        }
+      }
+      const captions = [];
+      for (const s of choices2.sort((a, b) => Number(a.forced) - Number(b.forced))) {
+        if (signal.aborted) break;
+        try {
+          const rows = await load(s.url, signal);
+          if (!rows.length) continue;
+          const text = "WEBVTT\n\n" + rows.join("\n\n") + "\n\n";
+          if (!captions.some((t) => t.text === text)) captions.push({ lang: "rus", forced: !!s.forced, text });
+        } catch {
+        }
+      }
+      if (captions.length) await saveCaptions(r, captions);
+      else if (choices2.length) throw Error();
+      return captions.length;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  function sidecar(r, host) {
+    for (const [i, t] of (r.captions || []).entries()) {
+      const b = document.createElement("button");
+      b.textContent = (t.forced ? "\u0424\u043E\u0440\u0441\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0435" : "\u0420\u0443\u0441\u0441\u043A\u0438\u0435") + " \xB7 SRT" + (i ? " " + (i + 1) : "");
+      b.onclick = () => {
+        const text = t.text.trim().split("\n\n").slice(1).map((block, n) => n + 1 + "\n" + block.replace(/(\d\d:\d\d:\d\d)\.(\d{3})/g, "$1,$2")).join("\n\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob(["\uFEFF", text], { type: "application/x-subrip" }));
+        a.download = r.name.replace(/( · HLS|\.mp4)$/, "") + (i ? "." + (i + 1) : "") + ".srt";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+      };
+      host.append(b);
+    }
+  }
+
+  // frame-web-src/update.js
+  var version = "1.4.0";
+  var newer = (v) => {
+    const current = version.split(".").map(Number);
+    const diff = v.split(".").map((n, i) => Number(n) - current[i]).find((n) => n !== 0);
+    return diff > 0;
+  };
+  function afterUpdate() {
+    const url = new URL(location.href);
+    const requested = url.searchParams.get("frameUpdate");
+    if (!requested) return false;
+    url.searchParams.delete("frameUpdate");
+    window.history.replaceState(window.history.state, "", url);
+    return requested;
+  }
+  function updates(host, blocked, requested) {
+    host.innerHTML = "<div><strong>Frame \xB7 " + version + '</strong><small role="status"></small></div><button>\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F</button>';
+    const status = host.querySelector("small"), button = host.querySelector("button");
+    if (requested) status.textContent = newer(requested) ? "\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u043D\u0435 \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u043B\u043E\u0441\u044C. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0435\u0449\u0451 \u0440\u0430\u0437." : "Frame \u043E\u0431\u043D\u043E\u0432\u043B\u0451\u043D";
+    if (!/^https?:$/.test(location.protocol) || location.hostname === "appassets.androidplatform.net") {
+      status.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0439 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0432 \u0432\u0435\u0431-\u0432\u0435\u0440\u0441\u0438\u0438";
+      button.hidden = true;
+      return;
+    }
+    let next = "";
+    button.onclick = async () => {
+      var _a, _b;
+      if (!navigator.onLine) {
+        status.textContent = "\u041D\u0435\u0442 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F \u043A \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0443";
+        return;
+      }
+      if (next) {
+        const reason = blocked();
+        if (reason) {
+          status.textContent = reason;
+          return;
+        }
+        const target = new URL(location.href);
+        target.searchParams.set("frameUpdate", next);
+        location.replace(target.href);
+        return;
+      }
+      button.disabled = true;
+      status.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C\u2026";
+      const ac = new AbortController(), timer2 = setTimeout(() => ac.abort(), 1e4);
+      try {
+        const res = await fetch("./index.html?check=" + Date.now(), { cache: "no-store", signal: ac.signal, redirect: "error", credentials: "omit" });
+        if (!res.ok) throw Error();
+        const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+        const src = (_a = doc.querySelector('script[src^="app.js?v="]')) == null ? void 0 : _a.getAttribute("src");
+        const found = (_b = src == null ? void 0 : src.match(/^app\.js\?v=(\d+\.\d+\.\d+)$/)) == null ? void 0 : _b[1];
+        if (!found || !doc.querySelector('link[href="style.css?v=' + found + '"]')) throw Error();
+        if (found === version) status.textContent = "\u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u044F\u044F \u0432\u0435\u0440\u0441\u0438\u044F";
+        else if (newer(found)) {
+          next = found;
+          status.textContent = "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0432\u0435\u0440\u0441\u0438\u044F " + next + " \xB7 \u0421\u0442\u0440\u0430\u043D\u0438\u0446\u0430 \u043F\u0435\u0440\u0435\u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0441\u044F";
+          button.textContent = "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C Frame";
+        } else status.textContent = "\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u043E\u043A\u0430 \u043E\u0442\u0434\u0430\u0451\u0442 \u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0443\u044E \u0432\u0435\u0440\u0441\u0438\u044E. \u041F\u043E\u0432\u0442\u043E\u0440\u0438 \u043F\u043E\u0437\u0436\u0435.";
+      } catch {
+        status.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.";
+      } finally {
+        clearTimeout(timer2);
+        button.disabled = false;
+      }
+    };
+  }
+
+  // frame-web-src/export.js
+  var active = /* @__PURE__ */ new Map();
+  function exportAction(r, row2, del) {
+    const button = document.createElement("button");
+    const info = document.createElement("small");
+    info.setAttribute("role", "status");
+    del.before(button);
+    row2.append(info);
+    const name = r.name.replace(/ · HLS$/, "") + ".mp4";
+    function draw2() {
+      const job = active.get(r.key);
+      button.textContent = job ? "\u041E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0441\u0431\u043E\u0440\u043A\u0443" : "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C MP4";
+      del.disabled = !!job;
+      info.hidden = !job;
+      if (job) {
+        job.info = info;
+        job.draw = draw2;
+        info.textContent = "\u0421\u0431\u043E\u0440\u043A\u0430 MP4 \xB7 " + job.percent + "%";
+      }
+    }
+    draw2();
+    button.onclick = async () => {
+      const existing = active.get(r.key);
+      if (existing) {
+        existing.worker.postMessage({ cancel: true });
+        return;
+      }
+      button.disabled = del.disabled = true;
+      let worker, handle;
+      function end(msg) {
+        worker == null ? void 0 : worker.terminate();
+        const current = active.get(r.key);
+        const status = (current == null ? void 0 : current.info) || info;
+        active.delete(r.key);
+        if (current) current.draw();
+        else draw2();
+        status.hidden = false;
+        status.textContent = msg;
+        return status;
+      }
+      try {
+        if (window.showSaveFilePicker) handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "\u0412\u0438\u0434\u0435\u043E MP4", accept: { "video/mp4": [".mp4"] } }] });
+        if (active.has(r.key)) {
+          draw2();
+          return;
+        }
+        worker = new Worker("./export-worker.js?v=" + version);
+        const job = { worker, percent: 0, draw: draw2 };
+        active.set(r.key, job);
+        draw2();
+        worker.onerror = () => end("\u041C\u043E\u0434\u0443\u043B\u044C \u0441\u0431\u043E\u0440\u043A\u0438 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u041E\u0431\u043D\u043E\u0432\u0438 Frame \u043F\u0440\u0438 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0438 \u043A \u0441\u0435\u0442\u0438.");
+        worker.onmessage = ({ data }) => {
+          if (data.error) return end(data.error);
+          if (!data.done) {
+            job.percent = data.percent;
+            job.draw();
+            return;
+          }
+          if (!data.blob) return end("MP4 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D \u043D\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435");
+          const status = end("MP4 \u0433\u043E\u0442\u043E\u0432. \u0415\u0441\u043B\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u043D\u0435 \u043D\u0430\u0447\u0430\u043B\u0430\u0441\u044C, ");
+          const link = document.createElement("a");
+          const url = URL.createObjectURL(data.blob);
+          link.href = url;
+          link.download = name;
+          link.textContent = "\u0441\u043A\u0430\u0447\u0430\u0439 \u0444\u0430\u0439\u043B";
+          status.append(link);
+          link.click();
+          setTimeout(() => {
+            URL.revokeObjectURL(url);
+            if (link.isConnected) status.hidden = true;
+          }, 3e5);
+        };
+        worker.postMessage({ r, handle });
+      } catch (e) {
+        end(e.name === "AbortError" ? "\u0412\u044B\u0431\u043E\u0440 \u0444\u0430\u0439\u043B\u0430 \u043E\u0442\u043C\u0435\u043D\u0451\u043D" : "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043D\u0430\u0447\u0430\u0442\u044C \u0437\u0430\u043F\u0438\u0441\u044C MP4.");
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
+  var exporting = () => active.size > 0;
+
+  // frame-web-src/download.js
+  async function mp4Size(url, signal) {
+    signal.throwIfAborted();
+    const c = new AbortController(), cancel = () => c.abort();
+    const t = setTimeout(cancel, 7e3);
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      const r = await fetch(url, { method: "HEAD", credentials: "omit", cache: "no-store", signal: c.signal, referrerPolicy: "no-referrer" });
+      const length = Number(r.headers.get("content-length"));
+      if (r.status === 200 && r.url.startsWith("https:") && Number.isSafeInteger(length) && length > 0 && !/text|json/i.test(r.headers.get("content-type") || "")) return length;
+    } catch {
+    } finally {
+      clearTimeout(t);
+      signal.removeEventListener("abort", cancel);
+    }
+  }
+  function mp4Files(files) {
+    return files.filter((f) => {
+      try {
+        const url = new URL(f.urls.http);
+        return url.protocol === "https:" && !url.username && !url.password && !/\.(m3u8|mpd)(?:$|[?#])/i.test(url.href) && /\.mp4$/i.test(f.file || url.pathname);
+      } catch {
+        return false;
+      }
+    }).sort((a, b) => b.h - a.h);
+  }
+  function filename(title, u, f) {
+    const clean = (s) => String(s).replace(/[^\p{L}\p{N} ._()-]/gu, " ").trim().slice(0, 55);
+    const part2 = u.snumber ? "S" + u.snumber + "E" + u.number : "\u0427\u0430\u0441\u0442\u044C " + u.number;
+    return [clean(title) || "Frame", part2, clean(f.quality || f.h + "p"), clean(f.codec || "")].filter(Boolean).join(" - ") + ".mp4";
+  }
+  function fail2(message, retry = false) {
+    throw Object.assign(new Error(message), { reason: message, retry });
+  }
+  function delay(ms, signal) {
+    return new Promise((resolve, reject) => {
+      const abort = () => {
+        clearTimeout(timer2);
+        reject(signal.reason);
+      };
+      const timer2 = setTimeout(() => {
+        signal.removeEventListener("abort", abort);
+        resolve();
+      }, ms);
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    });
+  }
+  async function writeMP4(url, handle, signal, progress, refresh, wait = delay, blockSize = 16 * 1024 * 1024, control = {}) {
+    var _a, _b, _c, _d;
+    function stage(phase) {
+      control.phase = phase;
+      control.phaseSince = Date.now();
+    }
+    stage("disk");
+    control.lastData = control.phaseSince;
+    control.headerMs = null;
+    const file = await handle.createWritable();
+    let bytes = 0, total = 0, tag = "", tail = new Uint8Array(), attempts = 0, verified = false;
+    const header = new Uint8Array(12), windowSize = 65536;
+    function remember(chunk) {
+      if (chunk.length >= windowSize) tail = chunk.slice(-windowSize);
+      else {
+        const next = new Uint8Array(Math.min(windowSize, tail.length + chunk.length));
+        next.set(tail.subarray(Math.max(0, tail.length + chunk.length - windowSize)));
+        next.set(chunk, next.length - chunk.length);
+        tail = next;
+      }
+    }
+    let span = blockSize;
+    const adaptive = blockSize === 16 * 1024 * 1024;
+    const maxSpan = 32 * 1024 * 1024;
+    const ahead = [];
+    let bounded = true, lanes = adaptive ? 3 : 2, stalls = 0, healthy = 0, breaks = 0;
+    async function reconnect() {
+      discard();
+      control.restart = false;
+      attempts = stalls = healthy = breaks = 0;
+      if (adaptive) {
+        lanes = 1;
+        span = 4 * 1024 * 1024;
+      }
+      if (refresh) {
+        stage("refresh");
+        progress(bytes, total, "\u041F\u0435\u0440\u0435\u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0435\u043C\u0441\u044F \xB7 \u043E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u043C \u0441\u0441\u044B\u043B\u043A\u0443");
+        try {
+          url = await refresh() || url;
+        } catch {
+        }
+        signal.throwIfAborted();
+      }
+    }
+    function bufferRange(body2, signal2) {
+      const source = body2.getReader();
+      return new ReadableStream({
+        start(controller2) {
+          signal2.addEventListener("abort", () => {
+            source.cancel().catch(() => {
+            });
+            controller2.error(signal2.reason);
+          }, { once: true });
+        },
+        async pull(controller2) {
+          const { value, done } = await source.read();
+          if (done) controller2.close();
+          else controller2.enqueue(value);
+        },
+        cancel() {
+          return source.cancel();
+        }
+      }, { highWaterMark: 8 * 1024 * 1024, size: (chunk) => chunk.byteLength });
+    }
+    function request2(offset, end, background = false) {
+      const connection = new AbortController();
+      const abort = () => connection.abort();
+      const headers = end !== null || offset ? { Range: "bytes=" + offset + "-" + (end ?? "") } : {};
+      const sent = Date.now();
+      const result = fetch(url, { headers, signal: connection.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" }).then((response) => {
+        const stream2 = background && adaptive && response.status === 206 && response.body && !connection.signal.aborted ? bufferRange(response.body, connection.signal) : response.body;
+        return { response, stream: stream2, headerMs: Date.now() - sent };
+      }).catch((error2) => ({ error: error2 }));
+      return { offset, end, abort, result, sent };
+    }
+    function discard() {
+      for (const r of ahead.splice(0)) r.abort();
+      control.lanes = 0;
+    }
+    async function receive() {
+      var _a2, _b2, _c2, _d2, _e;
+      signal.throwIfAborted();
+      const offset = bytes - tail.length;
+      if (ahead.length && ahead[0].offset !== offset) discard();
+      const back = adaptive && bounded && total && bytes > 8 * 1048576 && !ahead.length && (stalls === 1 || stalls === 2) ? (stalls === 1 ? 2 : 8) * 1048576 : 0;
+      const end = back ? Math.min(total, bytes + 1048576) - 1 : ((_a2 = ahead[0]) == null ? void 0 : _a2.end) ?? (bounded && total && stalls !== 2 ? Math.min(total, bytes + Math.ceil(span / 2 ** Math.min(3, attempts))) - 1 : null);
+      const replay = control.replay && bytes > 0;
+      control.replay = false;
+      if (replay) discard();
+      const current = replay ? request2(0, null) : ahead.shift() || request2(back ? bytes - back : offset, end);
+      if (back) (_b2 = control.report) == null ? void 0 : _b2.call(control, "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0443\u0447\u0430\u0441\u0442\u043E\u043A \u0441 " + ((bytes - back) / 1048576).toFixed(1) + " \u041C\u0411 \xB7 \u043F\u0435\u0440\u0435\u043A\u0440\u044B\u0442\u0438\u0435 " + back / 1048576 + " \u041C\u0411");
+      control.lanes = 1 + ahead.length;
+      const abort = () => {
+        current.abort();
+        discard();
+      };
+      control.reconnect = abort;
+      signal.addEventListener("abort", abort, { once: true });
+      const replayTarget = bytes;
+      let replayCursor;
+      let reader, timer2, phase = "network";
+      let timedOut = false;
+      const arm = () => {
+        clearTimeout(timer2);
+        const headers = control.phase === "headers";
+        const budget = stalls === 1 ? 35e3 : 18e3;
+        const ms = headers ? Math.max(3e3, budget - (Date.now() - current.sent)) : budget;
+        timer2 = setTimeout(() => {
+          timedOut = true;
+          abort();
+        }, ms);
+      };
+      try {
+        let prefetch = function() {
+          if (!partial || attempts || !verified || control.hold || signal.aborted || expected !== end + 1) return;
+          let start3 = ahead.length ? ahead[ahead.length - 1].end + 1 : expected;
+          while (ahead.length < lanes - 1 && start3 < total) {
+            const next = adaptive ? Math.min(maxSpan, span * 2 ** (ahead.length + 1)) : span;
+            const stop2 = Math.min(total, start3 + next);
+            ahead.push(request2(Math.max(0, start3 - windowSize), stop2 - 1, true));
+            start3 = stop2;
+          }
+          control.lanes = 1 + ahead.length;
+        };
+        stage("headers");
+        arm();
+        control.headerMs = null;
+        const { response: r, stream: stream2, error: error2, headerMs } = await current.result;
+        control.headerMs = headerMs ?? null;
+        if (error2) throw error2;
+        signal.throwIfAborted();
+        clearTimeout(timer2);
+        if (current.end !== null && [400, 416].includes(r.status)) {
+          bounded = false;
+          fail2("\u0421\u0435\u0440\u0432\u0435\u0440 \u043E\u0442\u043A\u043B\u043E\u043D\u0438\u043B \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D.", true);
+        }
+        if (![200, 206].includes(r.status)) fail2("\u0421\u0435\u0440\u0432\u0435\u0440 \u0432\u0438\u0434\u0435\u043E \u0432\u0435\u0440\u043D\u0443\u043B HTTP " + r.status + ".", [401, 403, 408, 410, 429].includes(r.status) || r.status >= 500);
+        if (current.offset > 0 && bytes > 8 * 1048576 && r.status === 200) fail2("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u043E\u0438\u0433\u043D\u043E\u0440\u0438\u0440\u043E\u0432\u0430\u043B \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D. \u041F\u043E\u0432\u0442\u043E\u0440 \u0432\u0441\u0435\u0433\u043E \u0444\u0430\u0439\u043B\u0430 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D.", true);
+        if (!r.body || !r.url.startsWith("https:")) fail2("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D \u0437\u0430\u0449\u0438\u0449\u0451\u043D\u043D\u044B\u0439 \u0432\u0438\u0434\u0435\u043E\u043F\u043E\u0442\u043E\u043A.");
+        if (/text\/html|json|mpegurl/i.test(r.headers.get("content-type") || "")) fail2("\u0412\u043C\u0435\u0441\u0442\u043E MP4 \u0441\u0435\u0440\u0432\u0435\u0440 \u0432\u0435\u0440\u043D\u0443\u043B \u0434\u0440\u0443\u0433\u043E\u0439 \u0444\u043E\u0440\u043C\u0430\u0442.");
+        const node = (_c2 = new URL(r.url).hostname.match(/\.(ams|msk)-static-\d+\.cdntogo\.net$/i)) == null ? void 0 : _c2[1];
+        (_d2 = control.report) == null ? void 0 : _d2.call(control, "HTTP " + r.status + " \xB7 " + headerMs + " \u043C\u0441 \u0434\u043E \u043E\u0442\u0432\u0435\u0442\u0430" + (node ? " \xB7 \u0443\u0437\u0435\u043B " + node.toUpperCase() : ""));
+        const range2 = r.headers.get("content-range");
+        const parsed = range2 == null ? void 0 : range2.match(/^bytes (\d+)-(\d+)\/(\d+)$/i);
+        const len = Number(r.headers.get("content-length")) || 0;
+        const start2 = r.status === 206 ? current.offset : 0;
+        if (r.status === 206 && range2 && (!parsed || +parsed[1] !== start2 || +parsed[2] < start2 || +parsed[2] >= +parsed[3] || len && +parsed[2] + 1 - start2 !== len)) fail2("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u043D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D \u0444\u0430\u0439\u043B\u0430.");
+        const partial = r.status === 206 && current.end !== null;
+        const size2 = parsed ? +parsed[3] : partial ? total : len ? len + start2 : 0;
+        if (partial && len && len > total - start2) fail2("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u043B\u0438\u0448\u043D\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435.");
+        const expected = parsed ? +parsed[2] + 1 : partial ? end + 1 : size2;
+        const etag = r.headers.get("etag");
+        if (total && size2 && size2 !== total || etag && tag && etag !== tag) fail2("\u0412\u0435\u0440\u0441\u0438\u044F \u0444\u0430\u0439\u043B\u0430 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0430\u0441\u044C. \u0412\u044B\u0431\u0435\u0440\u0438 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u0437\u0430\u043D\u043E\u0432\u043E.");
+        total = total || size2;
+        tag = tag || etag;
+        if (bytes && !total) fail2("\u0421\u0435\u0440\u0432\u0435\u0440 \u043D\u0435 \u0441\u043E\u043E\u0431\u0449\u0438\u043B \u0440\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u0434\u043B\u044F \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438 \u0434\u043E\u043A\u0430\u0447\u043A\u0438.");
+        let cursor = start2;
+        const resume = bytes;
+        let reportAt = 0;
+        if (resume && start2 === 0) progress(bytes, total, "\u0421\u0432\u0435\u0440\u044F\u0435\u043C \u0443\u0436\u0435 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043D\u0443\u044E \u0447\u0430\u0441\u0442\u044C\u2026");
+        if (partial) progress(bytes, total, "\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u043D\u044F\u043B \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D \xB7 HTTP 206");
+        if (resume && start2 > 0) progress(bytes, total, "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u043C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443");
+        reader = stream2.getReader();
+        if (adaptive) prefetch();
+        for (; ; ) {
+          stage("read");
+          arm();
+          const { done, value } = await reader.read();
+          clearTimeout(timer2);
+          signal.throwIfAborted();
+          if (done) break;
+          if (value.length) control.lastData = Date.now();
+          let pos = 0;
+          if (cursor < resume) {
+            pos = Math.min(value.length, resume - cursor);
+            if (start2 === 0 && Date.now() >= reportAt) {
+              reportAt = Date.now() + 500;
+              progress(bytes, total, "\u041F\u043E\u0432\u0442\u043E\u0440\u043D\u043E \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E " + ((cursor + pos) / 1048576).toFixed(1) + " \u0438\u0437 " + (resume / 1048576).toFixed(1) + " \u041C\u0411");
+            }
+            for (let i = Math.max(0, offset - cursor); i < pos; i++) {
+              if (value[i] !== tail[cursor + i - offset]) fail2("\u0427\u0430\u0441\u0442\u0438 \u0432\u0438\u0434\u0435\u043E \u043D\u0435 \u0441\u043E\u0432\u043F\u0430\u043B\u0438. \u0417\u0430\u043F\u0438\u0441\u044C \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.");
+            }
+          }
+          cursor += value.length;
+          if (replay) replayCursor = cursor;
+          if (pos === value.length) continue;
+          const chunk = value.subarray(pos);
+          if (!verified) {
+            header.set(chunk.subarray(0, 12 - bytes), bytes);
+            if (bytes + chunk.length >= 12) {
+              if (String.fromCharCode(...header.slice(4, 8)) !== "ftyp") fail2("\u041E\u0442\u0432\u0435\u0442 \u0441\u0435\u0440\u0432\u0435\u0440\u0430 \u043D\u0435 \u043F\u043E\u0445\u043E\u0436 \u043D\u0430 MP4.");
+              verified = true;
+            }
+          }
+          if (partial && cursor > end + 1) fail2("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0435\u0432\u044B\u0441\u0438\u043B \u0437\u0430\u043F\u0440\u043E\u0448\u0435\u043D\u043D\u044B\u0439 \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D.");
+          if (total && bytes + chunk.length > total) fail2("\u0420\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u043E\u0442\u043B\u0438\u0447\u0430\u0435\u0442\u0441\u044F \u043E\u0442 \u043E\u0436\u0438\u0434\u0430\u0435\u043C\u043E\u0433\u043E.");
+          if (adaptive) prefetch();
+          phase = "disk";
+          stage("disk");
+          await file.write(chunk, total, tag);
+          remember(chunk);
+          bytes += chunk.length;
+          signal.throwIfAborted();
+          if (control.hold && (!total || bytes < total)) fail2("\u041F\u0430\u0443\u0437\u0430", true);
+          if (!adaptive) prefetch();
+          progress(bytes, total, "");
+          phase = "network";
+        }
+        if (!verified || bytes === resume || expected && bytes < expected) fail2("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0435\u0440\u0432\u0430\u043B \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443.", true);
+      } catch (e) {
+        discard();
+        if (replay && typeof replayCursor === "number" && bytes === replayTarget && !signal.aborted && !control.hold && !control.restart)
+          (_e = control.report) == null ? void 0 : _e.call(control, "\u041F\u043E\u0432\u0442\u043E\u0440\u043D\u043E \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E " + (replayCursor / 1048576).toFixed(1) + " \u0438\u0437 " + (replayTarget / 1048576).toFixed(1) + " \u041C\u0411");
+        if (signal.aborted || e.reason || phase === "disk") throw e;
+        if (total && bytes === total && verified) return;
+        if (timedOut) fail2("\u0421\u0435\u0440\u0432\u0435\u0440 \u0432\u0438\u0434\u0435\u043E \u043D\u0435 \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u0434\u0430\u043D\u043D\u044B\u0435.", true);
+        fail2(bytes ? "\u0421\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u0435 \u0441 \u0432\u0438\u0434\u0435\u043E\u0441\u0435\u0440\u0432\u0435\u0440\u043E\u043C \u043F\u0440\u0435\u0440\u0432\u0430\u043B\u043E\u0441\u044C." : "\u0411\u0440\u0430\u0443\u0437\u0435\u0440 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B \u0444\u0430\u0439\u043B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u0435\u0442\u044C \u0438\u043B\u0438 \u043E\u0442\u043A\u0440\u043E\u0439 \u043F\u0440\u044F\u043C\u0443\u044E \u0441\u0441\u044B\u043B\u043A\u0443.", true);
+      } finally {
+        control.reconnect = null;
+        clearTimeout(timer2);
+        signal.removeEventListener("abort", abort);
+        current.abort();
+        reader == null ? void 0 : reader.cancel().catch(() => {
+        });
+      }
+    }
+    try {
+      signal.throwIfAborted();
+      const checkpoint = await ((_a = file.restore) == null ? void 0 : _a.call(file));
+      if (checkpoint) {
+        ;
+        ({ bytes, total, tail, tag } = checkpoint);
+        verified = bytes >= 12;
+        if (!verified) header.set(tail);
+      }
+      stage("size");
+      progress(bytes, total, "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0440\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430");
+      const measured = await mp4Size(url, signal);
+      signal.throwIfAborted();
+      if (total && measured && total !== measured) fail2("\u0420\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F. \u0423\u0434\u0430\u043B\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443 \u0438 \u043D\u0430\u0447\u043D\u0438 \u0437\u0430\u043D\u043E\u0432\u043E.");
+      total = total || measured || 0;
+      while (!verified || bytes !== total) {
+        signal.throwIfAborted();
+        if (control.hold) {
+          discard();
+          control.hold = false;
+          stage("disk");
+          await ((_b = file.flush) == null ? void 0 : _b.call(file));
+          signal.throwIfAborted();
+          stage("paused");
+          await control.pause("");
+          signal.throwIfAborted();
+          control.restart = true;
+        }
+        if (control.restart) await reconnect();
+        if (control.hold) continue;
+        const before = bytes;
+        try {
+          await receive();
+          if (!total || bytes === total) break;
+          stalls = breaks = 0;
+          if (adaptive && lanes < 3 && ++healthy >= 2) {
+            lanes++;
+            healthy = 0;
+          }
+          if (adaptive && !attempts && bytes > before) span = Math.min(maxSpan, span * 2);
+          attempts = 0;
+          progress(bytes, total, "\u0417\u0430\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0435\u043C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0443\u044E \u0447\u0430\u0441\u0442\u044C");
+        } catch (e) {
+          if (signal.aborted || !e.retry) throw e;
+          if (control.hold && (!total || bytes < total)) continue;
+          if (control.restart) continue;
+          (_c = control.report) == null ? void 0 : _c.call(control, e.reason + " \xB7 " + (control.phase === "headers" ? "\u043E\u0436\u0438\u0434\u0430\u043D\u0438\u0435 \u043E\u0442\u0432\u0435\u0442\u0430" : "\u043F\u0440\u0438\u0451\u043C \u0434\u0430\u043D\u043D\u044B\u0445"));
+          breaks++;
+          healthy = 0;
+          stalls = bytes === before ? stalls + 1 : 0;
+          if (adaptive) {
+            lanes = Math.max(1, lanes - 1);
+            span = Math.max(2 ** 21, span / 2);
+          }
+          if (bytes - before >= 1048576) attempts = 0;
+          if (++attempts > 5 || stalls >= 3 && bytes > 0 && control.pause && refresh) {
+            if (stalls >= 3 && bytes > 0) e.reason = "\u0422\u0440\u0438 \u043F\u043E\u043F\u044B\u0442\u043A\u0438 \u0431\u0435\u0437 \u043D\u043E\u0432\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0432\u043E\u0437\u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443.";
+            if (!control.pause) throw e;
+            stage("disk");
+            await ((_d = file.flush) == null ? void 0 : _d.call(file));
+            signal.throwIfAborted();
+            stage("paused");
+            await control.pause(e.reason);
+            signal.throwIfAborted();
+            control.restart = true;
+            continue;
+          }
+          if (attempts === 4) bounded = false;
+          stage("retry");
+          progress(bytes, total, e.reason + " \u041F\u043E\u0432\u0442\u043E\u0440 " + attempts + "/5");
+          const sleep = new AbortController();
+          const wake = () => sleep.abort();
+          control.reconnect = wake;
+          signal.addEventListener("abort", wake, { once: true });
+          try {
+            await wait(1e3 * 2 ** (attempts - 1), sleep.signal);
+          } catch (err) {
+            if (!sleep.signal.aborted) throw err;
+          } finally {
+            control.reconnect = null;
+            signal.removeEventListener("abort", wake);
+          }
+          signal.throwIfAborted();
+          if (control.restart || control.hold) continue;
+          const rotate = breaks >= 2;
+          if (refresh) {
+            stage("refresh");
+            progress(bytes, total, "\u041E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u043C \u0441\u0441\u044B\u043B\u043A\u0443 \xB7 " + attempts + "/5");
+            try {
+              url = await refresh(rotate) || url;
+            } catch {
+            }
+          }
+          progress(bytes, total, "\u0416\u0434\u0451\u043C \u043E\u0442\u0432\u0435\u0442 \u0441\u0435\u0440\u0432\u0435\u0440\u0430 \xB7 " + attempts + "/5");
+        }
+      }
+      signal.throwIfAborted();
+      stage("close");
+      await file.close();
+      stage("done");
+    } catch (e) {
+      await file.abort().catch(() => {
+      });
+      throw e;
+    } finally {
+      discard();
+    }
+  }
+  async function inspectSize(url, signal) {
+    var _a, _b;
+    const size2 = await mp4Size(url, signal);
+    if (size2 || signal.aborted) return size2;
+    const c = new AbortController(), cancel = () => c.abort();
+    const timer2 = setTimeout(cancel, 7e3);
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      const r = await fetch(url, { headers: { Range: "bytes=0-0" }, credentials: "omit", cache: "no-store", signal: c.signal, referrerPolicy: "no-referrer" });
+      if (!r.url.startsWith("https:") || /text|json|mpegurl/i.test(r.headers.get("content-type") || "")) return;
+      const n = Number(r.status === 206 ? (_b = (_a = r.headers.get("content-range")) == null ? void 0 : _a.match(/^bytes 0-0\/(\d+)$/i)) == null ? void 0 : _b[1] : r.status === 200 ? r.headers.get("content-length") : 0);
+      if (Number.isSafeInteger(n) && n > 0) return n;
+    } catch {
+    } finally {
+      cancel();
+      clearTimeout(timer2);
+      signal.removeEventListener("abort", cancel);
+    }
+  }
+
+  // frame-web-src/trip.js
+  var gb = 1024 ** 3;
+  var size = (n) => n < gb ? Math.ceil(n / 1048576) + " \u041C\u0411" : (n / gb).toFixed(2) + " \u0413\u0411";
+  var time = (n) => {
+    const m = Math.ceil(n / 60);
+    return (m >= 60 ? Math.floor(m / 60) + " \u0447 " : "") + m % 60 + " \u043C\u0438\u043D";
+  };
+  var resolution = (f) => Math.max(f.h || 0, parseInt(f.quality) || 0, /4k|uhd/i.test(f.quality) || f.w >= 3800 ? 2160 : 0);
+  function remaining(x, d) {
+    if (x.finished && !d.seasons.length) return [];
+    const units = d.seasons.length ? d.seasons.flatMap((s) => s.episodes.map((u) => ({ ...u, snumber: s.number }))) : d.videos;
+    const start2 = Math.max(0, units.findIndex((u) => u.id === x.resume));
+    return units.slice(start2).flatMap((u) => {
+      const offset = u.id === x.resume ? x.time || 0 : u.watching.time;
+      if (!u.id || !u.duration || u.watching.status === 1 || offset >= u.duration - 3) return [];
+      return [{ u, offset, seconds: u.duration - offset }];
+    });
+  }
+  function trip(el, { sources: sources2, detail: detail2, links, voiceKey: voiceKey2, voicePref: voicePref2, voiceLabel, enqueue, sync: sync2, live: live2, account: account2 }) {
+    el.innerHTML = `<details><summary><span class="jet" aria-hidden="true">\u2708</span><span>\u0412 \u0434\u043E\u0440\u043E\u0433\u0443<small>\u041F\u043E\u0434\u0431\u043E\u0440\u043A\u0430 \u043F\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438 \u0438 \u043E\u0431\u044A\u0451\u043C\u0443 \u043F\u0430\u043C\u044F\u0442\u0438</small></span></summary>
+ <div class="tripBody">
+ <form><label>\u041F\u043E\u0435\u0437\u0434\u043A\u0430, \u0447<input required type="number" min="0.5" max="48" step="0.5" name="hours" value="3"></label>
+ <label>\u041B\u0438\u043C\u0438\u0442, \u0413\u0411<input required type="number" min="0.1" max="500" step="0.1" name="space" value="5"></label>
+ <label>\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u0434\u043E<select name="height"><option>480p</option><option>720p</option><option selected>1080p</option><option>2160p</option></select></label>
+ <label>\u041E\u0437\u0432\u0443\u0447\u043A\u0430<select name="voice"><option value="pref">\u041B\u044E\u0431\u0438\u043C\u0430\u044F</option><option value="ru">\u0420\u0443\u0441\u0441\u043A\u0430\u044F</option><option value="en">\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0430\u044F</option><option value="any">\u041B\u044E\u0431\u0430\u044F</option></select></label>
+ <label>\u0427\u0442\u043E \u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C<select name="kind"><option value="">\u0412\u0441\u0451</option><option value="serial">\u0421\u0435\u0440\u0438\u0430\u043B\u044B</option><option value="movie">\u0424\u0438\u043B\u044C\u043C\u044B</option></select></label>
+ <button class="primary">\u041F\u043E\u0434\u043E\u0431\u0440\u0430\u0442\u044C</button></form>
+ <p class="tripNote">\u0418\u0437 \u0438\u0441\u0442\u043E\u0440\u0438\u0438, \u0438\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E \u0438 \u043F\u043E\u043F\u0443\u043B\u044F\u0440\u043D\u044B\u0445 \u0444\u0438\u043B\u044C\u043C\u043E\u0432. \xAB\u041B\u044E\u0431\u0438\u043C\u0430\u044F\xBB \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442 \u043E\u0437\u0432\u0443\u0447\u043A\u0443 \u0438\u0437 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438, \u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E \u0440\u0443\u0441\u0441\u043A\u0443\u044E.</p>
+ <div class="tripChoices"></div><div class="tripSummary" aria-live="polite"></div>
+ <button class="primary tripStart" hidden>\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame</button>
+ <div class="tripCheck"><button>\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438</button><small role="status">\u041F\u0435\u0440\u0435\u0434 \u043F\u043E\u0435\u0437\u0434\u043A\u043E\u0439 \u0432\u043A\u043B\u044E\u0447\u0438 \u0430\u0432\u0438\u0430\u0440\u0435\u0436\u0438\u043C \u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u044C \u0437\u0432\u0443\u043A, \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044B \u0438 \u043F\u0435\u0440\u0435\u043C\u043E\u0442\u043A\u0443 \u0432 \xAB\u041C\u043E\u0451\xBB.</small></div></div></details>`;
+    const $2 = (s) => el.querySelector(s), form = $2("form"), submit = $2("form button"), list3 = $2(".tripChoices"), summary = $2(".tripSummary"), start2 = $2(".tripStart");
+    const note = $2(".tripNote");
+    let cancel;
+    const reset = () => {
+      cancel == null ? void 0 : cancel.abort();
+      start2.hidden = true;
+      list3.replaceChildren();
+      summary.textContent = "";
+      submit.disabled = false;
+    };
+    form.oninput = reset;
+    if (!live2) submit.textContent = "\u0412\u043E\u0439\u0442\u0438 \u0434\u043B\u044F \u043F\u043E\u0434\u0431\u043E\u0440\u0430";
+    form.onsubmit = async (e) => {
+      var _a, _b;
+      e.preventDefault();
+      if (!live2) return account2();
+      reset();
+      if (!navigator.onLine) {
+        summary.textContent = "\u0414\u043B\u044F \u043F\u043E\u0434\u0431\u043E\u0440\u0430 \u043D\u0443\u0436\u043D\u0430 \u0441\u0435\u0442\u044C. \u0421\u043A\u0430\u0447\u0430\u043D\u043D\u043E\u0435 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u043D\u0438\u0436\u0435.";
+        return;
+      }
+      cancel = new AbortController();
+      const { signal } = cancel, stale = () => signal.aborted || !el.isConnected;
+      const p = Object.fromEntries(new FormData(form)), target = +p.hours * 3600;
+      submit.disabled = true;
+      summary.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0438\u0441\u0442\u043E\u0440\u0438\u044E \u0438 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0435 \u043C\u0435\u0441\u0442\u043E\u2026";
+      try {
+        const [items2, records, quota] = await Promise.all([sources2(), list(), (_b = (_a = navigator.storage) == null ? void 0 : _a.estimate) == null ? void 0 : _b.call(_a).catch(() => null)]);
+        if (stale()) return;
+        const reserved = records.filter((r) => !r.done).reduce((n, r) => n + Math.max(0, r.total - r.bytes), 0);
+        const free = (quota == null ? void 0 : quota.quota) ? Math.max(0, quota.quota - quota.usage - reserved) : Infinity;
+        const limit = Math.min(+p.space * gb, free);
+        const occupied = new Set(records.map((r) => r.mid));
+        const plan2 = [];
+        let seconds3 = 0, bytes = 0, failed = 0, checks = 0;
+        const seen = /* @__PURE__ */ new Set();
+        const candidates = items2.filter((x) => x.id && !seen.has(x.id) && seen.add(x.id) && (!p.kind || x.type === p.kind)).slice(0, 12);
+        for (const x of candidates) {
+          if (stale()) return;
+          if (checks >= 28 || seconds3 >= target) break;
+          summary.textContent = "\u041F\u043E\u0434\u0431\u0438\u0440\u0430\u0435\u043C \xB7 " + x.title;
+          try {
+            const d = await detail2(x.id);
+            for (const { u, offset, seconds: duration } of remaining(x, d)) {
+              if (stale()) return;
+              if (occupied.has(u.id)) continue;
+              if (checks >= 28 || seconds3 >= target) break;
+              const voices = u.audios.map((v, index) => ({ index, count: u.audios.length, label: voiceLabel(v, index), lang: v.lang, key: voiceKey2(v) }));
+              const pref2 = voicePref2(x.id);
+              let audio = p.voice === "pref" && pref2 ? voices.find((v) => v.key === pref2) : voices.find((v) => p.voice === "any" || (p.voice === "en" ? /^(en|eng)$/i : /^(ru|rus)$/i).test(v.lang));
+              if (!audio && p.voice !== "any" && (p.voice !== "pref" || voices.length)) {
+                failed++;
+                break;
+              }
+              checks++;
+              const files = mp4Files(await links(u.id, signal)).filter((f) => resolution(f) > 0 && resolution(f) <= parseInt(p.height)).sort((a, b) => resolution(b) - resolution(a));
+              let chosen2;
+              for (const f of files.slice(0, 5)) {
+                if (stale()) return;
+                const url = f.urls.http;
+                const total = await inspectSize(url, signal);
+                if (!total || total > limit) continue;
+                const record = { key: [x.id, u.id, f.quality, f.codec, f.h].join("/"), name: filename(d.title, u, f), mid: u.id, quality: f.quality, codec: f.codec, h: f.h, w: f.w, created: Date.now(), bytes: 0, total, done: false, sync: sync2(d, u), audio, trip: true, offset };
+                chosen2 = { record, url, voices, duration, checked: seconds3 < target && bytes + total <= limit, label: d.title + (u.snumber ? " \xB7 S" + u.snumber + " E" + u.number : ""), quality: resolution(f) + "p" };
+                if (total <= limit - bytes || seconds3 >= target) break;
+              }
+              if (!chosen2) {
+                failed++;
+                break;
+              }
+              plan2.push(chosen2);
+              occupied.add(u.id);
+              if (!chosen2.checked) break;
+              seconds3 += duration;
+              bytes += chosen2.record.total;
+              if (seconds3 >= target) break;
+            }
+          } catch {
+            failed++;
+          }
+        }
+        if (stale()) return;
+        note.textContent = "\u041B\u0438\u043C\u0438\u0442 " + size(limit) + (Number.isFinite(free) ? " \xB7 \u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 " + size(free) : "") + (failed ? " \xB7 \u041F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043E \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u043E\u0432 \u0431\u0435\u0437 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0445 \u0444\u0430\u0439\u043B\u043E\u0432, \u043E\u0437\u0432\u0443\u0447\u043A\u0438 \u0438\u043B\u0438 \u0440\u0430\u0437\u043C\u0435\u0440\u0430: " + failed : "");
+        if (!plan2.length) {
+          summary.textContent = "\u041D\u0435\u0442 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0445 \u043D\u043E\u0432\u044B\u0445 \u0432\u0438\u0434\u0435\u043E. \u0418\u0437\u043C\u0435\u043D\u0438 \u043B\u0438\u043C\u0438\u0442 \u0438\u043B\u0438 \u043E\u0437\u0432\u0443\u0447\u043A\u0443, \u0434\u043E\u0431\u0430\u0432\u044C \u0444\u0438\u043B\u044C\u043C\u044B \u0432 \u0438\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0435.";
+          return;
+        }
+        const chosen = () => plan2.filter((o) => o.checked);
+        const refresh = () => {
+          const set2 = chosen(), duration = set2.reduce((n, o) => n + o.duration, 0), total = set2.reduce((n, o) => n + o.record.total, 0);
+          summary.textContent = time(duration) + " \u0438\u0437 " + time(target) + " \xB7 " + size(total) + (total > limit ? " \xB7 \u041F\u0440\u0435\u0432\u044B\u0448\u0435\u043D \u043B\u0438\u043C\u0438\u0442" : duration < target ? " \xB7 \u0414\u043E \u043A\u043E\u043D\u0446\u0430 \u043F\u043E\u0435\u0437\u0434\u043A\u0438 " + time(target - duration) : "");
+          start2.hidden = false;
+          start2.disabled = !set2.length || total > limit;
+          start2.textContent = "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame \xB7 " + set2.length;
+        };
+        for (const o of plan2) {
+          const row2 = document.createElement("div");
+          row2.innerHTML = '<label><input type="checkbox"><span><strong></strong><small></small></span></label><select aria-label="\u041E\u0437\u0432\u0443\u0447\u043A\u0430"></select>';
+          row2.querySelector("strong").textContent = o.label;
+          row2.querySelector("small").textContent = [time(o.duration), o.quality, o.record.codec, size(o.record.total)].filter(Boolean).join(" \xB7 ");
+          const input = row2.querySelector("input"), select = row2.querySelector("select");
+          input.checked = o.checked;
+          input.onchange = () => {
+            o.checked = input.checked;
+            refresh();
+          };
+          for (const v of o.voices) select.add(new Option(v.label, String(v.index), false, v === o.record.audio));
+          if (!o.voices.length) select.replaceWith("\u041A\u0430\u043A \u0432 \u0444\u0430\u0439\u043B\u0435");
+          select.onchange = () => o.record.audio = o.voices[+select.value];
+          list3.append(row2);
+        }
+        refresh();
+        start2.onclick = async () => {
+          start2.disabled = true;
+          submit.disabled = true;
+          const queue = chosen();
+          try {
+            await enqueue(queue);
+            if (stale()) return;
+            list3.replaceChildren();
+            start2.hidden = true;
+            summary.textContent = "\u0414\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u043E \u0432 \xAB\u041C\u043E\u0451 \u2192 \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB \xB7 " + queue.length;
+          } catch {
+            summary.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043E\u0447\u0435\u0440\u0435\u0434\u044C \u0438 \u043F\u043E\u0434\u0431\u0435\u0440\u0438 \u0437\u0430\u043D\u043E\u0432\u043E.";
+          } finally {
+            submit.disabled = false;
+          }
+        };
+      } catch {
+        if (!stale()) summary.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043F\u043E\u0434\u0431\u043E\u0440\u043A\u0443. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u0435\u0442\u044C \u0438 \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u043F\u0430\u043C\u044F\u0442\u0438.";
+      } finally {
+        if (!stale()) submit.disabled = false;
+      }
+    };
+    const check = $2(".tripCheck button"), result = $2(".tripCheck small");
+    check.onclick = async () => {
+      check.disabled = true;
+      try {
+        const records = await list(), done = records.filter((r) => r.done);
+        let good = 0, bad = [];
+        for (const r of done) {
+          result.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \xB7 " + r.name;
+          try {
+            await probe(await video(r));
+            good++;
+          } catch {
+            bad.push(r.name);
+          }
+        }
+        result.textContent = "\u0427\u0438\u0442\u0430\u044E\u0442\u0441\u044F " + good + " \u0438\u0437 " + done.length + " \xB7 \u041D\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u043E " + (records.length - done.length) + (bad.length ? " \xB7 \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0432\u0440\u0443\u0447\u043D\u0443\u044E \u2014 " + bad.join(", ") : "") + ". \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0437\u0432\u0443\u043A, \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044B \u0438 \u043F\u0435\u0440\u0435\u043C\u043E\u0442\u043A\u0443 \u0432 \u0430\u0432\u0438\u0430\u0440\u0435\u0436\u0438\u043C\u0435.";
+      } catch {
+        result.textContent = "\u041D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u0430 \u043A \u043F\u0430\u043C\u044F\u0442\u0438 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430.";
+      } finally {
+        check.disabled = false;
+      }
+    };
+  }
+  async function probe(file) {
+    const video2 = document.createElement("video"), url = URL.createObjectURL(file);
+    try {
+      await new Promise((ok, fail3) => {
+        const timer2 = setTimeout(fail3, 6e3);
+        video2.onloadedmetadata = () => {
+          clearTimeout(timer2);
+          video2.duration > 0 && video2.videoWidth ? ok() : fail3();
+        };
+        video2.onerror = () => {
+          clearTimeout(timer2);
+          fail3();
+        };
+        video2.preload = "metadata";
+        video2.muted = true;
+        video2.playsInline = true;
+        video2.src = url;
+      });
+    } finally {
+      video2.removeAttribute("src");
+      video2.load();
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  // frame-web-src/api.js
+  var origin = "https://api.service-kp.com";
+  var error = (code, status = 0) => Object.assign(new Error(code), { code, status });
+  var cancelled = () => new DOMException("Cancelled", "AbortError");
+  var valid = (s) => typeof s === "string" && !!s.trim();
+  var seconds2 = (n, fallback) => Number(n) > 0 && Number(n) < 2147483 ? Number(n) : fallback;
+  function delay2(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal == null ? void 0 : signal.aborted) return reject(cancelled());
+      const abort = () => {
+        clearTimeout(id);
+        reject(cancelled());
+      };
+      const id = setTimeout(() => {
+        signal == null ? void 0 : signal.removeEventListener("abort", abort);
+        resolve();
+      }, ms);
+      signal == null ? void 0 : signal.addEventListener("abort", abort, { once: true });
+    });
+  }
+  async function request(path, params, signal, method = "GET", form) {
+    if (signal == null ? void 0 : signal.aborted) throw cancelled();
+    const controller2 = new AbortController();
+    const abort = () => controller2.abort();
+    const timer2 = setTimeout(abort, 18e3);
+    signal == null ? void 0 : signal.addEventListener("abort", abort, { once: true });
+    try {
+      let r, data;
+      try {
+        r = await fetch(origin + path + "?" + new URLSearchParams(params), {
+          method,
+          body: form ? new URLSearchParams(form) : void 0,
+          signal: controller2.signal,
+          cache: "no-store",
+          credentials: "omit",
+          redirect: "error",
+          referrerPolicy: "no-referrer"
+        });
+        data = await r.json().catch(() => null);
+      } catch {
+        throw error("network");
+      }
+      if (signal == null ? void 0 : signal.aborted) throw cancelled();
+      if (controller2.signal.aborted) throw error("network");
+      const status = r.ok && Number(data == null ? void 0 : data.status) >= 400 ? Number(data.status) : r.status;
+      if (!r.ok || status >= 400 || (data == null ? void 0 : data.error)) {
+        const known = ["incorrect_client_credentials", "authorization_pending", "slow_down", "invalid_grant", "invalid_client", "access_denied", "expired_token", "authorization_expired", "code_expired", "invalid_token"];
+        throw error(known.includes(data == null ? void 0 : data.error) ? data.error : "http_" + status, status);
+      }
+      if (!data || typeof data !== "object") throw error("bad_response");
+      return data;
+    } finally {
+      clearTimeout(timer2);
+      signal == null ? void 0 : signal.removeEventListener("abort", abort);
+      if (signal == null ? void 0 : signal.aborted) throw cancelled();
+    }
+  }
+  var KinoAPI = class {
+    #pair;
+    #storage;
+    #key;
+    #client;
+    #refreshing;
+    #epoch = 0;
+    constructor({ clientId, clientSecret, storage: storage2 } = {}) {
+      var _a;
+      this.#client = { client_id: clientId, client_secret: clientSecret };
+      this.#key = "frame.kp.session.v1." + (clientId || "");
+      try {
+        this.#storage = storage2 === void 0 ? window.localStorage : storage2;
+        const saved2 = JSON.parse(((_a = this.#storage) == null ? void 0 : _a.getItem(this.#key)) || "null");
+        if (valid(saved2 == null ? void 0 : saved2.access_token) && valid(saved2.refresh_token) && Number.isFinite(saved2.until)) this.#pair = saved2;
+      } catch {
+      }
+    }
+    #oauth(grant_type, fields, signal) {
+      if (!valid(this.#client.client_id) || !valid(this.#client.client_secret)) throw error("client_required");
+      return request(
+        grant_type === "refresh_token" ? "/oauth2/token" : "/oauth2/device",
+        { grant_type, ...this.#client, ...fields },
+        signal,
+        "POST"
+      );
+    }
+    async code({ signal } = {}) {
+      const d = await this.#oauth("device_code", {}, signal);
+      const code = d.code || d.device_code;
+      if (!valid(code) || !valid(d.user_code)) throw error("bad_response");
+      const uri = d.verification_uri || "https://kino.pub/device";
+      if (!/^https:\/\/(?:www\.)?(?:kino\.pub|kino\.watch)\/device\/?$/i.test(uri)) throw error("invalid_verification_uri");
+      const expires_in = seconds2(d.expires_in, 600);
+      return { code, user_code: d.user_code, verification_uri: uri, interval: seconds2(d.interval, 5), expires_in, expiresAt: Date.now() + expires_in * 1e3 };
+    }
+    #save(d, epoch) {
+      var _a;
+      if (epoch !== this.#epoch) throw cancelled();
+      if (!valid(d.access_token) || !valid(d.refresh_token)) throw error("bad_response");
+      this.#pair = { access_token: d.access_token, refresh_token: d.refresh_token, until: Date.now() + seconds2(d.expires_in, 3600) * 1e3 };
+      try {
+        (_a = this.#storage) == null ? void 0 : _a.setItem(this.#key, JSON.stringify(this.#pair));
+      } catch {
+      }
+    }
+    async poll(ticket, { signal } = {}) {
+      const epoch = this.#epoch;
+      const end = ticket.expiresAt || Date.now() + seconds2(ticket.expires_in, 600) * 1e3;
+      let ms = Math.max(5, seconds2(ticket.interval, 5)) * 1e3;
+      while (true) {
+        await delay2(Math.min(ms, end - Date.now()), signal);
+        if (epoch !== this.#epoch || (signal == null ? void 0 : signal.aborted)) throw cancelled();
+        if (Date.now() >= end) throw error("code_expired");
+        try {
+          const d = await this.#oauth("device_token", { code: ticket.code }, signal);
+          if (signal == null ? void 0 : signal.aborted) throw cancelled();
+          this.#save(d, epoch);
+          this.#epoch++;
+          return true;
+        } catch (e) {
+          if (e.code === "slow_down") ms += 5e3;
+          else if (e.code !== "authorization_pending") throw e;
+        }
+      }
+    }
+    hasSession() {
+      return !!this.#pair;
+    }
+    logout() {
+      var _a;
+      this.#epoch++;
+      this.#pair = void 0;
+      this.#refreshing = void 0;
+      try {
+        (_a = this.#storage) == null ? void 0 : _a.removeItem(this.#key);
+      } catch {
+      }
+    }
+    async #renew(pair, epoch) {
+      if (epoch !== this.#epoch) throw cancelled();
+      if (pair !== this.#pair) return;
+      if (this.#refreshing) return this.#refreshing;
+      const task2 = this.#oauth("refresh_token", { refresh_token: pair.refresh_token }).then((data) => this.#save(data, epoch)).catch((e) => {
+        if (this.#epoch === epoch && (e.status === 400 || e.status === 401 || e.code === "invalid_grant")) this.logout();
+        throw e;
+      });
+      this.#refreshing = task2;
+      try {
+        await task2;
+      } finally {
+        if (this.#refreshing === task2) this.#refreshing = void 0;
+      }
+    }
+    async get(path, params = {}, { signal, form } = {}) {
+      if (!/^\/[a-zA-Z0-9_/-]+$/.test(path)) throw error("invalid_path");
+      if (!this.hasSession()) throw error("login_required");
+      const epoch = this.#epoch;
+      if (this.#pair.until <= Date.now() + 3e4) await this.#renew(this.#pair, epoch);
+      for (let i = 0; i < 2; i++) {
+        if (epoch !== this.#epoch || (signal == null ? void 0 : signal.aborted)) throw cancelled();
+        const pair = this.#pair;
+        try {
+          const data = await request("/v1" + path, { ...params, access_token: pair.access_token }, signal, form ? "POST" : "GET", form);
+          if (epoch !== this.#epoch) throw cancelled();
+          return data;
+        } catch (e) {
+          if (e.status !== 401 || i) throw e;
+          await this.#renew(pair, epoch);
+        }
+      }
+    }
+  };
+
+  // frame-web-src/client.ts
+  var KP_CLIENT = Object.freeze({
+    id: "xbmc",
+    secret: "cgg3gtifu46urtfp2zp1nqtba0k2ezxh"
+  });
+
   // frame-web-src/calendar.js
   var key = "frame.calendar.v1";
   var root = "https://api.tvmaze.com";
@@ -1360,9 +1819,9 @@
   function visible(row2) {
     return row2.episodes.filter((e) => e.stamp.length === 10 ? e.stamp >= localDate(/* @__PURE__ */ new Date()) : Date.parse(e.stamp) > Date.now());
   }
-  function label(stamp) {
-    if (stamp.length === 10) return (/* @__PURE__ */ new Date(stamp + "T12:00:00")).toLocaleDateString("ru-RU", { dateStyle: "long" });
-    return new Date(stamp).toLocaleString("ru-RU", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+  function label(stamp2) {
+    if (stamp2.length === 10) return (/* @__PURE__ */ new Date(stamp2 + "T12:00:00")).toLocaleDateString("ru-RU", { dateStyle: "long" });
+    return new Date(stamp2).toLocaleString("ru-RU", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
   }
   function add2(parent, tag, text) {
     const el = document.createElement(tag);
@@ -1416,7 +1875,7 @@
     button.onclick = async () => {
       const epoch = generation;
       const controller2 = new AbortController();
-      const timer = setTimeout(() => controller2.abort(), 15e3);
+      const timer2 = setTimeout(() => controller2.abort(), 15e3);
       button.disabled = true;
       note.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435\u2026";
       try {
@@ -1433,7 +1892,7 @@
       } catch (e) {
         note.textContent = e.message === "404" ? "\u0421\u0435\u0440\u0438\u0430\u043B \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u0432 TVmaze" : e.message === "429" ? "\u041F\u043E\u0432\u0442\u043E\u0440\u0438 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443" : "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435.";
       } finally {
-        clearTimeout(timer);
+        clearTimeout(timer2);
         button.disabled = false;
       }
     };
@@ -1500,7 +1959,7 @@
   }
   function progressSync(api2, storage2, remote, online = () => navigator.onLine) {
     const key3 = "frame.pending.v1", session = "frame.history.session";
-    const read = (k) => {
+    const read2 = (k) => {
       try {
         return storage2.getItem(k);
       } catch {
@@ -1512,17 +1971,17 @@
       } catch {
       }
     };
-    let owner = read(session);
+    let owner = read2(session);
     function reset() {
       owner = Date.now().toString(36) + Math.random().toString(36).slice(2);
       put2(session, owner);
       put2(key3, "[]");
     }
     if (!owner) reset();
-    const current = () => owner === (read(session) || owner) && api2.hasSession();
+    const current = () => owner === (read2(session) || owner) && api2.hasSession();
     function queue() {
       try {
-        return JSON.parse(read(key3) || "[]").filter((p) => p.owner === owner);
+        return JSON.parse(read2(key3) || "[]").filter((p) => p.owner === owner);
       } catch {
         return [];
       }
@@ -1573,7 +2032,7 @@
   // frame-web-src/device.js
   async function settings(api2, root2, refresh) {
     let d;
-    async function read() {
+    async function read2() {
       const raw = await api2.get("/device/info");
       const s = (raw.device || raw).settings || {};
       const info = parseDeviceInfo(raw);
@@ -1591,14 +2050,14 @@
         b.onclick = async () => {
           root2.querySelectorAll("button").forEach((t) => t.disabled = true);
           try {
-            const fresh = await read();
+            const fresh = await read2();
             if (fresh.id !== d.id) throw Error();
             const form = Object.fromEntries(fresh.keys.map((key3) => [key3, fresh.settings[key3]]));
             if (fresh.location) form.serverLocation = fresh.location.id;
             if (fresh.streaming != null) form.streamingType = fresh.streaming;
             form[k] = 1 - d.settings[k];
             await api2.get("/device/" + d.id + "/settings", {}, { form });
-            d = await read();
+            d = await read2();
             paint();
             if (d.settings[k] !== form[k]) throw Error();
             refresh == null ? void 0 : refresh();
@@ -1613,206 +2072,10 @@
     }
     root2.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u2026";
     try {
-      d = await read();
+      d = await read2();
       if (root2.isConnected) paint();
     } catch {
       root2.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C 4\u041A \u0438 HEVC. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435.";
-    }
-  }
-
-  // frame-web-src/segments.js
-  function fail2(reason) {
-    throw { reason };
-  }
-  function secure(path, base) {
-    let url;
-    try {
-      url = new URL(path, base);
-    } catch {
-    }
-    if (!url || url.protocol !== "https:" || url.username || url.password) fail2("\u0412 \u043F\u043B\u0435\u0439\u043B\u0438\u0441\u0442\u0435 \u043D\u0435\u0442 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0439 \u0441\u0441\u044B\u043B\u043A\u0438.");
-    return url.href;
-  }
-  function hlsUrl(f) {
-    return [f.urls.hls, f.urls.hls4, f.urls.hls2].find((x) => /^https:\/\//i.test(x));
-  }
-  var attrs = (line) => Object.fromEntries(Array.from(line.matchAll(/([A-Z0-9-]+)=("[^"]*"|[^,]*)/g), (m) => [m[1], m[2].replace(/^"|"$/g, "")]));
-  async function get(item, signal, playlist = false) {
-    const c = new AbortController(), abort = () => c.abort();
-    signal.throwIfAborted();
-    signal.addEventListener("abort", abort, { once: true });
-    const timeout = setTimeout(abort, playlist ? 18e3 : 45e3);
-    try {
-      const { url, range: range2 } = item;
-      const headers = range2 ? { Range: "bytes=" + range2[0] + "-" + range2[1] } : {};
-      const r = await fetch(url, { headers, signal: c.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
-      secure(r.url);
-      if (r.status !== (range2 ? 206 : 200)) throw { http: r.status };
-      if (playlist) {
-        const text = await r.text();
-        if (!text.trimStart().startsWith("#EXTM3U")) throw Error();
-        return { base: r.url, lines: text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) };
-      }
-      const cr = r.headers.get("content-range");
-      if (range2 && cr && !cr.startsWith("bytes " + range2.join("-") + "/")) throw Error();
-      const b = await r.blob();
-      if (!b.size || range2 && b.size !== range2[1] - range2[0] + 1 || /html|json|mpegurl/i.test(b.type)) throw Error();
-      const head = new Uint8Array(await b.slice(0, 512).arrayBuffer());
-      const box2 = String.fromCharCode(...head.slice(4, 8));
-      const mp4 = /^(ftyp|styp|moof|sidx|emsg|free|mdat|prft)$/.test(box2);
-      const ts = head[0] === 71 && head[188] === 71;
-      const aac = head[0] === 255 || String.fromCharCode(...head.slice(0, 3)) === "ID3";
-      if (!mp4 && !ts && !aac) throw Error();
-      return b.slice(0, b.size, mp4 ? "video/mp4" : ts ? "video/mp2t" : "audio/aac");
-    } finally {
-      clearTimeout(timeout);
-      signal.removeEventListener("abort", abort);
-    }
-  }
-  async function plan(url, r, signal) {
-    const direct = /master-v1a\d+\.m3u8/.test(url);
-    if (r.track && direct) url = url.replace(/master-v1a\d+\.m3u8/, "master-v1a" + r.track + ".m3u8");
-    const read = (url2) => get({ url: url2 }, signal, true);
-    const top = await read(url);
-    const audio = [], variants = [];
-    top.lines.forEach((s, i) => {
-      if (s.startsWith("#EXT-X-MEDIA:") && attrs(s).TYPE === "AUDIO") audio.push(attrs(s));
-      if (s.startsWith("#EXT-X-STREAM-INF:")) variants.push({ ...attrs(s), url: secure(top.lines[i + 1], top.base) });
-    });
-    let video2 = top, sound, master = "", identity = "";
-    if (variants.length) {
-      const height = r.h || parseInt(r.quality);
-      const v = variants.find((v2) => {
-        var _a;
-        return Number((_a = v2.RESOLUTION) == null ? void 0 : _a.split("x")[1]) === height;
-      }) || (variants.length === 1 ? variants[0] : null);
-      if (!v) fail2("\u0412 HLS \u043D\u0435\u0442 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u0430.");
-      const group = audio.filter((a2) => a2["GROUP-ID"] === v.AUDIO);
-      const a = group.length === 1 ? group[0] : r.audio ? group[r.audio.index] : group.find((a2) => a2.DEFAULT === "YES") || group[0];
-      if (group.length && !a) fail2("\u0412 HLS \u043D\u0435\u0442 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u043E\u0437\u0432\u0443\u0447\u043A\u0438.");
-      identity = [v.RESOLUTION, v.CODECS, a == null ? void 0 : a.NAME, a == null ? void 0 : a.LANGUAGE].join("|");
-      video2 = await read(v.url);
-      if (a == null ? void 0 : a.URI) {
-        sound = await read(secure(a.URI, top.base));
-        master = '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="sound.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=' + (Number(v.BANDWIDTH) || 4e6) + ',AUDIO="audio"\nvideo.m3u8\n';
-      }
-    }
-    const items2 = [], lists = [];
-    function media({ lines: lines2, base }) {
-      if (!lines2.includes("#EXT-X-ENDLIST")) fail2("\u0414\u043B\u044F \u0441\u043A\u0430\u0447\u0438\u0432\u0430\u043D\u0438\u044F \u043D\u0443\u0436\u0435\u043D \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D\u043D\u044B\u0439 HLS-\u043F\u043B\u0435\u0439\u043B\u0438\u0441\u0442.");
-      const out = ["#EXTM3U"];
-      let pending2, last, segments2 = 0;
-      function add3(path, spec) {
-        var _a;
-        const url2 = secure(path, base);
-        let range2;
-        if (spec) {
-          const [len, start2] = spec.split("@").map(Number);
-          const from = start2 ?? ((last == null ? void 0 : last.url) === url2 ? ((_a = last.range) == null ? void 0 : _a[1]) + 1 : NaN);
-          if (!Number.isSafeInteger(from) || from < 0 || !Number.isSafeInteger(len) || len <= 0) fail2("\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D HLS.");
-          range2 = [from, from + len - 1];
-        }
-        last = { url: url2, range: range2 };
-        return String(items2.push(last) - 1);
-      }
-      for (const s of lines2) {
-        if (s.startsWith("#EXT-X-KEY:") && attrs(s).METHOD !== "NONE") fail2("\u0417\u0430\u0448\u0438\u0444\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0439 HLS \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0434\u043B\u044F \u043E\u0444\u043B\u0430\u0439\u043D-\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430.");
-        if (s === "#EXT-X-GAP") fail2("\u0412 \u043F\u043B\u0435\u0439\u043B\u0438\u0441\u0442\u0435 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D \u0441\u0435\u0433\u043C\u0435\u043D\u0442.");
-        if (s.startsWith("#EXT-X-BYTERANGE:")) pending2 = s.split(":")[1];
-        else if (s.startsWith("#EXT-X-MAP:")) {
-          const a = attrs(s);
-          out.push('#EXT-X-MAP:URI="' + add3(a.URI, a.BYTERANGE) + '"');
-        } else if (!s.startsWith("#")) {
-          out.push(add3(s, pending2));
-          pending2 = null;
-          segments2++;
-        } else if (/^#EXTINF:/.test(s)) out.push(s.split(",")[0] + ",");
-        else if (/^#EXT-X-(VERSION|TARGETDURATION|MEDIA-SEQUENCE|DISCONTINUITY-SEQUENCE):\d+$|^#EXT-X-(ENDLIST|DISCONTINUITY|INDEPENDENT-SEGMENTS)$/.test(s)) out.push(s);
-      }
-      if (!segments2) fail2("\u0412 HLS \u043D\u0435\u0442 \u0441\u0435\u0433\u043C\u0435\u043D\u0442\u043E\u0432.");
-      lists.push(out.join("\n") + "\n");
-    }
-    media(video2);
-    if (sound) media(sound);
-    const shape = JSON.stringify([identity, lists, items2.map((i) => i.range)]);
-    const signature = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(shape)))).join(".");
-    if (r.signature && r.signature !== signature) fail2("\u041F\u043B\u0435\u0439\u043B\u0438\u0441\u0442 HLS \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F. \u0414\u043E\u043A\u0430\u0447\u043A\u0430 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.");
-    const manifests = sound ? [...lists, master] : lists;
-    return { items: items2, signature, manifests };
-  }
-  async function segments(j, progress, refresh, report) {
-    const { record: r, control: c, ac: { signal } } = j;
-    c.engine = "HLS";
-    let failures = 0;
-    while (true) {
-      signal.throwIfAborted();
-      const ctrl = new AbortController();
-      const abort = () => ctrl.abort();
-      c.reconnect = abort;
-      signal.addEventListener("abort", abort, { once: true });
-      const stage = (p) => {
-        c.phase = p;
-        c.phaseSince = Date.now();
-      };
-      try {
-        if (c.hold) throw Error();
-        if (c.restart || failures) {
-          c.restart = false;
-          stage("refresh");
-          j.url = await j.refresh();
-          if (!j.url) fail2("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C HLS.");
-        }
-        stage("headers");
-        const { items: items2, signature, manifests } = await plan(j.url, r, ctrl.signal);
-        report("HLS \xB7 " + items2.length + " \u0447\u0430\u0441\u0442\u0435\u0439 \xB7 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u043E " + (r.parts || 0));
-        const total = items2.length + manifests.length;
-        if (r.parts) {
-          const n = Math.min(r.parts, items2.length) - 1;
-          const saved2 = await part(r, n);
-          const check = await get(items2[n], ctrl.signal);
-          const a = new Uint8Array(await saved2.arrayBuffer()), b = new Uint8Array(await check.arrayBuffer());
-          if (a.length !== b.length || a.some((v, i) => v !== b[i])) fail2("\u0421\u0435\u0433\u043C\u0435\u043D\u0442 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F. \u0414\u043E\u043A\u0430\u0447\u043A\u0430 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.");
-        }
-        const queue = [];
-        for (let i = r.parts || 0; i < total; i++) {
-          ctrl.signal.throwIfAborted();
-          let blob;
-          if (i < items2.length) {
-            stage("read");
-            while (queue.length < 3 && i + queue.length < items2.length)
-              queue.push(get(items2[i + queue.length], ctrl.signal).then((blob2) => ({ blob: blob2 }), (error2) => ({ error: error2 })));
-            c.lanes = queue.length;
-            const result = await queue.shift();
-            if (result.error) throw result.error;
-            blob = result.blob;
-            c.lastData = Date.now();
-          } else blob = new Blob([manifests[i - items2.length]], { type: "application/vnd.apple.mpegurl" });
-          ctrl.signal.throwIfAborted();
-          stage("disk");
-          await segment(r, blob, total, signature);
-          failures = 0;
-          progress(r.bytes, 0, "HLS \xB7 " + Math.min(items2.length, r.parts) + " \u0438\u0437 " + items2.length + " \u0447\u0430\u0441\u0442\u0435\u0439");
-        }
-        return;
-      } catch (e) {
-        abort();
-        signal.throwIfAborted();
-        if (c.hold) {
-          c.hold = false;
-          await c.pause("");
-          c.restart = true;
-        } else if (!c.restart) {
-          if (c.phase === "disk" || e.reason) throw e;
-          report("HLS \xB7 \u0447\u0430\u0441\u0442\u044C " + ((r.parts || 0) + 1) + (e.http ? " \xB7 HTTP " + e.http : " \xB7 \u043E\u0448\u0438\u0431\u043A\u0430 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u0438\u044F \u0434\u0430\u043D\u043D\u044B\u0445"));
-          if (++failures >= 3) fail2("HLS \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u0435\u0442\u044C \u0438 \u043D\u0430\u0436\u043C\u0438 \xAB\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C\xBB.");
-          stage("retry");
-          await new Promise((resolve) => setTimeout(resolve, failures * 800));
-        }
-      } finally {
-        abort();
-        signal.removeEventListener("abort", abort);
-        c.reconnect = null;
-      }
     }
   }
 
@@ -1841,7 +2104,7 @@
       const abort = () => send("abort");
       const stop2 = () => {
         closed = true;
-        clearTimeout(timer);
+        clearTimeout(timer2);
         signal.removeEventListener("abort", abort);
         control.reconnect = null;
         worker.terminate();
@@ -1853,14 +2116,14 @@
         if (!started) return resolve(local());
         reject({ reason: "\u0424\u043E\u043D\u043E\u0432\u044B\u0439 \u043F\u0440\u043E\u0446\u0435\u0441\u0441 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u043E\u043C. \u0412\u043E\u0437\u043E\u0431\u043D\u043E\u0432\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443." });
       }
-      const timer = setTimeout(failed, 8e3);
+      const timer2 = setTimeout(failed, 8e3);
       worker.onerror = worker.onmessageerror = failed;
       worker.onmessage = async ({ data: m }) => {
         if (closed) return;
         if (m.state) Object.assign(control, m.state);
         switch (m.type) {
           case "ready":
-            clearTimeout(timer);
+            clearTimeout(timer2);
             if (signal.aborted) {
               stop2();
               reject(signal.reason);
@@ -2269,7 +2532,7 @@
     };
     check(Number.isSafeInteger(file.size) && Number.isInteger(index) && Number.isInteger(count) && index >= 0 && index < count);
     let budget = 4096;
-    const read = async (start2, end) => {
+    const read2 = async (start2, end) => {
       const data = await file.slice(start2, end).arrayBuffer();
       check(data.byteLength === end - start2);
       return new DataView(data);
@@ -2279,7 +2542,7 @@
       const boxes2 = [];
       for (let start2 = body2; start2 < end; ) {
         check(--budget >= 0 && start2 + 8 <= end);
-        const header = await read(start2, Math.min(end, start2 + 16));
+        const header = await read2(start2, Math.min(end, start2 + 16));
         let size2 = header.getUint32(0), length = 8;
         if (size2 === 1) {
           check(header.byteLength === 16);
@@ -2307,10 +2570,10 @@
       const parts = await children(trak);
       const handler = one(await children(one(parts, "mdia")), "hdlr");
       check(handler.body + 12 <= handler.end);
-      if (code(await read(handler.body + 8, handler.body + 12), 0) !== "soun") continue;
+      if (code(await read2(handler.body + 8, handler.body + 12), 0) !== "soun") continue;
       const head = one(parts, "tkhd");
       check(head.body + 4 <= head.end);
-      const flags = await read(head.body, head.body + 4);
+      const flags = await read2(head.body, head.body + 4);
       check(flags.getUint8(0) <= 1);
       audio.push({ trak, at: head.body + 3, flags: flags.getUint8(3) });
     }
@@ -2368,6 +2631,7 @@
   var controller;
   var stream;
   var localURL;
+  var timer;
   var folder;
   var query = "";
   var stop = () => {
@@ -2402,6 +2666,11 @@
     dialog.scrollTop = 0;
     (body.querySelector("button") || $("#close")).focus({ preventScroll: true });
     return task;
+  }
+  function notice(msg) {
+    clearTimeout(timer);
+    $("#toast").textContent = msg;
+    timer = setTimeout(() => $("#toast").textContent = "", 3200);
   }
   var box = (title, text, buttons = "") => `<div class="box"><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="actions">${buttons}</div></div>`;
   var btn = (a, t, c = "") => `<button class="${c}" data-act="${a}">${t}</button>`;
@@ -2525,7 +2794,7 @@
   function syncSource(x, u) {
     var _a, _b;
     const { id, title, year, type, genre, kpRating, imdbRating } = x;
-    return { owner: sync.session(), x: { id, title, year, type, genre, kpRating, imdbRating, img: (_a = secure2(x.img)) == null ? void 0 : _a.split("?")[0], poster: (_b = secure2(x.poster)) == null ? void 0 : _b.split("?")[0] }, u: { id: u.id, number: u.number, snumber: u.snumber || 0, duration: u.duration } };
+    return { owner: sync.session(), x: { id, title, year, type, genre, kpRating, imdbRating, img: (_a = secure2(x.img)) == null ? void 0 : _a.split("?")[0], poster: (_b = secure2(x.poster)) == null ? void 0 : _b.split("?")[0] }, u: { id: u.id, number: u.number, snumber: u.snumber || 0, duration: u.duration, markers: u.markers } };
   }
   function rememberPosition(x, u, time2, duration) {
     if (!x || !sync.current() || time2 <= 0) return;
@@ -2757,7 +3026,12 @@
     }
   }
   async function details(id) {
-    return normalize(parseItemDetail(await api.get("/items/" + id, { nolinks: 1 })));
+    const raw = await api.get("/items/" + id, { nolinks: 1 });
+    const x = normalize(parseItemDetail(raw)), item = raw.item || raw;
+    const units = [...item.videos || [], ...(item.seasons || []).flatMap((s) => s.episodes || [])];
+    const source = new Map(units.map((u) => [Number(u.id), u]));
+    for (const u of [...x.videos, ...x.seasons.flatMap((s) => s.episodes)]) u.markers = markers(source.get(u.id) || {});
+    return x;
   }
   async function detail(id, play = false) {
     var _a, _b, _c, _d;
@@ -2774,7 +3048,7 @@
         const u = units[selected];
         if (!u) return;
         const tracks = u.audios;
-        active2 = chooseVoice(tracks, pref);
+        active2 = chooseVoice(tracks, pref2);
         const resume = u.watching.time > 0 && u.watching.status !== 1;
         const part2 = serial ? "\u0421\u0435\u0437\u043E\u043D " + u.snumber + " \xB7 \u0421\u0435\u0440\u0438\u044F " + u.number : "\u0427\u0430\u0441\u0442\u044C " + u.number;
         b.innerHTML = '<span><i class="playMark"></i> ' + (resume ? "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C" : "\u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C") + "</span>" + (multi ? "<small>" + part2 + "</small>" : "");
@@ -2786,9 +3060,9 @@
             row2.textContent = titleOf(a, i);
             row2.setAttribute("aria-pressed", a === active2);
             row2.onclick = () => {
-              pref = voiceKey(a);
+              pref2 = voiceKey(a);
               try {
-                localStorage.setItem("frame.voice." + id, pref);
+                localStorage.setItem("frame.voice." + id, pref2);
               } catch {
               }
               update();
@@ -2834,7 +3108,7 @@
         if (recent) x = { ...x, resume: recent.resume, time: recent.time, at: recent.at };
         x = { ...x, ...d, img: d.img || x.img, genre: d.genre || x.genre };
         items.set(id, x);
-        if (play && units.length) return start(id, units[selected]);
+        if (play && units.length) return start(id, units[selected], void 0, units);
       } else if (play) return account();
       const extras = {
         1: [7.7, "\u041C\u0430\u0440\u043A \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0432 \u043E\u0442\u0434\u0435\u043B\u0435 \u043E\u0431\u0440\u0430\u0431\u043E\u0442\u043A\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 \u043A\u043E\u043C\u043F\u0430\u043D\u0438\u0438 Lumon. \u041F\u043E\u0441\u043B\u0435 \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u0438 \u0435\u0433\u043E \u043E\u0444\u0438\u0441\u043D\u0430\u044F \u0438 \u0434\u043E\u043C\u0430\u0448\u043D\u044F\u044F \u0436\u0438\u0437\u043D\u0438 \u0440\u0430\u0437\u0434\u0435\u043B\u0435\u043D\u044B \u0434\u0430\u0436\u0435 \u0432 \u043F\u0430\u043C\u044F\u0442\u0438. \u0412\u0441\u0442\u0440\u0435\u0447\u0430 \u0441 \u0431\u044B\u0432\u0448\u0438\u043C \u043A\u043E\u043B\u043B\u0435\u0433\u043E\u0439 \u0437\u0430\u0441\u0442\u0430\u0432\u043B\u044F\u0435\u0442 \u041C\u0430\u0440\u043A\u0430 \u0432\u044B\u044F\u0441\u043D\u0438\u0442\u044C, \u0447\u0442\u043E \u043F\u0440\u043E\u0438\u0441\u0445\u043E\u0434\u0438\u0442 \u0437\u0430 \u0434\u0432\u0435\u0440\u044F\u043C\u0438 \u043E\u0442\u0434\u0435\u043B\u0430.", "\u0410\u0434\u0430\u043C \u0421\u043A\u043E\u0442\u0442, \u0411\u0440\u0438\u0442\u0442 \u041B\u0430\u0443\u044D\u0440, \u0414\u0436\u043E\u043D \u0422\u0443\u0440\u0442\u0443\u0440\u0440\u043E"],
@@ -2859,7 +3133,7 @@
       if (live && serial) calendarCard($(".description h3"), x);
       const b = $("[data-act=go]"), voices = $("#voices"), list3 = $("#voiceList"), rail = $(".episodes");
       const resetDownloads = downloadPicker(x, () => units[selected], serial ? units : [], () => active2, (a, i) => titleOf(a, i));
-      let pref = voicePref(id), active2;
+      let pref2 = voicePref(id), active2;
       const titleOf = (a, i) => [a.authorTitle || a.typeTitle || (!a.lang ? "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + (i + 1) : ""), audioLang(a.lang), a.codec, a.channels ? a.channels + " \u043A\u0430\u043D." : ""].filter(Boolean).join(" \xB7 ");
       voices.onclick = () => {
         resetDownloads == null ? void 0 : resetDownloads();
@@ -2903,7 +3177,7 @@
         };
         fill();
       } else update();
-      b.onclick = () => live ? start(id, units[selected], active2) : account();
+      b.onclick = () => live ? start(id, units[selected], active2, units) : account();
       b.focus({ preventScroll: true });
       dialog.scrollTop = 0;
     } catch {
@@ -2926,8 +3200,8 @@
       return null;
     }
   }
-  var chooseVoice = (tracks, pref) => tracks.find((a) => voiceKey(a) === pref) || tracks.find((a) => /^ru/i.test(a.lang)) || tracks[0];
-  async function start(id, u, voice = chooseVoice((u == null ? void 0 : u.audios) || [], voicePref(id))) {
+  var chooseVoice = (tracks, pref2) => tracks.find((a) => voiceKey(a) === pref2) || tracks.find((a) => /^ru/i.test(a.lang)) || tracks[0];
+  async function start(id, u, voice = chooseVoice((u == null ? void 0 : u.audios) || [], voicePref(id)), units = [], preferredQuality) {
     const n = show('<div class="preparing"><span class="loader" role="status" aria-label="\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u0432\u0438\u0434\u0435\u043E"></span></div>', true);
     try {
       if (!u) throw Error();
@@ -2937,6 +3211,9 @@
       const options = sources(media.files);
       if (!options.length) throw Error();
       const x = items.get(id);
+      const next = nextEpisode(units, u);
+      const keep = options.findIndex((o) => o.label === preferredQuality);
+      if (keep > 0) options.unshift(...options.splice(keep, 1));
       player(options, u.watching.status === 1 ? 0 : u.watching.time, (time2, duration) => {
         rememberPosition(x, u, time2, duration || u.duration);
       }, null, {
@@ -2945,6 +3222,11 @@
         sub: u.snumber ? "\u0421\u0435\u0437\u043E\u043D " + u.snumber + " \xB7 \u0421\u0435\u0440\u0438\u044F " + u.number : "",
         audios: u.audios,
         voice,
+        markers: u.markers,
+        next: next ? () => {
+          var _a;
+          return start(id, next, void 0, units, (_a = $("#quality strong")) == null ? void 0 : _a.textContent);
+        } : null,
         subtitles: media.subtitles.length ? media.subtitles : u.subtitles,
         links
       });
@@ -2970,8 +3252,8 @@
     const owner = show(`<div class="stage"><video playsinline tabindex="0"></video><div class="caption"></div><div class="film">${info.id ? '<button id="toCard">\u2039 ' + (info.sub ? "\u041A \u0441\u0435\u0440\u0438\u044F\u043C" : "\u041A \u0444\u0438\u043B\u044C\u043C\u0443") + "</button>" : ""}<strong>${esc(info.title || (file == null ? void 0 : file.name))}</strong> ${esc(info.sub)}</div>
  <span class="loader" role="status" aria-label="\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u0432\u0438\u0434\u0435\u043E"></span><div class="transport">${key3("back", "\u041D\u0430\u0437\u0430\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}${key3("play", "\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438")}${key3("forward", "\u0412\u043F\u0435\u0440\u0451\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}</div>
  <div class="control"><div class="timeline"><time id="elapsed">0:00</time><input type="range" min="0" max="100" step="0.1" value="0" aria-label="\u041F\u0435\u0440\u0435\u043C\u043E\u0442\u043A\u0430"><time id="total">\u2013:\u2013\u2013</time></div>
- <div class="bottom">${key3("sound", "\u0417\u0432\u0443\u043A")}${pick("quality", "\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E")}${pick("audio", "\u041E\u0437\u0432\u0443\u0447\u043A\u0430")}<button id="subs" class="trackPick" data-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu">\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B<strong>\u0412\u044B\u043A\u043B</strong></button>${file ? "" : key3("gear", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 4K")}${key3("full", "\u041D\u0430 \u0432\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D")}</div></div>
- <div id="subMenu" role="menu" aria-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" hidden></div><div class="device" hidden></div><div id="error" role="status"></div></div>`, true);
+ <div class="bottom">${key3("sound", "\u0417\u0432\u0443\u043A")}${pick("quality", "\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E")}${pick("audio", "\u041E\u0437\u0432\u0443\u0447\u043A\u0430")}<button id="subs" class="trackPick" data-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu">\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B<strong>\u0412\u044B\u043A\u043B</strong></button>${key3("gear", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043F\u043B\u0435\u0435\u0440\u0430")}${key3("full", "\u041D\u0430 \u0432\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D")}</div></div>
+ <div id="subMenu" role="menu" aria-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" hidden></div><div class="device" hidden><div class="deviceSettings"></div></div><div id="error" role="status"></div></div>`, true);
     const v = $("video"), stage = $(".stage"), seek = $(".timeline input"), quality = $("#quality"), audio = $("#audio"), subs = $("#subs"), gear = $(".stage .device"), error2 = $("#error");
     if (info.id) $("#toCard").onclick = () => detail(info.id);
     if (file == null ? void 0 : file.hls) options[0].hls = file.hls;
@@ -2994,7 +3276,7 @@
     v.addEventListener("pause", () => {
       if (!v.seeking && ready) busy(false);
     });
-    const stamp = (t) => {
+    const stamp2 = (t) => {
       t = Math.floor(t || 0);
       return (t >= 3600 ? Math.floor(t / 3600) + ":" : "") + String(Math.floor(t / 60) % 60).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
     };
@@ -3026,7 +3308,24 @@
     };
     document.addEventListener("visibilitychange", pageSave);
     window.addEventListener("pagehide", persist);
+    const disposePlayback = playback(stage, v, gear, info, async (file2) => {
+      try {
+        if (file2.size > 4194304) throw Error();
+        const text = await file2.text();
+        if (!text.includes("-->")) throw Error();
+        if (task !== owner) return;
+        subChoice = "e" + external.length;
+        external.push({ text: text.trim(), lang: "rus" });
+        gear.hidden = true;
+        tracks();
+        setSub();
+        wake();
+      } catch {
+        warn("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0444\u0430\u0439\u043B SRT \u0438\u043B\u0438 VTT.");
+      }
+    });
     stop = () => {
+      disposePlayback();
       document.removeEventListener("visibilitychange", pageSave);
       window.removeEventListener("pagehide", persist);
       observer.disconnect();
@@ -3057,12 +3356,12 @@
     v.ontimeupdate = () => {
       liftCaptions();
       if (last < 0 ? v.currentTime >= 1 : Math.abs(v.currentTime - last) >= 15) persist();
-      $("#elapsed").textContent = stamp(v.currentTime);
+      $("#elapsed").textContent = stamp2(v.currentTime);
       if (Number.isFinite(v.duration) && v.duration) {
         seek.max = v.duration;
         seek.value = v.currentTime;
         seek.style.setProperty("--pos", 100 * v.currentTime / v.duration + "%");
-        $("#total").textContent = stamp(v.duration);
+        $("#total").textContent = stamp2(v.duration);
       }
     };
     seek.oninput = () => {
@@ -3150,7 +3449,7 @@
     };
     const fillQuality = () => put2(quality, options.map((f, i) => [i, (file == null ? void 0 : file.hls) ? "HLS" : file ? "\u0424\u0430\u0439\u043B" : f.label]), level);
     const describe = (a, i) => [lang(a.lang || a.language), a.authorTitle || a.typeTitle || a.name || a.label || "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + (i + 1), a.codec].filter(Boolean).join(" \xB7 ");
-    const external = (info.subtitles || []).filter((s) => secure2(s.url));
+    const external = (info.subtitles || []).filter((s) => s.text || secure2(s.url));
     const nativeSubs = () => Array.from(v.textTracks || []).filter((t) => t.label !== "Frame MP4" && ["captions", "subtitles"].includes(t.kind));
     function tracks() {
       var _a2, _b, _c, _d, _e, _f;
@@ -3164,7 +3463,8 @@
         langChoice = audio.querySelector("strong").textContent;
         if (direct) {
           manual = list3[i].index;
-          load(level, v.currentTime);
+          localStorage.setItem("frame.voice." + info.id, voiceKey(list3[i]));
+          load2(level, v.currentTime);
         } else if ((_a3 = stream == null ? void 0 : stream.audioTracks) == null ? void 0 : _a3.length) stream.audioTrack = i;
         else list3.forEach((a, j) => a.enabled = i === j);
         wake();
@@ -3250,9 +3550,12 @@
       if (!subChoice.startsWith("e")) return;
       const ac = subRequest = new AbortController();
       try {
-        const r = await fetch(external[i].url, { signal: ac.signal, credentials: "omit", referrerPolicy: "no-referrer" });
-        if (!r.ok) throw Error();
-        let text = (await r.text()).trim();
+        let text = external[i].text;
+        if (!text) {
+          const r = await fetch(external[i].url, { signal: ac.signal, credentials: "omit", referrerPolicy: "no-referrer" });
+          if (!r.ok) throw Error();
+          text = (await r.text()).trim();
+        }
         if (ac.signal.aborted) return;
         if (!text.startsWith("WEBVTT")) {
           if (!text.includes("-->")) throw Error();
@@ -3286,7 +3589,7 @@
         if (!ac.signal.aborted) warn("\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u0443\u044E \u0434\u043E\u0440\u043E\u0436\u043A\u0443.");
       }
     }
-    function load(i, pos) {
+    function load2(i, pos) {
       var _a2;
       const serial = ++loadId;
       ready = false;
@@ -3335,8 +3638,8 @@
           var _a3;
           const choice = h.audioTracks.findIndex((a, i2) => describe(a, i2) === langChoice);
           const preferred = (_a3 = info.audios) == null ? void 0 : _a3.findIndex((a) => a.index === manual);
-          const ru = h.audioTracks.findIndex((a) => /^ru/i.test(a.lang) || /рус/i.test(a.name));
-          if (choice >= 0 || preferred >= 0 && preferred < h.audioTracks.length || ru >= 0) h.audioTrack = choice >= 0 ? choice : preferred >= 0 && preferred < h.audioTracks.length ? preferred : ru;
+          const ru2 = h.audioTracks.findIndex((a) => /^ru/i.test(a.lang) || /рус/i.test(a.name));
+          if (choice >= 0 || preferred >= 0 && preferred < h.audioTracks.length || ru2 >= 0) h.audioTrack = choice >= 0 ? choice : preferred >= 0 && preferred < h.audioTracks.length ? preferred : ru2;
           tracks();
         });
         h.on(Hls.Events.AUDIO_TRACK_SWITCHED, tracks);
@@ -3348,10 +3651,10 @@
       v.play().catch(() => {
       });
     }
-    if (!file) $("#p-gear").onclick = () => {
+    $("#p-gear").onclick = () => {
       gear.hidden = !gear.hidden;
       wake();
-      if (!gear.hidden) settings(api, gear, async () => {
+      if (!file && !gear.hidden) settings(api, gear.querySelector(".deviceSettings"), async () => {
         try {
           const next = sources((await info.links()).files);
           if (task !== owner || !next.length) return;
@@ -3362,7 +3665,7 @@
             fillQuality();
           } else {
             options = next;
-            load(0, v.currentTime);
+            load2(0, v.currentTime);
           }
           gear.querySelector("p").textContent = next.some((f) => f.height >= 2160) ? "4\u041A \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E. \u0412\u044B\u0431\u0435\u0440\u0438 \u0435\u0433\u043E \u0432 \u043C\u0435\u043D\u044E \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u0430." : "\u0421\u0435\u0440\u0432\u0438\u0441 \u043F\u043E\u043A\u0430 \u043D\u0435 \u0432\u0435\u0440\u043D\u0443\u043B 4\u041A \u0434\u043B\u044F \u044D\u0442\u043E\u0439 \u0441\u0435\u0440\u0438\u0438. \u041F\u0440\u043E\u0432\u0435\u0440\u044C HEVC \u0438 \u043E\u0442\u043A\u0440\u043E\u0439 \u0441\u0435\u0440\u0438\u044E \u0437\u0430\u043D\u043E\u0432\u043E.";
         } catch {
@@ -3372,11 +3675,11 @@
     };
     quality.onchange = () => {
       gear.hidden = true;
-      load(+quality.value, v.currentTime);
+      load2(+quality.value, v.currentTime);
       wake();
     };
     manual = ((_a = info.voice) == null ? void 0 : _a.index) || 0;
-    load(0, time2);
+    load2(0, time2);
     v.focus();
   }
   $("#file").onchange = (e) => {
@@ -3660,6 +3963,7 @@
       if (j.record) {
         copies.unshift(j.record);
         detach(j);
+        loadCaptions(j.record);
         drawShelf();
       }
     } catch (e) {
@@ -3926,24 +4230,58 @@
     updateJobs();
     drawShelf();
   }
+  var captionJobs = /* @__PURE__ */ new Map();
+  async function loadCaptions(r) {
+    if (!live || !navigator.onLine || captionJobs.get(r.key) === "\u0418\u0449\u0435\u043C \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044B\u2026") return;
+    captionJobs.set(r.key, "\u0418\u0449\u0435\u043C \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044B\u2026");
+    drawShelf();
+    try {
+      const count = await fetchCaptions(api, r);
+      captionJobs.set(r.key, count ? "" : "\u041D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0445 \u0440\u0443\u0441\u0441\u043A\u0438\u0445 \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u043E\u0432");
+    } catch {
+      captionJobs.set(r.key, "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044B");
+    }
+    drawShelf();
+  }
   function drawShelf() {
-    var _a;
+    var _a, _b;
     const host = $("#copies");
     if (!host) return;
     host.replaceChildren();
     const total = copies.reduce((sum, r) => sum + r.bytes, 0);
     $("#shelfInfo").textContent = unavailable ? "\u0425\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E" : (total ? sizeLabel(total) + " \u043D\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435" : "\u0412 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0435 \u0432\u044B\u0431\u0435\u0440\u0438 \xAB\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame\xBB") + " \xB7 " + (offlineReady ? "Frame \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0431\u0435\u0437 \u0441\u0435\u0442\u0438" : "\u041E\u0444\u043B\u0430\u0439\u043D-\u0437\u0430\u043F\u0443\u0441\u043A \u043F\u043E\u043A\u0430 \u043D\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D") + " \xB7 \u0412\u0438\u0434\u0435\u043E \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F \u0432 \u044D\u0442\u043E\u043C \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 \u043F\u043E\u0441\u043B\u0435 \u0432\u044B\u0445\u043E\u0434\u0430 \u0438\u0437 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430.";
+    const buttons = /* @__PURE__ */ new Map();
     for (const r of copies) {
       const row2 = document.createElement("article");
       row2.innerHTML = "<strong></strong><small></small><div><button>\u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C</button><button>\u0423\u0434\u0430\u043B\u0438\u0442\u044C</button></div>";
       row2.querySelector("strong").textContent = r.name;
       row2.querySelector("small").textContent = [r.trip ? "\u2708 \u0412 \u0434\u043E\u0440\u043E\u0433\u0443" : "", sizeLabel(r.bytes), (_a = r.audio) == null ? void 0 : _a.label].filter(Boolean).join(" \xB7 ");
       const [watch, del] = row2.querySelectorAll("button");
-      if (r.hls) exportAction(r, row2, del);
+      const finding = captionJobs.get(r.key) === "\u0418\u0449\u0435\u043C \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044B\u2026";
+      if (r.hls && !finding) exportAction(r, row2, del);
+      if ((_b = r.captions) == null ? void 0 : _b.length) {
+        const menu = document.createElement("details");
+        menu.className = "localCaptions";
+        menu.innerHTML = "<summary>\u0420\u0443\u0441\u0441\u043A\u0438\u0435 \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044B \xB7 " + r.captions.length + "</summary>";
+        sidecar(r, menu);
+        row2.append(menu);
+      } else {
+        const get2 = document.createElement("button");
+        get2.textContent = finding ? "\u0418\u0449\u0435\u043C \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044B\u2026" : "\u0414\u043E\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044B";
+        get2.disabled = finding;
+        get2.onclick = () => {
+          if (!live) return account();
+          if (!navigator.onLine) return notice("\u0414\u043B\u044F \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u043E\u0432 \u043D\u0443\u0436\u043D\u0430 \u0441\u0435\u0442\u044C");
+          loadCaptions(r);
+        };
+        del.before(get2);
+        if (!finding && captionJobs.get(r.key)) row2.querySelector("small").textContent += " \xB7 " + captionJobs.get(r.key);
+      }
       const k = "frame.offline.position." + r.key;
       if (+localStorage.getItem(k) > 0) watch.textContent = "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440";
+      buttons.set(r, watch);
       watch.onclick = async () => {
-        var _a2;
+        var _a2, _b2, _c;
         try {
           if (r.hls && !((_a2 = navigator.serviceWorker) == null ? void 0 : _a2.controller)) {
             row2.querySelector("small").textContent = "\u0414\u043B\u044F \u0437\u0430\u043F\u0443\u0441\u043A\u0430 HLS \u043E\u0442\u043A\u0440\u043E\u0439 Frame \u0437\u0430\u043D\u043E\u0432\u043E.";
@@ -3957,11 +4295,17 @@
               if (!confirm("\u0421\u043E\u0441\u0442\u0430\u0432 \u0434\u043E\u0440\u043E\u0436\u0435\u043A MP4 \u043E\u0442\u043B\u0438\u0447\u0430\u0435\u0442\u0441\u044F \u043E\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430. \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0441 \u0438\u0441\u0445\u043E\u0434\u043D\u043E\u0439 \u043E\u0437\u0432\u0443\u0447\u043A\u043E\u0439?")) return;
             }
           }
+          const family = r.sync ? copies.filter((c) => {
+            var _a3;
+            return ((_a3 = c.sync) == null ? void 0 : _a3.x.id) === r.sync.x.id && c.sync.owner === r.sync.owner;
+          }) : [];
+          const next = nextEpisode(family.map((c) => c.sync.u), (_b2 = r.sync) == null ? void 0 : _b2.u);
+          const nextCopy = next && family.find((c) => c.sync.u === next);
           player([{ label: r.name }], Number(localStorage.getItem(k) ?? r.offset ?? 0), (t, duration) => {
             var _a3;
             localStorage.setItem(k, t);
             if (((_a3 = r.sync) == null ? void 0 : _a3.owner) === sync.session()) rememberPosition(r.sync.x, r.sync.u, t, duration || r.sync.u.duration);
-          }, file);
+          }, file, { subtitles: r.captions, markers: (_c = r.sync) == null ? void 0 : _c.u.markers, next: nextCopy ? () => buttons.get(nextCopy).click() : null });
         } catch {
           row2.querySelector("small").textContent = "\u0412\u0438\u0434\u0435\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E. \u0423\u0434\u0430\u043B\u0438 \u0437\u0430\u043F\u0438\u0441\u044C \u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u0438 \u0435\u0449\u0451 \u0440\u0430\u0437.";
         }

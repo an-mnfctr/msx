@@ -261,3 +261,13 @@ dialog:has(.description) .description{padding-bottom:calc(44px + env(safe-area-i
 .batchQuality button,.batchAudio button{justify-content:space-between}
 #copies small a{padding:5px 9px}
 .myTabs button{gap:0}
+.stage .caption:not(:empty),.stage video::cue{font-size:calc(clamp(16px,2.1vw,38px)*var(--caption-scale,1));background:var(--caption-bg,#000b);text-shadow:0 1px 3px #000}
+#copies .localCaptions summary{cursor:pointer;color:#eee;padding:10px 0}
+.playPrompt{position:absolute;right:3%;top:18%;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:94%}
+.stage .playPrompt button{width:auto;padding:0 16px;font-size:14px;background:#171820df;color:white}
+.stage .playPrompt button:hover{background:#40414a}
+.stage.idle .playPrompt:not(.finished) .nextEpisode,.stage .playPrompt button[hidden],.stage .device[hidden]{display:none}
+.stage .device{z-index:6;max-height:min(72%,calc(100% - 115px))}
+.stage .viewerSettings button{margin:4px 4px 4px 0;height:auto;padding:10px 12px}
+.viewerSettings .fontSizes{display:flex;flex-wrap:wrap;margin-top:8px}
+.deviceSettings:not(:empty){border-top:1px solid #fff3;margin-top:12px;padding-top:12px}
