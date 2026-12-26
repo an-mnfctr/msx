@@ -37,3 +37,37 @@ dialog.player{background:#000;max-height:100dvh;border-radius:20px;overflow:hidd
 .stage:not(.loading) .loader{display:none}
 .loading .transport{opacity:0;pointer-events:none}
 @media(max-width:750px),(max-height:520px){.bottom #subs{width:auto}#subs strong{font-size:12px;padding:0}#subs:after{display:none}.bottom :is(label,#subs):before{content:none}}
+.description .actions :is([data-act=go],#voices):not([hidden]){display:flex;flex-direction:column;gap:3px;height:56px;padding:0 20px;min-width:0;border-radius:17px}
+.description .actions small{color:inherit;opacity:.76;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+#voices{max-width:36%}
+#voiceList:not([hidden]){margin-top:14px;display:grid;max-height:210px;overflow:auto;background:#ffffff0b;padding:6px;border-radius:17px}
+#voiceList button{justify-content:start;padding:13px;font-size:14px;text-align:left;background:none;border-radius:12px;outline-offset:-2px}
+#voiceList button:is(:hover,[aria-pressed=true]){background:#ffffff17}
+#voiceList button[aria-pressed=true]:after{content:'✓';margin-left:auto}
+.chapters{margin-top:24px}
+.seasonBar,.seasons,.episodes{display:flex;align-items:center;gap:8px;min-width:0}
+.seasons{flex:1;overflow:auto;padding:5px;scrollbar-width:none}
+.seasonBar button{width:34px;height:34px;flex:none;padding:0;font-size:15px;background:#ffffff10}
+.seasonBar button[data-step]{font:24px/1 Arial}
+.seasonBar button:hover{background:#fff3}
+.seasons [aria-pressed=true]{color:black;background:white}
+.episodes{position:relative;align-items:stretch;overflow-x:auto;gap:14px;padding:8px;margin:6px -8px 0;scroll-snap-type:x proximity;scroll-padding:8px;scrollbar-width:none}
+.episodes::-webkit-scrollbar,.seasons::-webkit-scrollbar{display:none}
+.episode{display:flex;flex-direction:column;align-items:stretch;justify-content:start;flex:0 0 30%;min-width:0;gap:4px;padding:0;background:none!important;border-radius:13px;text-align:left;scroll-snap-align:start}
+.episode .still{position:relative;display:grid;place-items:center;aspect-ratio:16/9;background:radial-gradient(ellipse at 90% 110%,#536685,transparent 90%),#202939;border-radius:13px;overflow:hidden;margin-bottom:6px}
+.still em{font:700 40px/1 system-ui;color:#ffffff80}
+.still img{position:absolute;width:100%;height:100%;object-fit:cover}
+.still small,.still i{position:absolute;bottom:9px;right:9px;border-radius:6px;background:#000a;color:white;font:600 11px/1.2 system-ui;padding:4px 7px}
+.still i{right:auto;left:9px;border-radius:50%;padding:7px 8px;display:none}
+.still b{position:absolute;bottom:0;left:0;height:4px;background:#ff3765}
+.episode[aria-pressed=true] .still{outline:3px solid #ff3765;outline-offset:2px}
+.episode:is(:hover,:focus-visible,[aria-pressed=true]) i{display:block}
+.episode:focus-visible{outline:none}
+.episode:focus-visible .still{outline:3px solid white;outline-offset:2px}
+.episode strong{font-size:15px}
+.episode span:last-child{font-size:13px;font-weight:400;color:#bbbfc8;line-height:1.35}
+@media(max-width:650px){.episode{flex-basis:56%}.description .actions :is([data-act=go],#voices):not([hidden]){padding:0 6px;font-size:13px;flex:1;max-width:none}.description .actions small{font-size:10px}.chapters{margin-top:15px}.seasonBar button[data-step]{display:none}}
+.description .playMark{display:inline-block;width:0;height:0;border-left:9px solid currentColor;border-block:6px solid transparent;vertical-align:-1px;color:inherit}
+.episode .still i{width:28px;height:28px;padding:0;align-items:center;justify-content:center}
+.episode:is(:hover,:focus-visible,[aria-pressed=true]) i{display:flex}
+.episode .still .playMark{margin-left:2px;color:white}

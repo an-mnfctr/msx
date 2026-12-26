@@ -889,10 +889,59 @@
     var _a, _b, _c, _d;
     const n = show(box("\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u2026", ""));
     try {
-      let fill = function() {
-        episode.innerHTML = units.map((u, i) => season && u.snumber !== +season.value ? "" : `<option value="${i}" ${i === selected ? "selected" : ""}>${season ? "\u0421\u0435\u0440\u0438\u044F " : "\u0427\u0430\u0441\u0442\u044C "}${u.number}${u.title ? " \xB7 " + esc(u.title) : ""}</option>`).join("");
-        selected = +episode.value;
+      let toggleVoices = function(on) {
+        var _a2;
+        list2.hidden = !on;
+        voices.setAttribute("aria-expanded", on);
+        if (on) (_a2 = list2.querySelector("[aria-pressed=true]")) == null ? void 0 : _a2.focus();
+      }, update = function() {
+        resetDownloads == null ? void 0 : resetDownloads();
+        toggleVoices(false);
+        const u = units[selected];
+        if (!u) return;
+        const tracks = u.audios;
+        active = chooseVoice(tracks, pref);
+        const resume = u.watching.time > 0 && u.watching.status !== 1;
+        const part = serial ? "\u0421\u0435\u0437\u043E\u043D " + u.snumber + " \xB7 \u0421\u0435\u0440\u0438\u044F " + u.number : "\u0427\u0430\u0441\u0442\u044C " + u.number;
+        b.innerHTML = '<span><i class="playMark"></i> ' + (resume ? "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C" : "\u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C") + "</span>" + (multi ? "<small>" + part + "</small>" : "");
+        voices.hidden = !tracks.length;
+        if (active) {
+          voices.innerHTML = "<span>\u041E\u0437\u0432\u0443\u0447\u043A\u0438 \xB7 " + tracks.length + "</span><small>" + esc(active.authorTitle || active.typeTitle || audioLang(active.lang) || "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + active.index) + "</small>";
+          list2.replaceChildren(...tracks.map((a, i) => {
+            const row2 = document.createElement("button");
+            row2.textContent = titleOf(a, i);
+            row2.setAttribute("aria-pressed", a === active);
+            row2.onclick = () => {
+              pref = voiceKey(a);
+              try {
+                localStorage.setItem("frame.voice." + id, pref);
+              } catch {
+              }
+              update();
+              voices.focus({ preventScroll: true });
+            };
+            return row2;
+          }));
+        }
+        if (rail) for (const card of rail.children) card.setAttribute("aria-pressed", +card.dataset.unit === selected);
+      }, fill = function() {
+        const season = units[selected].snumber;
+        for (const s of body.querySelectorAll("[data-season]")) s.setAttribute("aria-pressed", +s.dataset.season === season);
+        rail.innerHTML = units.map((u, i) => {
+          var _a2;
+          if (serial && u.snumber !== season) return "";
+          const pic = secure((_a2 = u.thumbnail) == null ? void 0 : _a2.replace(/^http:/i, "https:")), done = u.watching.status === 1;
+          const pct = done ? 100 : u.duration ? Math.min(100, 100 * u.watching.time / u.duration) : 0;
+          const title = u.title.split(" / ")[0], name = (serial ? "\u0421\u0435\u0440\u0438\u044F " : "\u0427\u0430\u0441\u0442\u044C ") + u.number;
+          return `<button class="episode" data-unit="${i}"><span class="still"><em>${String(u.number).padStart(2, "0")}</em>${pic ? '<img loading="lazy" alt="" src="' + esc(pic) + '">' : ""}<i><span class="playMark"></span></i>${u.duration ? "<small>" + Math.ceil(u.duration / 60) + " \u043C\u0438\u043D</small>" : ""}${pct ? '<b style="width:' + pct + '%"></b>' : ""}</span><strong>${done ? "\u2713 " : ""}${name}</strong>${title ? "<span>" + esc(title) + "</span>" : ""}</button>`;
+        }).join("");
+        for (const img of rail.querySelectorAll("img")) {
+          img.onerror = () => img.remove();
+          if (img.complete && !img.naturalWidth) img.remove();
+        }
         update();
+        const current = rail.querySelector("[aria-pressed=true]");
+        rail.scrollLeft = current.offsetLeft - 8;
       };
       let x = items.get(id), units = [], selected = 0;
       if (live) {
@@ -917,28 +966,48 @@
       const [tv, plot, cast] = live ? [] : extras[id] || [];
       const ratings = [["\u041A\u0438\u043D\u043E\u043F\u043E\u0438\u0441\u043A", x.kpRating], ["IMDb", x.imdbRating], ["TVmaze", tv]].filter(([, v]) => v > 0 && v <= 10).map(([k, v]) => `<span>\u2605 ${v.toFixed(1)} <small>${k}</small></span>`).join("");
       const info = [["\u0420\u0435\u0436\u0438\u0441\u0441\u0451\u0440", (_b = x.director) == null ? void 0 : _b.join(", ")], ["\u0412 \u0440\u043E\u043B\u044F\u0445", ((_c = x.cast) == null ? void 0 : _c.join(", ")) || cast], ["\u0421\u0442\u0440\u0430\u043D\u0430", (_d = x.countries) == null ? void 0 : _d.join(", ")], ["\u041E\u0437\u0432\u0443\u0447\u043A\u0430", x.voice]].filter(([, v]) => v).map(([k, v]) => `<div><small>${k}</small> ${esc(v)}</div>`).join("");
-      const seasons = [...new Set(units.map((u) => u.snumber).filter(Boolean))];
-      const seasonSelect = seasons.length ? `<select aria-label="\u0421\u0435\u0437\u043E\u043D">${seasons.map((s) => `<option value="${s}" ${units[selected].snumber === s ? "selected" : ""}>\u0421\u0435\u0437\u043E\u043D ${s}</option>`).join("")}</select>` : "";
-      const picker = units.length > 1 || seasons.length ? `<div class="picker">${seasonSelect}<select aria-label="\u0421\u0435\u0440\u0438\u044F"></select></div>` : "";
+      const serial = x.type === "serial" || units.some((u) => u.snumber);
+      const seasons = serial ? [...new Set(units.map((u) => u.snumber))] : [];
+      const picker = units.length && (serial || units.length > 1) ? `<section class="chapters"><div class="seasonBar"><strong>${serial ? "\u0421\u0435\u0437\u043E\u043D" : "\u0427\u0430\u0441\u0442\u0438"}</strong><div class="seasons">${seasons.map((s) => `<button data-season="${s}" aria-label="\u0421\u0435\u0437\u043E\u043D ${s}">${s}</button>`).join("")}</div><button data-step="-1" aria-label="\u041F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0435 \u0441\u0435\u0440\u0438\u0438">\u2039</button><button data-step="1" aria-label="\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0435 \u0441\u0435\u0440\u0438\u0438">\u203A</button></div><div class="episodes"></div></section>` : "";
+      const multi = !!picker;
       const brief = [x.type === "serial" ? "\u0421\u0435\u0440\u0438\u0430\u043B" : "\u0424\u0438\u043B\u044C\u043C", x.year, x.genre].filter(Boolean).join(" \xB7 ");
-      body.innerHTML = `${x.img ? '<img class="cover" alt="" src="' + esc(x.img) + '">' : ""}<div class="box description"><h2>${esc(x.title)}</h2><small>${esc(brief)}</small><div class="ratings">${ratings}</div>${picker}<div class="actions">${btn("go", live ? "\u25B6 \u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C" : "\u0412\u043E\u0439\u0442\u0438 \u0434\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430", "primary")}${saveButton(x)}${live && units.length ? btn("download", "\u2193 \u0421\u043A\u0430\u0447\u0430\u0442\u044C") : ""}</div><div class="downloads" hidden></div><h3>\u0421\u044E\u0436\u0435\u0442</h3><p>${esc(plot || x.plot || "\u041E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043F\u043E\u043A\u0430 \u043E\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442.")}</p><div class="facts">${info}</div></div>`;
-      const b = $("[data-act=go]"), season = $('[aria-label="\u0421\u0435\u0437\u043E\u043D"]'), episode = $('[aria-label="\u0421\u0435\u0440\u0438\u044F"]');
+      body.innerHTML = `${x.img ? '<img class="cover" alt="" src="' + esc(x.img) + '">' : ""}<div class="box description"><h2>${esc(x.title)}</h2><small>${esc(brief)}</small><div class="ratings">${ratings}</div><div class="actions">${btn("go", live ? "\u25B6 \u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C" : "\u0412\u043E\u0439\u0442\u0438 \u0434\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430", "primary")}<button id="voices" hidden aria-controls="voiceList" aria-expanded="false"></button>${saveButton(x)}${live && units.length ? btn("download", "\u2193 \u0421\u043A\u0430\u0447\u0430\u0442\u044C") : ""}</div><div id="voiceList" hidden></div><div class="downloads" hidden></div>${picker}<h3>\u0421\u044E\u0436\u0435\u0442</h3><p>${esc(plot || x.plot || "\u041E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043F\u043E\u043A\u0430 \u043E\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442.")}</p><div class="facts">${info}</div></div>`;
+      const b = $("[data-act=go]"), voices = $("#voices"), list2 = $("#voiceList"), rail = $(".episodes");
       const resetDownloads = downloadPicker(x, () => units[selected]);
-      const update = () => {
-        var _a2;
-        resetDownloads == null ? void 0 : resetDownloads();
-        if (live) b.textContent = ((_a2 = units[selected]) == null ? void 0 : _a2.watching.time) > 0 && units[selected].watching.status !== 1 ? "\u25B6 \u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C" : "\u25B6 \u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C";
+      let pref = voicePref(id), active;
+      const titleOf = (a, i) => [a.authorTitle || a.typeTitle || (!a.lang ? "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + (i + 1) : ""), audioLang(a.lang), a.codec, a.channels ? a.channels + " \u043A\u0430\u043D." : ""].filter(Boolean).join(" \xB7 ");
+      voices.onclick = () => toggleVoices(list2.hidden);
+      list2.onkeydown = (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          toggleVoices(false);
+          voices.focus();
+        }
       };
-      if (episode) {
-        fill();
-        episode.onchange = () => {
-          selected = +episode.value;
-          update();
+      if (rail) {
+        for (const s of body.querySelectorAll("[data-season]")) s.onclick = () => {
+          if (units[selected].snumber === +s.dataset.season) return;
+          selected = units.findIndex((u) => u.snumber === +s.dataset.season);
+          fill();
         };
-      }
-      if (season) season.onchange = fill;
-      update();
-      b.onclick = () => live ? start(id, units[selected]) : account();
+        for (const arrow of body.querySelectorAll("[data-step]")) arrow.onclick = () => rail.scrollBy({ left: +arrow.dataset.step * (rail.firstElementChild.offsetWidth + 14), behavior: "smooth" });
+        rail.onclick = (e) => {
+          const card = e.target.closest("[data-unit]");
+          if (!card) return;
+          if (selected === +card.dataset.unit) return b.click();
+          selected = +card.dataset.unit;
+          update();
+          card.scrollIntoView({ block: "nearest", inline: "nearest" });
+        };
+        rail.onkeydown = (e) => {
+          if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+          e.preventDefault();
+          const card = e.key === "ArrowRight" ? e.target.nextElementSibling : e.target.previousElementSibling;
+          card == null ? void 0 : card.focus();
+        };
+        fill();
+      } else update();
+      b.onclick = () => live ? start(id, units[selected], active) : account();
       b.focus({ preventScroll: true });
       dialog.scrollTop = 0;
     } catch {
@@ -952,7 +1021,17 @@
       return { hls, direct, label: [height >= 2160 ? "4K \xB7 2160p" : f.quality || f.h + "p", f.codec.toUpperCase()].join(" "), height };
     }).filter((f) => f.hls || f.direct).sort((a, b) => b.height - a.height);
   }
-  async function start(id, u) {
+  var audioLang = (l) => ({ ru: "\u0420\u0443\u0441\u0441\u043A\u0438\u0439", rus: "\u0420\u0443\u0441\u0441\u043A\u0438\u0439", eng: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439", en: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439", uk: "\u0423\u043A\u0440\u0430\u0438\u043D\u0441\u043A\u0438\u0439" })[l] || l;
+  var voiceKey = (a) => JSON.stringify([a.lang, a.authorId || a.authorTitle, a.typeId || a.typeTitle, a.codec, a.channels]);
+  function voicePref(id) {
+    try {
+      return localStorage.getItem("frame.voice." + id);
+    } catch {
+      return null;
+    }
+  }
+  var chooseVoice = (tracks, pref) => tracks.find((a) => voiceKey(a) === pref) || tracks.find((a) => /^ru/i.test(a.lang)) || tracks[0];
+  async function start(id, u, voice = chooseVoice((u == null ? void 0 : u.audios) || [], voicePref(id))) {
     const n = show('<div class="preparing"><span class="loader" role="status" aria-label="\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u0432\u0438\u0434\u0435\u043E"></span></div>', true);
     try {
       if (!u) throw Error();
@@ -967,6 +1046,7 @@
         title: (x == null ? void 0 : x.title) || u.title,
         sub: u.snumber ? "\u0421\u0435\u0437\u043E\u043D " + u.snumber + " \xB7 \u0421\u0435\u0440\u0438\u044F " + u.number : "",
         audios: u.audios,
+        voice,
         subtitles: media.subtitles.length ? media.subtitles : u.subtitles,
         links
       });
@@ -975,7 +1055,7 @@
     }
   }
   function player(options, time, save, file, info = {}) {
-    var _a, _b;
+    var _a;
     const icons = {
       play: "M7 4L20 12 7 20Z",
       pause: "M8 5V19M16 5V19",
@@ -1162,8 +1242,8 @@
     const external = (info.subtitles || []).filter((s) => secure(s.url));
     const nativeSubs = () => Array.from(v.textTracks || []).filter((t) => t.label !== "Frame MP4" && ["captions", "subtitles"].includes(t.kind));
     function tracks() {
-      var _a2, _b2, _c, _d, _e, _f, _g;
-      const direct = /master-v1a\d+\.m3u8/.test((_a2 = options[level]) == null ? void 0 : _a2.hls) && ((_b2 = info.audios) == null ? void 0 : _b2.length);
+      var _a2, _b, _c, _d, _e, _f, _g;
+      const direct = /master-v1a\d+\.m3u8/.test((_a2 = options[level]) == null ? void 0 : _a2.hls) && ((_b = info.audios) == null ? void 0 : _b.length);
       const list2 = direct ? info.audios : ((_c = stream == null ? void 0 : stream.audioTracks) == null ? void 0 : _c.length) ? stream.audioTracks : Array.from(v.audioTracks || []);
       const index = direct ? info.audios.findIndex((a) => a.index === manual) : ((_d = stream == null ? void 0 : stream.audioTracks) == null ? void 0 : _d.length) ? stream.audioTrack : list2.findIndex((a) => a.enabled);
       put2(audio, list2.length ? list2.map((a, i) => [i, describe(a, i)]) : [[0, "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E"]], index);
@@ -1295,9 +1375,14 @@
       let url = f.hls;
       if (url && manual) url = url.replace(/master-v1a\d+\.m3u8/, "master-v1a" + manual + ".m3u8");
       v.onloadedmetadata = () => {
+        var _a3;
         if (serial !== loadId) return;
         if (pos > 0 && pos < v.duration - 3) v.currentTime = pos;
         ready = true;
+        if (((_a3 = v.audioTracks) == null ? void 0 : _a3.length) > 1 && info.voice && !stream) {
+          const idx = info.audios.indexOf(info.voice);
+          if (idx >= 0 && idx < v.audioTracks.length) Array.from(v.audioTracks).forEach((a, j) => a.enabled = j === idx);
+        }
         tracks();
         setSub();
         v.play().catch(() => {
@@ -1321,9 +1406,11 @@
           }
         });
         h.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
+          var _a3;
           const choice = h.audioTracks.findIndex((a, i2) => describe(a, i2) === langChoice);
+          const preferred = (_a3 = info.audios) == null ? void 0 : _a3.findIndex((a) => a.index === manual);
           const ru = h.audioTracks.findIndex((a) => /^ru/i.test(a.lang) || /рус/i.test(a.name));
-          if (choice >= 0 || ru >= 0) h.audioTrack = choice >= 0 ? choice : ru;
+          if (choice >= 0 || preferred >= 0 && preferred < h.audioTracks.length || ru >= 0) h.audioTrack = choice >= 0 ? choice : preferred >= 0 && preferred < h.audioTracks.length ? preferred : ru;
           tracks();
         });
         h.on(Hls.Events.AUDIO_TRACK_SWITCHED, tracks);
@@ -1363,7 +1450,7 @@
       load(+quality.value, v.currentTime);
       wake();
     };
-    manual = ((_b = (_a = info.audios) == null ? void 0 : _a.find((a) => /^ru/i.test(a.lang))) == null ? void 0 : _b.index) || 0;
+    manual = ((_a = info.voice) == null ? void 0 : _a.index) || 0;
     load(0, time);
     v.focus();
   }
