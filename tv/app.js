@@ -705,7 +705,8 @@ const sessionStorage = tvStorage(window.sessionStorage);
       toggleBusy(true);
       notice2.textContent = "\u0412\u0445\u043E\u0434\u0438\u043C \u0432 GetsTV\u2026";
       try {
-        const pending2 = request("login", { origin: origin2 }, null, { email: email.value.trim(), password: password.value, fingerprint: device() });
+        const client = document.documentElement.dataset.frameClient === "tv" ? "tv" : "web";
+        const pending2 = request("login", { origin: origin2 }, null, { email: email.value.trim(), password: password.value, fingerprint: device(), client });
         password.value = "";
         const data = await pending2, owner2 = await ownerId(email.value);
         if (typeof (data == null ? void 0 : data.session) !== "string" || !data.session) throw Error("\u0421\u0435\u0440\u0432\u0435\u0440 \u043D\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u043B \u0432\u0445\u043E\u0434.");
@@ -3325,7 +3326,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
   }
 
   // update.js
-  var version = "1.8.4";
+  var version = "1.8.5";
   var newer = (v) => {
     const current2 = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current2[i]).find((n) => n !== 0);
