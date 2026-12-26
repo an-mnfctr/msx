@@ -1,0 +1,36 @@
+{
+  "type": "pages",
+  "headline": "Кинопаб Beta",
+  "pages": [
+    {
+      "items": [
+        {
+          "layout": "0,0,12,1",
+          "type": "space",
+          "headline": "Пульт и воспроизведение 4K HDR"
+        },
+        {
+          "layout": "0,1,6,3",
+          "type": "button",
+          "label": "Открыть Beta",
+          "icon": "tv",
+          "focus": true,
+          "action": "link:https://an-mnfctr.github.io/msx/beta.html"
+        },
+        {
+          "layout": "6,1,6,3",
+          "type": "button",
+          "label": "Плеер MSX",
+          "icon": "play-arrow",
+          "action": "video:https://an-mnfctr.github.io/msx/hdr10.mp4",
+          "playerLabel": "Тест 4K HDR10"
+        },
+        {
+          "layout": "0,4,12,2",
+          "type": "space",
+          "text": "Слева — новый интерфейс и тест HTML. Справа — тот же ролик в MSX.{br}3840 × 2160   ·   HEVC Main 10   ·   24 кадра/с   ·   20 секунд без звука"
+        }
+      ]
+    }
+  ]
+}
