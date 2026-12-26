@@ -92,3 +92,12 @@ dialog.player{background:#000;max-height:100dvh;border-radius:20px;overflow:hidd
 #subMenu button{white-space:normal;word-break:break-word}
 @media(max-width:750px),(max-height:520px){.stage .bottom .trackPick{width:auto}.film #toCard{height:32px;margin-bottom:8px}.stage .film strong{font-size:15px}.filters{display:grid}.filters details div{width:100%}.filters summary{font-size:14px}.card .score{font-size:10px;left:5px;top:5px;padding:3px 5px}}
 @media(max-width:650px){.hero .detail{padding-inline:16px}.line:not(.grid) .card i{display:block}}
+nav [data-jobs]{position:relative}
+nav [data-jobs]:after{content:attr(data-jobs);position:absolute;top:0;right:0;border-radius:20px;min-width:19px;background:#ff3765;color:white;font:700 12px/19px system-ui}
+#jobs{margin:18px var(--pad);max-width:820px}
+#jobs h3{margin:0 0 5px}
+#jobs article{display:grid;gap:10px;background:#ffffff0e;padding:18px;margin-top:12px;border-radius:17px;overflow-wrap:anywhere}
+#jobs progress{width:100%;height:8px;accent-color:#ff3765}
+#jobs button{font-size:13px;padding:10px 14px;margin:2px 6px 0 0}
+#jobs [data-state=paused] small,#jobs [data-state=error] small{color:#ffcb99}
+#jobs [data-state=done] small{color:#90e3b2}

@@ -506,7 +506,7 @@
       else signal.addEventListener("abort", abort, { once: true });
     });
   }
-  async function writeMP4(url, handle, signal, progress, refresh, wait = delay2, blockSize = 32 * 1024 * 1024) {
+  async function writeMP4(url, handle, signal, progress, refresh, wait = delay2, blockSize = 8 * 1024 * 1024, control = {}) {
     const file = await handle.createWritable();
     let bytes = 0, total = 0, tag = "", tail = new Uint8Array(), attempts = 0, verified = false;
     const header = new Uint8Array(12), windowSize = 65536;
@@ -537,14 +537,15 @@
     async function receive() {
       const connection = new AbortController();
       const abort = () => connection.abort();
+      control.reconnect = abort;
       signal.addEventListener("abort", abort, { once: true });
       const offset = bytes - tail.length;
-      const end = bounded && total ? Math.min(total, bytes + blockSize) - 1 : null;
+      const end = bounded && total ? Math.min(total, bytes + Math.ceil(blockSize / 2 ** Math.min(3, attempts))) - 1 : null;
       const headers = end !== null || offset ? { Range: "bytes=" + offset + "-" + (end ?? "") } : {};
       let reader, timer, phase = "network";
       const arm = () => {
         clearTimeout(timer);
-        timer = setTimeout(abort, 22e3);
+        timer = setTimeout(abort, attempts ? 6e4 : 3e4);
       };
       try {
         signal.throwIfAborted();
@@ -575,6 +576,7 @@
         let cursor = start2;
         const resume = bytes;
         if (resume && start2 === 0) progress(bytes, total, "\u0421\u0432\u0435\u0440\u044F\u0435\u043C \u0443\u0436\u0435 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043D\u0443\u044E \u0447\u0430\u0441\u0442\u044C\u2026");
+        if (partial) progress(bytes, total, "\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u043D\u044F\u043B \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D \xB7 HTTP 206");
         if (resume && start2 > 0) progress(bytes, total, "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u043C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443");
         reader = r.body.getReader();
         for (; ; ) {
@@ -613,6 +615,7 @@
         if (signal.aborted || e.reason || phase === "disk") throw e;
         fail(bytes ? "\u0421\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u0435 \u0441 \u0432\u0438\u0434\u0435\u043E\u0441\u0435\u0440\u0432\u0435\u0440\u043E\u043C \u043F\u0440\u0435\u0440\u0432\u0430\u043B\u043E\u0441\u044C." : "\u0411\u0440\u0430\u0443\u0437\u0435\u0440 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B \u0444\u0430\u0439\u043B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u0435\u0442\u044C \u0438\u043B\u0438 \u043E\u0442\u043A\u0440\u043E\u0439 \u043F\u0440\u044F\u043C\u0443\u044E \u0441\u0441\u044B\u043B\u043A\u0443.", true);
       } finally {
+        control.reconnect = null;
         clearTimeout(timer);
         signal.removeEventListener("abort", abort);
         abort();
@@ -634,8 +637,19 @@
         } catch (e) {
           if (signal.aborted || !e.retry) throw e;
           if (bytes - before >= 1048576) attempts = 0;
-          if (++attempts > 5) throw e;
-          if (attempts === 3) bounded = false;
+          if (++attempts > 5) {
+            if (!control.pause) throw e;
+            await control.pause(e.reason);
+            signal.throwIfAborted();
+            attempts = 0;
+            bounded = true;
+            if (refresh) try {
+              url = await refresh() || url;
+            } catch {
+            }
+            continue;
+          }
+          if (attempts === 4) bounded = false;
           progress(bytes, total, e.reason + " \u041F\u043E\u0432\u0442\u043E\u0440 " + attempts + "/5");
           await wait(1e3 * 2 ** (attempts - 1), signal);
           if (refresh && (attempts === 1 || attempts === 4 || /HTTP (401|403|410)/.test(e.reason))) {
@@ -958,10 +972,16 @@
         html = hero(top) + row("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", recent) + row("\u0421\u0435\u0439\u0447\u0430\u0441 \u0441\u043C\u043E\u0442\u0440\u044F\u0442", popular) + row("\u041D\u043E\u0432\u0438\u043D\u043A\u0438", fresh);
         if (matchMedia("(max-width:650px)").matches) html = hero(top) + row("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", recent) + row("\u0421\u0442\u043E\u0438\u0442 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C", live ? popular : demos.filter((x) => x.poster && x !== top)) + row("\u041D\u043E\u0432\u0438\u043D\u043A\u0438", fresh);
       } else if (i === 3) {
-        const mine = live ? await bookmarks() : demos.filter((x) => saved.has(x.id));
+        main.innerHTML = '<h2>\u041C\u043E\u0451</h2><section id="jobs" hidden><h3>\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438</h3><small>\u0424\u0430\u0439\u043B\u044B \u0441\u043A\u0430\u0447\u0438\u0432\u0430\u044E\u0442\u0441\u044F \u043F\u043E \u043E\u0447\u0435\u0440\u0435\u0434\u0438. \u041D\u0435 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0439 \u0432\u043A\u043B\u0430\u0434\u043A\u0443 Frame.</small></section>' + tools() + '<div id="library"></div>';
+        updateJobs();
+        const mine = live ? await bookmarks().catch(() => null) : demos.filter((x) => saved.has(x.id));
         if (n !== run) return;
-        html = "<h2>\u041C\u043E\u0451</h2>" + tools() + (row("\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0435 \xB7 Frame", mine, true) || '<p class="note">\u041D\u0430\u0436\u043C\u0438 \xAB+\xBB \u043D\u0430 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0435, \u0447\u0442\u043E\u0431\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0435\u0451 \u0437\u0434\u0435\u0441\u044C.</p>');
-        if (live) html += row("\u0418\u0441\u0442\u043E\u0440\u0438\u044F", await history().catch(() => []));
+        $("#library").innerHTML = mine === null ? '<p class="note">\u0417\u0430\u043A\u043B\u0430\u0434\u043A\u0438 \u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B</p>' : row("\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0435 \xB7 Frame", mine, true) || '<p class="note">\u041D\u0430\u0436\u043C\u0438 \xAB+\xBB \u043D\u0430 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0435, \u0447\u0442\u043E\u0431\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0435\u0451 \u0437\u0434\u0435\u0441\u044C.</p>';
+        if (live) {
+          const recent = await history();
+          if (n === run) $("#library").insertAdjacentHTML("beforeend", row("\u0418\u0441\u0442\u043E\u0440\u0438\u044F", recent));
+        }
+        return;
       } else {
         await catalog(i === 1 ? "movie" : "serial", n);
         return;
@@ -1648,6 +1668,7 @@
     if (d.act === "login") login();
     if (d.act === "file") $("#file").click();
     if (d.act === "logout") {
+      clearJobs();
       localStorage.removeItem(progressKey);
       api.logout();
       live = false;
@@ -1658,7 +1679,6 @@
       render();
     }
   };
-  render();
   function mobile(top, popular, fresh) {
     const picks = [...new Map([top, ...popular, ...fresh].map((x) => [x.id, x])).values()].slice(0, 8);
     picks[0] = top;
@@ -1682,11 +1702,154 @@
     }
     display(0);
   }
+  var jobs = [];
+  var running = null;
+  var serialJob = 0;
+  var activeJob = (j) => ["queued", "active", "paused"].includes(j.state);
+  function updateJobs() {
+    const active = jobs.filter(activeJob);
+    const badge = $('nav [data-tab="3"]');
+    if (active.length) badge.dataset.jobs = active.length;
+    else delete badge.dataset.jobs;
+    const host = $("#jobs");
+    if (!host) return;
+    host.hidden = !jobs.length;
+    for (const j of jobs) {
+      let action = function(label, fn) {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.onclick = fn;
+        actions.append(b);
+      };
+      let row2 = host.querySelector('[data-job="' + j.id + '"]');
+      if (!row2) {
+        row2 = document.createElement("article");
+        row2.dataset.job = j.id;
+        row2.innerHTML = "<strong></strong><progress></progress><small></small><div></div>";
+        row2.querySelector("strong").textContent = j.name;
+        host.append(row2);
+      }
+      const bar = row2.querySelector("progress");
+      if (j.total) {
+        bar.max = j.total;
+        bar.value = j.bytes;
+      }
+      bar.hidden = !activeJob(j) && j.state !== "done";
+      const elapsed = Math.floor((Date.now() - j.tick) / 1e3);
+      row2.querySelector("small").textContent = [j.msg, j.state === "active" && elapsed > 3 ? "\u0411\u0435\u0437 \u0434\u0430\u043D\u043D\u044B\u0445 " + elapsed + " \u0441" : "", j.bytes ? (j.bytes / 1048576).toFixed(1) + " \u041C\u0411" : "", j.total ? Math.floor(100 * j.bytes / j.total) + "%" : ""].filter(Boolean).join(" \xB7 ");
+      if (row2.dataset.state === j.state) continue;
+      row2.dataset.state = j.state;
+      const actions = row2.querySelector("div");
+      actions.replaceChildren();
+      if (j.state === "active") action("\u041F\u0435\u0440\u0435\u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u044C", () => {
+        var _a, _b;
+        return (_b = (_a = j.control).reconnect) == null ? void 0 : _b.call(_a);
+      });
+      if (j.state === "paused") action("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C", () => {
+        j.state = "queued";
+        j.msg = "\u0412 \u043E\u0447\u0435\u0440\u0435\u0434\u0438";
+        pump();
+      });
+      if (activeJob(j)) action("\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C", () => {
+        j.ac.abort();
+        if (j.resume) j.resume();
+        if (!j.started) {
+          j.state = "cancelled";
+          j.msg = "\u041E\u0442\u043C\u0435\u043D\u0435\u043D\u043E";
+          updateJobs();
+        }
+      });
+      else action("\u0423\u0431\u0440\u0430\u0442\u044C", () => {
+        jobs.splice(jobs.indexOf(j), 1);
+        row2.remove();
+        updateJobs();
+      });
+    }
+  }
+  function pump() {
+    if (running) {
+      updateJobs();
+      return;
+    }
+    const j = jobs.find((j2) => j2.state === "queued");
+    if (!j) {
+      updateJobs();
+      return;
+    }
+    running = j;
+    j.state = "active";
+    j.tick = Date.now();
+    j.msg = "\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435";
+    updateJobs();
+    if (j.resume) {
+      j.resume();
+      return;
+    }
+    runJob(j);
+  }
+  async function runJob(j) {
+    j.started = true;
+    const signal = j.ac.signal;
+    j.control.pause = (reason) => new Promise((resolve) => {
+      j.state = "paused";
+      j.msg = reason + " \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u043F\u0440\u0438\u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.";
+      j.resume = () => {
+        j.resume = null;
+        resolve();
+      };
+      running = null;
+      pump();
+    });
+    try {
+      if (Date.now() - j.created > 3e4) try {
+        j.url = await j.refresh() || j.url;
+      } catch {
+      }
+      signal.throwIfAborted();
+      await writeMP4(j.url, j.handle, signal, (bytes, total, msg) => {
+        j.bytes = bytes;
+        j.total = total;
+        j.msg = msg || "\u0421\u043A\u0430\u0447\u0438\u0432\u0430\u043D\u0438\u0435";
+        j.tick = Date.now();
+        if (msg || !j.draw || j.tick - j.draw > 350) {
+          j.draw = j.tick;
+          updateJobs();
+        }
+      }, j.refresh, void 0, void 0, j.control);
+      j.state = "done";
+      j.msg = "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u043E";
+    } catch (e) {
+      j.state = signal.aborted ? "cancelled" : "error";
+      j.msg = signal.aborted ? "\u041E\u0442\u043C\u0435\u043D\u0435\u043D\u043E" : e.reason || (e.name === "QuotaExceededError" ? "\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u043C\u0435\u0441\u0442\u0430 \u043D\u0430 \u0434\u0438\u0441\u043A\u0435" : "\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u043F\u0438\u0441\u0438 \u0444\u0430\u0439\u043B\u0430 \xB7 " + e.name);
+    } finally {
+      if (running === j) running = null;
+      j.handle = j.url = j.refresh = null;
+      pump();
+    }
+  }
+  setInterval(() => {
+    if (running && $("#jobs")) updateJobs();
+  }, 1e3);
+  window.addEventListener("beforeunload", (e) => {
+    if (jobs.some(activeJob)) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+  function clearJobs() {
+    var _a;
+    const all = jobs.splice(0);
+    for (const j of all) {
+      j.ac.abort();
+      (_a = j.resume) == null ? void 0 : _a.call(j);
+    }
+    updateJobs();
+  }
   function downloadPicker(x, getUnit) {
     const toggle2 = body.querySelector("[data-act=download]");
     if (!toggle2) return;
     const panel = body.querySelector(".downloads");
-    let revision = 0, transfer;
+    let revision = 0;
     const owner = task;
     function reset() {
       revision++;
@@ -1694,10 +1857,6 @@
       panel.replaceChildren();
       toggle2.setAttribute("aria-expanded", "false");
     }
-    function busy(state) {
-      body.querySelectorAll("select,button:not([data-act=cancel])").forEach((el) => el.disabled = state);
-    }
-    stop = () => transfer == null ? void 0 : transfer.abort();
     toggle2.onclick = async () => {
       if (!panel.hidden) return reset();
       const u = getUnit(), rev = ++revision;
@@ -1713,7 +1872,7 @@
         }
         const android = location.hostname === "appassets.androidplatform.net";
         const picker = !android && typeof window.showSaveFilePicker === "function";
-        panel.innerHTML = '<strong>\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C MP4</strong><p>\u0412 \u0444\u0430\u0439\u043B\u0435 \u043E\u0441\u0442\u0430\u043D\u0443\u0442\u0441\u044F \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0435 \u0437\u0432\u0443\u043A\u043E\u0432\u044B\u0435 \u0434\u043E\u0440\u043E\u0436\u043A\u0438. \u041D\u0435 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0439 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0443 \u0434\u043E \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u0437\u0430\u043F\u0438\u0441\u0438.</p><div class="actions"></div><p role="status"></p>';
+        panel.innerHTML = "<strong>\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C MP4</strong><p>\u0412 \u0444\u0430\u0439\u043B\u0435 \u043E\u0441\u0442\u0430\u043D\u0443\u0442\u0441\u044F \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0435 \u0437\u0432\u0443\u043A\u043E\u0432\u044B\u0435 \u0434\u043E\u0440\u043E\u0436\u043A\u0438. " + (picker ? "\u041A\u0430\u0440\u0442\u043E\u0447\u043A\u0443 \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u043A\u0440\u044B\u0442\u044C. \u041E\u0441\u0442\u0430\u0432\u044C \u0432\u043A\u043B\u0430\u0434\u043A\u0443 Frame \u043E\u0442\u043A\u0440\u044B\u0442\u043E\u0439." : "") + '</p><div class="actions"></div><p role="status"></p>';
         const actions = panel.querySelector(".actions"), status = panel.querySelector("[role=status]");
         const tip = "\u0415\u0441\u043B\u0438 \u043E\u0442\u043A\u0440\u044B\u043B\u043E\u0441\u044C \u0432\u0438\u0434\u0435\u043E, \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439 \u043C\u0435\u043D\u044E \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430. \u041D\u0430 iPhone \u0432\u044B\u0431\u0435\u0440\u0438 \xAB\u041F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F\xBB \u2192 \xAB\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0432 \u0424\u0430\u0439\u043B\u044B\xBB \u2192 \xAB\u041D\u0430 iPhone\xBB.";
         if (!picker && !android) status.textContent = tip;
@@ -1731,47 +1890,31 @@
             link.removeAttribute("download");
             link.href = "/save-video#" + encodeURIComponent(name) + "/" + encodeURIComponent(url);
           } else if (picker) link.onclick = async (e) => {
+            var _a;
             e.preventDefault();
-            if (transfer) return;
-            const ac = transfer = new AbortController();
-            const cancel = document.createElement("button");
-            cancel.dataset.act = "cancel";
-            cancel.textContent = "\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C";
-            cancel.onclick = () => ac.abort();
-            status.textContent = "";
-            busy(true);
-            actions.hidden = true;
-            panel.append(cancel);
+            const key = [x.id, u.id, f.quality, f.codec, f.h].join("/");
+            if (jobs.some((j) => activeJob(j) && j.key === key)) {
+              status.textContent = "\u0423\u0436\u0435 \u0432 \xAB\u041C\u043E\u0451 \u2192 \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB";
+              return;
+            }
             try {
               const handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "\u0412\u0438\u0434\u0435\u043E MP4", accept: { "video/mp4": [".mp4"] } }] });
-              status.textContent = "\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u2026 \u041D\u0435 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0439 \u043E\u043A\u043D\u043E.";
+              for (const j of jobs.filter(activeJob)) if (await ((_a = handle.isSameEntry) == null ? void 0 : _a.call(handle, j.handle))) {
+                status.textContent = "\u042D\u0442\u043E\u0442 \u0444\u0430\u0439\u043B \u0443\u0436\u0435 \u0437\u0430\u043F\u0438\u0441\u044B\u0432\u0430\u0435\u0442\u0441\u044F. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u043E\u0435 \u0438\u043C\u044F.";
+                return;
+              }
+              const ac = new AbortController();
               const refresh = async () => {
                 const data = await api.get("/items/media-links", { mid: u.id }, { signal: ac.signal });
                 const fresh = mp4Files(parseMediaLinks(data).files).find((v) => v.file === f.file && v.quality === f.quality && v.codec === f.codec && v.h === f.h && v.w === f.w);
-                if (fresh) {
-                  url = fresh.urls.http;
-                  link.href = url;
-                }
-                return url;
+                return fresh == null ? void 0 : fresh.urls.http;
               };
-              await writeMP4(url, handle, ac.signal, (bytes, total, msg) => {
-                status.textContent = (msg ? msg + " \xB7 " : "") + "\u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043E " + (bytes / 1048576).toFixed(1) + " \u041C\u0411" + (total ? " \xB7 " + Math.floor(100 * bytes / total) + "%" : "");
-              }, refresh);
-              status.textContent = "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u043E \u0432 \xAB" + handle.name + "\xBB. \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0444\u0430\u0439\u043B \u043C\u043E\u0436\u043D\u043E \u0447\u0435\u0440\u0435\u0437 \xAB\u041C\u043E\u0451\xBB.";
+              jobs.push({ id: ++serialJob, key, name: handle.name, created: Date.now(), state: "queued", msg: "\u0412 \u043E\u0447\u0435\u0440\u0435\u0434\u0438", url, ac, handle, refresh, control: {} });
+              pump();
+              status.textContent = "\u0414\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u043E \u0432 \xAB\u041C\u043E\u0451 \u2192 \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB. \u041C\u043E\u0436\u043D\u043E \u0432\u044B\u0431\u0438\u0440\u0430\u0442\u044C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0443\u044E \u0441\u0435\u0440\u0438\u044E.";
+              if (page === 3 && !$("#jobs")) render(3);
             } catch (err) {
-              if (ac.signal.aborted || err.name === "AbortError" && status.textContent === "") status.textContent = "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u043E.";
-              else {
-                const reason = err.reason || { QuotaExceededError: "\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u043C\u0435\u0441\u0442\u0430 \u043D\u0430 \u0434\u0438\u0441\u043A\u0435.", NotAllowedError: "\u041D\u0435\u0442 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F \u043D\u0430 \u0437\u0430\u043F\u0438\u0441\u044C.", NotFoundError: "\u041F\u0430\u043F\u043A\u0430 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430." }[err.name] || "\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u043F\u0438\u0441\u0438 \u043D\u0430 \u0434\u0438\u0441\u043A (" + err.name + ").";
-                status.textContent = reason + " \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \xAB\u041E\u0442\u043A\u0440\u044B\u0442\u044C MP4\xBB \u2192 \u043C\u0435\u043D\u044E \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430 \u2192 \xAB\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0432\u0438\u0434\u0435\u043E \u043A\u0430\u043A\u2026\xBB. ";
-                const fallback = link.cloneNode(true);
-                fallback.textContent = "\u041E\u0442\u043A\u0440\u044B\u0442\u044C MP4";
-                status.append(" ", fallback);
-              }
-            } finally {
-              if (task === owner) busy(false);
-              cancel.remove();
-              actions.hidden = false;
-              transfer = null;
+              status.textContent = err.name === "AbortError" ? "\u0412\u044B\u0431\u043E\u0440 \u0444\u0430\u0439\u043B\u0430 \u043E\u0442\u043C\u0435\u043D\u0451\u043D." : "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0444\u0430\u0439\u043B \u0434\u043B\u044F \u0437\u0430\u043F\u0438\u0441\u0438. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u0443\u044E \u043F\u0430\u043F\u043A\u0443.";
             }
           };
           actions.append(link);
@@ -1783,4 +1926,5 @@
     };
     return reset;
   }
+  render();
 })();
