@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080c17">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<title>Frame · В полёте</title>
+<link rel="manifest" href="./app.webmanifest">
+<link rel="apple-touch-icon" href="./icon.png">
+<style>
+*{box-sizing:border-box}
+html{background:#080c17;color:#fbfcff;font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 86% 12%,#234677 0,transparent 58%)}
+main{width:min(90%,820px);margin:auto;padding:max(23px,env(safe-area-inset-top)) 0 max(26px,env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8vh}
+b{font-size:26px;letter-spacing:-1px}
+#status{font-size:13px;color:#dcf7ee;display:flex;align-items:center;gap:6px;max-width:60%}
+#status:before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:#ffca81}
+#status.ok:before{background:#83f3c3}
+h1{font-size:clamp(38px,6vw,58px);letter-spacing:-.04em;margin:0;line-height:1.15}
+p{margin:.8em 0 1.4em;color:#d4ddea}
+video,figure{width:100%;display:block;aspect-ratio:16/9;border-radius:19px;background:#02050e;margin:0 0 16px;overflow:hidden}
+[hidden]{display:none}
+svg{display:block;width:100%}
+button{color:#090c17;font:inherit;font-weight:600;cursor:pointer;background:white;border:0;border-radius:16px;width:100%;padding:14px}
+button:active{background:#dcecff}
+#note{overflow-wrap:anywhere;font-size:15px}
+details{border-top:1px solid #ffffff25;margin-top:27px;padding:17px 0}
+summary{cursor:pointer;font-weight:600}
+ol{font-size:16px;color:#d4ddea;padding-left:22px}
+li{margin:10px 0}
+</style>
+<main>
+<header><b>Frame</b><span id="status" role="status">Подготовка плеера</span></header>
+<h1>В полёте</h1>
+<p>Откройте видео, которое уже сохранено на устройстве.</p>
+<figure aria-hidden="true">
+<svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#15366c"/><stop offset=".62" stop-color="#9bbce7"/><stop offset=".82" stop-color="#f9d1b3"/></linearGradient></defs>
+<path fill="url(#sky)" d="M0 0H640V360H0z"/>
+<circle cx="481" cy="219" r="44" fill="#fff0d6"/>
+<path fill="#546d99" d="M0 200L84 256L145 235L219 275L370 213L486 277L583 250L640 272V360H0Z"/>
+<path fill="#223b65" d="M0 305L84 278L145 303L219 271L370 302L486 287L583 221L640 215V360H0Z"/>
+<path fill="#0c1a34" d="M0 239L85 262L212 314L352 336L480 322L640 280V360H0Z"/>
+<g transform="translate(314 138) rotate(-17)">
+<path d="M-393 8L-80 0M-393 23L-80 7" stroke="white" opacity=".58" stroke-width="2"/>
+<path fill="white" d="M-58 0L-69-27H-57L-36-10H-6L-33-62H-17L29-10H57Q90 0 57 10H29L-17 62H-33L-6 10H-36L-57 27H-69Z"/>
+</g></svg>
+</figure>
+<video hidden controls playsinline preload="metadata"></video>
+<input type="file" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime" hidden>
+<button type="button">Выбрать видео</button>
+<p id="note" role="status">MP4 или MOV. Видео остаётся на устройстве.</p>
+<details><summary>Как подготовиться к полёту</summary>
+<ol><li>В Safari нажмите «Поделиться» → «На экран Домой». Откройте значок Frame с интернетом и дождитесь сообщения о готовности плеера.</li>
+<li>В «Файлах» положите видео в папку «На iPhone». Проверьте, что русская дорожка есть в самом файле.</li>
+<li>Включите авиарежим и отключите Wi-Fi. Заново откройте Frame, выберите файл, проверьте звук и перемотку.</li>
+<li>После перезапуска выберите тот же файл для продолжения. Если плеер недоступен, откройте видео прямо через «Файлы».</li></ol></details>
+</main>
+<script src="./player.js"></script>
+</html>

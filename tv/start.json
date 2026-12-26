@@ -1,0 +1,6 @@
+{
+  "name": "Frame TV",
+  "version": "0.1.0",
+  "welcome": "content",
+  "parameter": "content:https://an-mnfctr.github.io/msx/tv/home.json"
+}

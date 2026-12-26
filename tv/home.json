@@ -1,0 +1,12 @@
+{
+  "type": "pages",
+  "headline": "Frame TV",
+  "items": [
+    {
+      "type": "separate",
+      "layout": "3,1,6,4",
+      "title": "Frame TV",
+      "action": "link:https://an-mnfctr.github.io/msx/tv/"
+    }
+  ]
+}
