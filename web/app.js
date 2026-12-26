@@ -1,6 +1,6 @@
 (() => {
   // frame-web-src/update.js
-  var version = "1.0.0";
+  var version = "1.0.1";
   var newer = (v) => {
     const current = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current[i]).find((n) => n !== 0);
@@ -199,7 +199,10 @@
       const offset = bytes - tail.length;
       if (ahead.length && ahead[0].offset !== offset) discard();
       const end = ((_a2 = ahead[0]) == null ? void 0 : _a2.end) ?? (bounded && total && stalls !== 2 ? Math.min(total, bytes + Math.ceil(span / 2 ** Math.min(3, attempts))) - 1 : null);
-      const current = ahead.shift() || request2(offset, end);
+      const replay = control.replay && bytes > 0;
+      control.replay = false;
+      if (replay) discard();
+      const current = replay ? request2(0, null) : ahead.shift() || request2(offset, end);
       control.lanes = 1 + ahead.length;
       const abort = () => {
         current.abort();
@@ -239,7 +242,7 @@
         if (error2) throw error2;
         signal.throwIfAborted();
         clearTimeout(timer);
-        if (end !== null && [400, 416].includes(r.status)) {
+        if (current.end !== null && [400, 416].includes(r.status)) {
           bounded = false;
           fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043E\u0442\u043A\u043B\u043E\u043D\u0438\u043B \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D.", true);
         }
@@ -249,9 +252,9 @@
         const range2 = r.headers.get("content-range");
         const parsed = range2 == null ? void 0 : range2.match(/^bytes (\d+)-(\d+)\/(\d+)$/i);
         const len = Number(r.headers.get("content-length")) || 0;
-        const start2 = r.status === 206 ? offset : 0;
+        const start2 = r.status === 206 ? current.offset : 0;
         if (r.status === 206 && range2 && (!parsed || +parsed[1] !== start2 || +parsed[2] < start2 || +parsed[2] >= +parsed[3] || len && +parsed[2] + 1 - start2 !== len)) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u043D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D \u0444\u0430\u0439\u043B\u0430.");
-        const partial = r.status === 206 && end !== null;
+        const partial = r.status === 206 && current.end !== null;
         const size2 = parsed ? +parsed[3] : partial ? total : len ? len + start2 : 0;
         if (partial && len && len > total - start2) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u043B\u0438\u0448\u043D\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435.");
         const expected = parsed ? +parsed[2] + 1 : partial ? end + 1 : size2;
@@ -262,6 +265,7 @@
         if (bytes && !total) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043D\u0435 \u0441\u043E\u043E\u0431\u0449\u0438\u043B \u0440\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u0434\u043B\u044F \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438 \u0434\u043E\u043A\u0430\u0447\u043A\u0438.");
         let cursor = start2;
         const resume = bytes;
+        let reportAt = 0;
         if (resume && start2 === 0) progress(bytes, total, "\u0421\u0432\u0435\u0440\u044F\u0435\u043C \u0443\u0436\u0435 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043D\u0443\u044E \u0447\u0430\u0441\u0442\u044C\u2026");
         if (partial) progress(bytes, total, "\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u043D\u044F\u043B \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D \xB7 HTTP 206");
         if (resume && start2 > 0) progress(bytes, total, "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u043C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443");
@@ -278,6 +282,10 @@
           let pos = 0;
           if (cursor < resume) {
             pos = Math.min(value.length, resume - cursor);
+            if (start2 === 0 && Date.now() >= reportAt) {
+              reportAt = Date.now() + 500;
+              progress(bytes, total, "\u041F\u043E\u0432\u0442\u043E\u0440\u043D\u043E \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E " + ((cursor + pos) / 1048576).toFixed(1) + " \u0438\u0437 " + (resume / 1048576).toFixed(1) + " \u041C\u0411");
+            }
             for (let i = Math.max(0, offset - cursor); i < pos; i++) {
               if (value[i] !== tail[cursor + i - offset]) fail("\u0427\u0430\u0441\u0442\u0438 \u0432\u0438\u0434\u0435\u043E \u043D\u0435 \u0441\u043E\u0432\u043F\u0430\u043B\u0438. \u0417\u0430\u043F\u0438\u0441\u044C \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.");
             }
@@ -376,7 +384,7 @@
           }
           if (bytes - before >= 1048576) attempts = 0;
           if (++attempts > 5 || stalls >= 3 && bytes > 0 && control.pause && refresh) {
-            if (stalls >= 3 && bytes > 0) e.reason = "\u0422\u0440\u0438 \u043F\u043E\u043F\u044B\u0442\u043A\u0438 \u0431\u0435\u0437 \u043D\u043E\u0432\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445. \u041D\u0430\u0436\u043C\u0438 \xAB\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C\xBB \u0434\u043B\u044F \u0434\u043E\u043A\u0430\u0447\u043A\u0438.";
+            if (stalls >= 3 && bytes > 0) e.reason = "\u0422\u0440\u0438 \u043F\u043E\u043F\u044B\u0442\u043A\u0438 \u0431\u0435\u0437 \u043D\u043E\u0432\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0432\u043E\u0437\u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443.";
             if (!control.pause) throw e;
             stage("disk");
             await ((_c = file.flush) == null ? void 0 : _c.call(file));
@@ -2863,6 +2871,17 @@
         b.textContent = label2;
         b.onclick = fn;
         actions.append(b);
+      }, resumeJob = function(replay) {
+        if (j.record && (!live || !navigator.onLine)) {
+          j.msg = live ? "\u0414\u043B\u044F \u0434\u043E\u043A\u0430\u0447\u043A\u0438 \u043D\u0443\u0436\u043D\u0430 \u0441\u0435\u0442\u044C" : "\u0412\u043E\u0439\u0434\u0438 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431 \u0434\u043B\u044F \u0434\u043E\u043A\u0430\u0447\u043A\u0438";
+          updateJobs();
+          return;
+        }
+        if (replay && !confirm("\u0421\u0435\u0440\u0432\u0435\u0440\u0443 \u0431\u0443\u0434\u0435\u0442 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D \u0437\u0430\u043F\u0440\u043E\u0441 \u0432\u0441\u0435\u0433\u043E \u0444\u0430\u0439\u043B\u0430. Frame \u0437\u0430\u043D\u043E\u0432\u043E \u043F\u043E\u043B\u0443\u0447\u0438\u0442 " + sizeLabel(j.bytes) + " \u043F\u043E \u0441\u0435\u0442\u0438, \u0441\u0432\u0435\u0440\u0438\u0442 \u0441\u0442\u044B\u043A \u0438 \u0434\u043E\u043F\u0438\u0448\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0430\u044E\u0449\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435. \u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C?")) return;
+        j.control.replay = replay;
+        j.state = "queued";
+        j.msg = "\u0412 \u043E\u0447\u0435\u0440\u0435\u0434\u0438";
+        pump();
       };
       let row2 = host.querySelector('[data-job="' + j.id + '"]');
       if (!row2) {
@@ -2909,16 +2928,10 @@
         j.msg = "\u041F\u0435\u0440\u0435\u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0435\u043C\u0441\u044F\u2026";
         updateJobs();
       });
-      if (j.state === "paused") action("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C", () => {
-        if (j.record && (!live || !navigator.onLine)) {
-          j.msg = live ? "\u0414\u043B\u044F \u0434\u043E\u043A\u0430\u0447\u043A\u0438 \u043D\u0443\u0436\u043D\u0430 \u0441\u0435\u0442\u044C" : "\u0412\u043E\u0439\u0434\u0438 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431 \u0434\u043B\u044F \u0434\u043E\u043A\u0430\u0447\u043A\u0438";
-          updateJobs();
-          return;
-        }
-        j.state = "queued";
-        j.msg = "\u0412 \u043E\u0447\u0435\u0440\u0435\u0434\u0438";
-        pump();
-      });
+      if (j.state === "paused") {
+        action("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C", () => resumeJob(false));
+        if (j.record && j.bytes > 0) action("\u0417\u0430\u043F\u0430\u0441\u043D\u043E\u0439 \u0441\u043F\u043E\u0441\u043E\u0431", () => resumeJob(true));
+      }
       if (activeJob(j)) action("\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C", () => {
         if (j.record) {
           if (!confirm("\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443 \u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0435 \u0447\u0430\u0441\u0442\u0438 \u0438\u0437 Frame?")) return;
