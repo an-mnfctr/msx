@@ -1,6 +1,6 @@
 {
   "name": "Frame · KinoPub",
-  "version": "1.2.0",
+  "version": "1.8.1",
   "parameter": "menu:request:interaction:init@https://an-mnfctr.github.io/msx/frame/app/index.html",
   "welcome": "none"
 }
