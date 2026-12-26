@@ -101,3 +101,12 @@ nav [data-jobs]:after{content:attr(data-jobs);position:absolute;top:0;right:0;bo
 #jobs button{font-size:13px;padding:10px 14px;margin:2px 6px 0 0}
 #jobs [data-state=paused] small,#jobs [data-state=error] small{color:#ffcb99}
 #jobs [data-state=done] small{color:#90e3b2}
+.actions .round[data-save]{position:relative;line-height:1;color:transparent;flex-shrink:0}
+.actions .round[data-save]:before,.actions .round[data-save]:after{content:'';position:absolute;inset:0;margin:auto;background:white;width:38%;height:2.5px;border-radius:4px}
+.actions .round[data-save]:after{transform:rotate(90deg)}
+.actions .round[data-save][aria-label="Убрать из Моего"]:before{width:31%;height:16%;background:none;border-left:3px solid white;border-bottom:3px solid white;transform:translateY(-10%) rotate(-45deg);border-radius:1px}
+.actions .round[data-save][aria-label="Убрать из Моего"]:after,.seasonBar button[hidden]{display:none}
+.seasonBar button:disabled{opacity:.3;cursor:default}
+@media(min-width:851px) and (max-width:1150px){nav button{padding-inline:.75em}}
+@media(min-width:651px) and (max-width:850px){nav button{padding-inline:.64em;font-size:14px}}
+@media(max-width:650px){nav{width:97vw;max-width:520px}nav button{min-width:0;font-size:clamp(8px,2.25vw,11px)}nav button[data-tab="5"]{flex:1.22}}
