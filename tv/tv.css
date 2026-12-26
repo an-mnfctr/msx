@@ -11,3 +11,9 @@ dialog.player, dialog.player .stage {
 }
 #p-full { display:none }
 .stage .bottom button { font-size:clamp(16px,1.15vw,24px) }
+.stage .film { padding-right: 215px }
+.stage #p-episodes { position:absolute; top:18px; right:64px; margin:0 }
+.stage #episodePicker { left:auto; right:64px }
+.tvEpisodes { display:flex; gap:12px; justify-content:flex-end; margin-bottom:8px }
+.tvEpisodes:empty, .tvEpisodes button[hidden] { display:none }
+.stage .tvEpisodes button { font-size:clamp(15px,1vw,21px); width:auto; padding:0 18px; background:#171820df; color:white }

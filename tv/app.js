@@ -7,6 +7,28 @@ function tvStorage(store) {
     removeItem: key => store.removeItem('tv.' + key)
   }
 }
+function tvEpisodes(stage, info) {
+  const row = document.createElement('div')
+  row.className = 'tvEpisodes'
+  stage.querySelector('.control').prepend(row)
+  const list = info.episodes || []
+  const current = list[info.episodeIndex]
+  if (current && info.selectEpisode) {
+    const previous = list.findIndex(item =>
+      item.season === current.season && item.episode === current.episode - 1)
+    const last = current.episode === 1 ? list.reduce((best,item,index) =>
+      item.season === current.season - 1 && (best < 0 || item.episode > list[best].episode) ? index : best, -1) : -1
+    const index = previous >= 0 ? previous : last
+    if (index >= 0) {
+      const button = document.createElement('button')
+      button.className = 'previousEpisode'
+      button.textContent = 'Предыдущая серия'
+      button.onclick = () => info.selectEpisode(index)
+      row.append(button)
+    }
+  }
+  return row
+}
 
 const localStorage = tvStorage(window.localStorage)
 const sessionStorage = tvStorage(window.sessionStorage);
@@ -2358,7 +2380,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
     if (v.webkitShowPlaybackTargetPicker) action(extras, "AirPlay", () => v.webkitShowPlaybackTargetPicker());
     const strip = document.createElement("div");
     strip.className = "playPrompt";
-    stage.append(strip);
+    stage.append(strip); const tvRow = tvEpisodes(stage, info);
     const skip = action(strip, "", () => {
       if (current2) v.currentTime = current2.end;
     });
@@ -2396,14 +2418,14 @@ const sessionStorage = tvStorage(window.sessionStorage);
         set("auto", pref("auto", "1") === "1" ? "0" : "1");
         toggleAuto();
       });
-      const go = action(strip, "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0441\u0435\u0440\u0438\u044F", () => {
+      const go = action(tvRow, "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0441\u0435\u0440\u0438\u044F", () => {
         if (stopped) return;
         stopped = true;
         clear();
         info.next();
       });
       go.className = "nextEpisode";
-      const cancel = action(strip, "\u041E\u0442\u043C\u0435\u043D\u0430", () => {
+      const cancel = action(tvRow, "\u041E\u0442\u043C\u0435\u043D\u0430", () => {
         clear();
         go.textContent = "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0441\u0435\u0440\u0438\u044F";
         cancel.hidden = true;

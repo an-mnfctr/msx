@@ -18,6 +18,7 @@
     if (!$('dialog[open]')) origin = e.target.closest('button,summary,a')
   }, true)
   function back() {
+    if ($('#episodePicker:not([hidden])')) { $('#p-episodes').click(); return true }
     const menu = $('#subMenu:not([hidden])')
     if (menu) { $('.stage [aria-expanded=true][aria-controls=subMenu]')?.click(); return true }
     if ($('.stage .device:not([hidden])')) { $('#p-gear').click(); select($('#p-gear')); return true }
@@ -36,7 +37,7 @@
   function move(key, current) {
     const horizontal = /Left|Right/.test(key)
     const sign = /Left|Up/.test(key) ? -1 : 1
-    const root = $('#subMenu:not([hidden]),.stage .device:not([hidden]),#voiceList:not([hidden])') || $('dialog[open]') || document
+    const root = $('#subMenu:not([hidden]),#episodePicker:not([hidden]),.stage .device:not([hidden]),#voiceList:not([hidden])') || $('dialog[open]') || document
     const items = [...root.querySelectorAll('button:enabled,summary,input:enabled,select:enabled,a[href],[tabindex]')]
       .filter(el => el.tabIndex>=0 && visible(el))
     if (!items.includes(current)) return select(items[0])
@@ -47,8 +48,9 @@
     if (key==='ArrowUp' && current.matches('.filters summary,.myTitle button')) return select(nav())
     if (key==='ArrowUp' && current.closest('.hero')) return select(nav())
     if (current.matches('video')) return select($(key==='ArrowUp'?'#toCard':'#p-play') || $('#p-play'))
-    if (current.closest('.transport') && key==='ArrowDown') return select($('.timeline input'))
-    if (current.closest('.timeline') && !horizontal) return select($(sign>0?'#quality':'#p-play'))
+    if (current.closest('.transport') && key==='ArrowDown') return select($('.nextEpisode,.previousEpisode') || $('.timeline input'))
+    if (current.closest('.tvEpisodes') && !horizontal) return select($(sign>0?'.timeline input':'#p-play'))
+    if (current.closest('.timeline') && !horizontal) return select(sign>0 ? $('#quality') : $('.tvEpisodes button') || $('#p-play'))
     if (current.closest('.bottom') && key==='ArrowUp') return select($('.timeline input'))
     const a=current.getBoundingClientRect()
     let best, score=Infinity
