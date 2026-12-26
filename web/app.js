@@ -1,6 +1,6 @@
 (() => {
   // frame-web-src/update.js
-  var version = "1.1.2";
+  var version = "1.2.0";
   var newer = (v) => {
     const current = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current[i]).find((n) => n !== 0);
@@ -94,8 +94,8 @@
   }
   function filename(title, u, f) {
     const clean = (s) => String(s).replace(/[^\p{L}\p{N} ._()-]/gu, " ").trim().slice(0, 55);
-    const part = u.snumber ? "S" + u.snumber + "E" + u.number : "\u0427\u0430\u0441\u0442\u044C " + u.number;
-    return [clean(title) || "Frame", part, clean(f.quality || f.h + "p"), clean(f.codec || "")].filter(Boolean).join(" - ") + ".mp4";
+    const part2 = u.snumber ? "S" + u.snumber + "E" + u.number : "\u0427\u0430\u0441\u0442\u044C " + u.number;
+    return [clean(title) || "Frame", part2, clean(f.quality || f.h + "p"), clean(f.codec || "")].filter(Boolean).join(" - ") + ".mp4";
   }
   function fail(message, retry = false) {
     throw Object.assign(new Error(message), { reason: message, retry });
@@ -560,6 +560,21 @@
   var addBatch = (records) => tx((v) => {
     for (const r of records) v.add(r);
   }, true);
+  async function segment(r, blob, count, signature) {
+    const next = { ...r, signature, count, parts: (r.parts || 0) + 1, bytes: r.bytes + blob.size };
+    next.done = next.parts === count;
+    await tx((v, p, t) => {
+      const q = v.get(r.key);
+      q.onsuccess = () => {
+        const prev = q.result;
+        if (!prev || prev.created !== r.created || prev.bytes !== r.bytes || prev.done) return t.abort();
+        p.add(blob, [r.key, r.parts || 0]);
+        v.put(next);
+      };
+    }, true);
+    Object.assign(r, next);
+  }
+  var part = (r, i) => tx((v, p) => p.get([r.key, i]));
 
   // frame-web-src/trip.js
   var gb = 1024 ** 3;
@@ -625,7 +640,7 @@
         const free = (quota == null ? void 0 : quota.quota) ? Math.max(0, quota.quota - quota.usage - reserved) : Infinity;
         const limit = Math.min(+p.space * gb, free);
         const occupied = new Set(records.map((r) => r.mid));
-        const plan = [];
+        const plan2 = [];
         let seconds2 = 0, bytes = 0, failed = 0, checks = 0;
         const seen = /* @__PURE__ */ new Set();
         const candidates = items2.filter((x) => x.id && !seen.has(x.id) && seen.add(x.id) && (!p.kind || x.type === p.kind)).slice(0, 12);
@@ -662,7 +677,7 @@
                 failed++;
                 break;
               }
-              plan.push(chosen2);
+              plan2.push(chosen2);
               occupied.add(u.id);
               if (!chosen2.checked) break;
               seconds2 += duration;
@@ -675,11 +690,11 @@
         }
         if (stale()) return;
         note.textContent = "\u041B\u0438\u043C\u0438\u0442 " + size(limit) + (Number.isFinite(free) ? " \xB7 \u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 " + size(free) : "") + (failed ? " \xB7 \u041F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043E \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u043E\u0432 \u0431\u0435\u0437 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0445 \u0444\u0430\u0439\u043B\u043E\u0432, \u043E\u0437\u0432\u0443\u0447\u043A\u0438 \u0438\u043B\u0438 \u0440\u0430\u0437\u043C\u0435\u0440\u0430: " + failed : "");
-        if (!plan.length) {
+        if (!plan2.length) {
           summary.textContent = "\u041D\u0435\u0442 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0445 \u043D\u043E\u0432\u044B\u0445 \u0432\u0438\u0434\u0435\u043E. \u0418\u0437\u043C\u0435\u043D\u0438 \u043B\u0438\u043C\u0438\u0442 \u0438\u043B\u0438 \u043E\u0437\u0432\u0443\u0447\u043A\u0443, \u0434\u043E\u0431\u0430\u0432\u044C \u0444\u0438\u043B\u044C\u043C\u044B \u0432 \u0438\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0435.";
           return;
         }
-        const chosen = () => plan.filter((o) => o.checked);
+        const chosen = () => plan2.filter((o) => o.checked);
         const refresh = () => {
           const set = chosen(), duration = set.reduce((n, o) => n + o.duration, 0), total = set.reduce((n, o) => n + o.record.total, 0);
           summary.textContent = time(duration) + " \u0438\u0437 " + time(target) + " \xB7 " + size(total) + (total > limit ? " \xB7 \u041F\u0440\u0435\u0432\u044B\u0448\u0435\u043D \u043B\u0438\u043C\u0438\u0442" : duration < target ? " \xB7 \u0414\u043E \u043A\u043E\u043D\u0446\u0430 \u043F\u043E\u0435\u0437\u0434\u043A\u0438 " + time(target - duration) : "");
@@ -687,7 +702,7 @@
           start2.disabled = !set.length || total > limit;
           start2.textContent = "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame \xB7 " + set.length;
         };
-        for (const o of plan) {
+        for (const o of plan2) {
           const row2 = document.createElement("div");
           row2.innerHTML = '<label><input type="checkbox"><span><strong></strong><small></small></span></label><select aria-label="\u041E\u0437\u0432\u0443\u0447\u043A\u0430"></select>';
           row2.querySelector("strong").textContent = o.label;
@@ -752,15 +767,15 @@
   async function probe(file) {
     const video2 = document.createElement("video"), url = URL.createObjectURL(file);
     try {
-      await new Promise((ok, fail2) => {
-        const timer = setTimeout(fail2, 6e3);
+      await new Promise((ok, fail3) => {
+        const timer = setTimeout(fail3, 6e3);
         video2.onloadedmetadata = () => {
           clearTimeout(timer);
-          video2.duration > 0 && video2.videoWidth ? ok() : fail2();
+          video2.duration > 0 && video2.videoWidth ? ok() : fail3();
         };
         video2.onerror = () => {
           clearTimeout(timer);
-          fail2();
+          fail3();
         };
         video2.preload = "metadata";
         video2.muted = true;
@@ -1249,14 +1264,14 @@
   async function schedule({ imdbId, title }, signal) {
     var _a;
     if (!idPattern.test(imdbId)) throw Error();
-    async function get(path) {
+    async function get2(path) {
       const res = await fetch(root + path, { credentials: "omit", referrerPolicy: "no-referrer", signal });
       if (!res.ok) throw Error(String(res.status));
       return res.json();
     }
-    const show2 = await get("/lookup/shows?imdb=" + imdbId);
+    const show2 = await get2("/lookup/shows?imdb=" + imdbId);
     if (((_a = show2.externals) == null ? void 0 : _a.imdb) !== imdbId || !Number.isSafeInteger(show2.id)) throw Error("404");
-    const data = await get("/shows/" + show2.id + "/episodes");
+    const data = await get2("/shows/" + show2.id + "/episodes");
     if (!Array.isArray(data)) throw Error();
     return { imdbId, title, maze: show2.id, ended: show2.status === "Ended", checked: Date.now(), episodes: upcoming(data).slice(0, 40) };
   }
@@ -1523,6 +1538,202 @@
     }
   }
 
+  // frame-web-src/segments.js
+  function fail2(reason) {
+    throw { reason };
+  }
+  function secure(path, base) {
+    let url;
+    try {
+      url = new URL(path, base);
+    } catch {
+    }
+    if (!url || url.protocol !== "https:" || url.username || url.password) fail2("\u0412 \u043F\u043B\u0435\u0439\u043B\u0438\u0441\u0442\u0435 \u043D\u0435\u0442 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0439 \u0441\u0441\u044B\u043B\u043A\u0438.");
+    return url.href;
+  }
+  function hlsUrl(f) {
+    return [f.urls.hls, f.urls.hls4, f.urls.hls2].find((x) => /^https:\/\//i.test(x));
+  }
+  var attrs = (line) => Object.fromEntries(Array.from(line.matchAll(/([A-Z0-9-]+)=("[^"]*"|[^,]*)/g), (m) => [m[1], m[2].replace(/^"|"$/g, "")]));
+  async function get(item, signal, playlist = false) {
+    const c = new AbortController(), abort = () => c.abort();
+    signal.throwIfAborted();
+    signal.addEventListener("abort", abort, { once: true });
+    const timeout = setTimeout(abort, playlist ? 18e3 : 45e3);
+    try {
+      const { url, range: range2 } = item;
+      const headers = range2 ? { Range: "bytes=" + range2[0] + "-" + range2[1] } : {};
+      const r = await fetch(url, { headers, signal: c.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
+      secure(r.url);
+      if (r.status !== (range2 ? 206 : 200)) throw { http: r.status };
+      if (playlist) {
+        const text = await r.text();
+        if (!text.trimStart().startsWith("#EXTM3U")) throw Error();
+        return { base: r.url, lines: text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) };
+      }
+      const cr = r.headers.get("content-range");
+      if (range2 && cr && !cr.startsWith("bytes " + range2.join("-") + "/")) throw Error();
+      const b = await r.blob();
+      if (!b.size || range2 && b.size !== range2[1] - range2[0] + 1 || /html|json|mpegurl/i.test(b.type)) throw Error();
+      const head = new Uint8Array(await b.slice(0, 512).arrayBuffer());
+      const box2 = String.fromCharCode(...head.slice(4, 8));
+      const mp4 = /^(ftyp|styp|moof|sidx|emsg|free|mdat|prft)$/.test(box2);
+      const ts = head[0] === 71 && head[188] === 71;
+      const aac = head[0] === 255 || String.fromCharCode(...head.slice(0, 3)) === "ID3";
+      if (!mp4 && !ts && !aac) throw Error();
+      return b.slice(0, b.size, mp4 ? "video/mp4" : ts ? "video/mp2t" : "audio/aac");
+    } finally {
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", abort);
+    }
+  }
+  async function plan(url, r, signal) {
+    const direct = /master-v1a\d+\.m3u8/.test(url);
+    if (r.track && direct) url = url.replace(/master-v1a\d+\.m3u8/, "master-v1a" + r.track + ".m3u8");
+    const read = (url2) => get({ url: url2 }, signal, true);
+    const top = await read(url);
+    const audio = [], variants = [];
+    top.lines.forEach((s, i) => {
+      if (s.startsWith("#EXT-X-MEDIA:") && attrs(s).TYPE === "AUDIO") audio.push(attrs(s));
+      if (s.startsWith("#EXT-X-STREAM-INF:")) variants.push({ ...attrs(s), url: secure(top.lines[i + 1], top.base) });
+    });
+    let video2 = top, sound, master = "", identity = "";
+    if (variants.length) {
+      const height = r.h || parseInt(r.quality);
+      const v = variants.find((v2) => {
+        var _a;
+        return Number((_a = v2.RESOLUTION) == null ? void 0 : _a.split("x")[1]) === height;
+      }) || (variants.length === 1 ? variants[0] : null);
+      if (!v) fail2("\u0412 HLS \u043D\u0435\u0442 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u0430.");
+      const group = audio.filter((a2) => a2["GROUP-ID"] === v.AUDIO);
+      const a = group.length === 1 ? group[0] : r.audio ? group[r.audio.index] : group.find((a2) => a2.DEFAULT === "YES") || group[0];
+      if (group.length && !a) fail2("\u0412 HLS \u043D\u0435\u0442 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u043E\u0437\u0432\u0443\u0447\u043A\u0438.");
+      identity = [v.RESOLUTION, v.CODECS, a == null ? void 0 : a.NAME, a == null ? void 0 : a.LANGUAGE].join("|");
+      video2 = await read(v.url);
+      if (a == null ? void 0 : a.URI) {
+        sound = await read(secure(a.URI, top.base));
+        master = '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="sound.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=' + (Number(v.BANDWIDTH) || 4e6) + ',AUDIO="audio"\nvideo.m3u8\n';
+      }
+    }
+    const items2 = [], lists = [];
+    function media({ lines: lines2, base }) {
+      if (!lines2.includes("#EXT-X-ENDLIST")) fail2("\u0414\u043B\u044F \u0441\u043A\u0430\u0447\u0438\u0432\u0430\u043D\u0438\u044F \u043D\u0443\u0436\u0435\u043D \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D\u043D\u044B\u0439 HLS-\u043F\u043B\u0435\u0439\u043B\u0438\u0441\u0442.");
+      const out = ["#EXTM3U"];
+      let pending2, last, segments2 = 0;
+      function add3(path, spec) {
+        var _a;
+        const url2 = secure(path, base);
+        let range2;
+        if (spec) {
+          const [len, start2] = spec.split("@").map(Number);
+          const from = start2 ?? ((last == null ? void 0 : last.url) === url2 ? ((_a = last.range) == null ? void 0 : _a[1]) + 1 : NaN);
+          if (!Number.isSafeInteger(from) || from < 0 || !Number.isSafeInteger(len) || len <= 0) fail2("\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D HLS.");
+          range2 = [from, from + len - 1];
+        }
+        last = { url: url2, range: range2 };
+        return String(items2.push(last) - 1);
+      }
+      for (const s of lines2) {
+        if (s.startsWith("#EXT-X-KEY:") && attrs(s).METHOD !== "NONE") fail2("\u0417\u0430\u0448\u0438\u0444\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0439 HLS \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0434\u043B\u044F \u043E\u0444\u043B\u0430\u0439\u043D-\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430.");
+        if (s === "#EXT-X-GAP") fail2("\u0412 \u043F\u043B\u0435\u0439\u043B\u0438\u0441\u0442\u0435 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D \u0441\u0435\u0433\u043C\u0435\u043D\u0442.");
+        if (s.startsWith("#EXT-X-BYTERANGE:")) pending2 = s.split(":")[1];
+        else if (s.startsWith("#EXT-X-MAP:")) {
+          const a = attrs(s);
+          out.push('#EXT-X-MAP:URI="' + add3(a.URI, a.BYTERANGE) + '"');
+        } else if (!s.startsWith("#")) {
+          out.push(add3(s, pending2));
+          pending2 = null;
+          segments2++;
+        } else if (/^#EXTINF:/.test(s)) out.push(s.split(",")[0] + ",");
+        else if (/^#EXT-X-(VERSION|TARGETDURATION|MEDIA-SEQUENCE|DISCONTINUITY-SEQUENCE):\d+$|^#EXT-X-(ENDLIST|DISCONTINUITY|INDEPENDENT-SEGMENTS)$/.test(s)) out.push(s);
+      }
+      if (!segments2) fail2("\u0412 HLS \u043D\u0435\u0442 \u0441\u0435\u0433\u043C\u0435\u043D\u0442\u043E\u0432.");
+      lists.push(out.join("\n") + "\n");
+    }
+    media(video2);
+    if (sound) media(sound);
+    const shape = JSON.stringify([identity, lists, items2.map((i) => i.range)]);
+    const signature = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(shape)))).join(".");
+    if (r.signature && r.signature !== signature) fail2("\u041F\u043B\u0435\u0439\u043B\u0438\u0441\u0442 HLS \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F. \u0414\u043E\u043A\u0430\u0447\u043A\u0430 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.");
+    const manifests = sound ? [...lists, master] : lists;
+    return { items: items2, signature, manifests };
+  }
+  async function segments(j, progress, refresh, report) {
+    const { record: r, control: c, ac: { signal } } = j;
+    c.engine = "HLS";
+    let failures = 0;
+    while (true) {
+      signal.throwIfAborted();
+      const ctrl = new AbortController();
+      const abort = () => ctrl.abort();
+      c.reconnect = abort;
+      signal.addEventListener("abort", abort, { once: true });
+      const stage = (p) => {
+        c.phase = p;
+        c.phaseSince = Date.now();
+      };
+      try {
+        if (c.hold) throw Error();
+        if (c.restart || failures) {
+          c.restart = false;
+          stage("refresh");
+          j.url = await j.refresh();
+          if (!j.url) fail2("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C HLS.");
+        }
+        stage("headers");
+        const { items: items2, signature, manifests } = await plan(j.url, r, ctrl.signal);
+        report("HLS \xB7 " + items2.length + " \u0447\u0430\u0441\u0442\u0435\u0439 \xB7 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u043E " + (r.parts || 0));
+        const total = items2.length + manifests.length;
+        if (r.parts) {
+          const n = Math.min(r.parts, items2.length) - 1;
+          const saved2 = await part(r, n);
+          const check = await get(items2[n], ctrl.signal);
+          const a = new Uint8Array(await saved2.arrayBuffer()), b = new Uint8Array(await check.arrayBuffer());
+          if (a.length !== b.length || a.some((v, i) => v !== b[i])) fail2("\u0421\u0435\u0433\u043C\u0435\u043D\u0442 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F. \u0414\u043E\u043A\u0430\u0447\u043A\u0430 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.");
+        }
+        const queue = [];
+        for (let i = r.parts || 0; i < total; i++) {
+          ctrl.signal.throwIfAborted();
+          let blob;
+          if (i < items2.length) {
+            stage("read");
+            while (queue.length < 3 && i + queue.length < items2.length)
+              queue.push(get(items2[i + queue.length], ctrl.signal).then((blob2) => ({ blob: blob2 }), (error2) => ({ error: error2 })));
+            c.lanes = queue.length;
+            const result = await queue.shift();
+            if (result.error) throw result.error;
+            blob = result.blob;
+            c.lastData = Date.now();
+          } else blob = new Blob([manifests[i - items2.length]], { type: "application/vnd.apple.mpegurl" });
+          ctrl.signal.throwIfAborted();
+          stage("disk");
+          await segment(r, blob, total, signature);
+          failures = 0;
+          progress(r.bytes, 0, "HLS \xB7 " + Math.min(items2.length, r.parts) + " \u0438\u0437 " + items2.length + " \u0447\u0430\u0441\u0442\u0435\u0439");
+        }
+        return;
+      } catch (e) {
+        abort();
+        signal.throwIfAborted();
+        if (c.hold) {
+          c.hold = false;
+          await c.pause("");
+          c.restart = true;
+        } else if (!c.restart) {
+          if (c.phase === "disk" || e.reason) throw e;
+          report("HLS \xB7 \u0447\u0430\u0441\u0442\u044C " + ((r.parts || 0) + 1) + (e.http ? " \xB7 HTTP " + e.http : " \xB7 \u043E\u0448\u0438\u0431\u043A\u0430 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u0438\u044F \u0434\u0430\u043D\u043D\u044B\u0445"));
+          if (++failures >= 3) fail2("HLS \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u0435\u0442\u044C \u0438 \u043D\u0430\u0436\u043C\u0438 \xAB\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C\xBB.");
+          stage("retry");
+          await new Promise((resolve) => setTimeout(resolve, failures * 800));
+        }
+      } finally {
+        abort();
+        signal.removeEventListener("abort", abort);
+        c.reconnect = null;
+      }
+    }
+  }
+
   // frame-web-src/transfer.js
   function transfer(j, progress, refresh, log2) {
     const { control, ac, record, handle, url } = j;
@@ -1782,13 +1993,20 @@
       host.append(button);
     }
   }
-  function seasonPanel(el, { syncSource: syncSource2, episodes, current, files, fetchFiles, signal, x, voiceKey: voiceKey2, voiceLabel, preferred, enqueue, existing, valid: valid2 }) {
+  function seasonPanel(el, { hls = false, syncSource: syncSource2, episodes, current, files, fetchFiles, signal, x, voiceKey: voiceKey2, voiceLabel, preferred, enqueue, existing, valid: valid2 }) {
     var _a;
     el.className = "batch";
     el.innerHTML = '<div class="batchHead"><strong></strong><button>\u0412\u0435\u0441\u044C \u0441\u0435\u0437\u043E\u043D</button></div><div class="batchList"></div><div class="batchOptions"><div>\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E<div class="batchQuality"></div></div><div>\u041E\u0437\u0432\u0443\u0447\u043A\u0430<div class="batchAudio"></div></div></div><p>\u0412\u0441\u0435 \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0435 \u0434\u043E\u0440\u043E\u0436\u043A\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F. \u0412\u044B\u0431\u0440\u0430\u043D\u043D\u0430\u044F \u0431\u0443\u0434\u0435\u0442 \u043F\u0435\u0440\u0432\u043E\u0439 \u0432 \u043E\u0444\u043B\u0430\u0439\u043D-\u043F\u043B\u0435\u0435\u0440\u0435 Frame.</p><div class="batchFoot"><div><strong></strong><small role="status"></small></div><button class="primary" disabled>\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame</button></div>';
     const find = (s) => el.querySelector(s);
     find(".batchHead strong").textContent = "\u0421\u0435\u0437\u043E\u043D " + current.snumber + " \xB7 \u0412\u044B\u0431\u043E\u0440 \u0441\u0435\u0440\u0438\u0439";
     const all = find(".batchHead button"), start2 = find(".batchFoot button"), note = find(".batchFoot small"), sum = find(".batchFoot strong");
+    if (hls) {
+      el.querySelector("p").textContent = "\u0412 \xAB\u041C\u043E\u0451\xBB \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0441\u044F \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u0430\u044F \u043A\u043E\u043F\u0438\u044F HLS. \u0420\u0430\u0437\u043C\u0435\u0440 \u043E\u0440\u0438\u0435\u043D\u0442\u0438\u0440\u043E\u0432\u043E\u0447\u043D\u044B\u0439, \u043F\u043E MP4. \u0417\u0432\u0443\u043A \u0437\u0430\u0432\u0438\u0441\u0438\u0442 \u043E\u0442 \u043F\u043B\u0435\u0439\u043B\u0438\u0441\u0442\u0430.";
+      if (!current.snumber) {
+        find(".batchHead").hidden = true;
+        find(".batchList").hidden = true;
+      }
+    }
     const selected = /* @__PURE__ */ new Set([current]), cache = /* @__PURE__ */ new Map([[current, files]]), sizes = /* @__PURE__ */ new Map(), rows = /* @__PURE__ */ new Map();
     let quality = "", voice = preferred, request2, busy = false;
     for (const u of episodes) {
@@ -1846,8 +2064,8 @@
         if (stale()) return;
         const missing = units.filter((u) => !cache.get(u).length);
         if (missing.length) {
-          for (const u of missing) rows.get(u).querySelector("small").textContent = "\u041D\u0435\u0442 MP4";
-          note.textContent = "\u0421\u043D\u0438\u043C\u0438 \u0432\u044B\u0431\u043E\u0440 \u0441 \u0441\u0435\u0440\u0438\u0439 \u0431\u0435\u0437 MP4";
+          for (const u of missing) rows.get(u).querySelector("small").textContent = hls ? "\u041D\u0435\u0442 HLS" : "\u041D\u0435\u0442 MP4";
+          note.textContent = hls ? "\u0421\u043D\u0438\u043C\u0438 \u0432\u044B\u0431\u043E\u0440 \u0441 \u0441\u0435\u0440\u0438\u0439 \u0431\u0435\u0437 HLS" : "\u0421\u043D\u0438\u043C\u0438 \u0432\u044B\u0431\u043E\u0440 \u0441 \u0441\u0435\u0440\u0438\u0439 \u0431\u0435\u0437 MP4";
           return;
         }
         const common = [...new Set(cache.get(units[0]).map(format))].filter((k) => units.every((u) => cache.get(u).some((f) => format(f) === k)));
@@ -1870,18 +2088,25 @@
           voice = k;
           update();
         });
-        const plan = units.map((u) => {
+        const plan2 = units.map((u) => {
+          var _a3, _b2, _c;
           const f = cache.get(u).find((f2) => format(f2) === quality);
           const key3 = [x.id, u.id, f.quality, f.codec, f.h].join("/");
           const record = { sync: syncSource2(x, u), key: key3, name: filename(x.title, u, f), mid: u.id, quality: f.quality, codec: f.codec, h: f.h, w: f.w, created: Date.now(), bytes: 0, total: 0, done: false };
           if (voice && voice !== "default") {
             record.audio = { index: u.audios.findIndex((t) => voiceKey2(t) === voice), count: u.audios.length, label: audio.get(voice) };
           }
-          return { u, f, record, url: f.urls.http };
+          if (hls) {
+            record.hls = true;
+            record.track = ((_b2 = u.audios[(_a3 = record.audio) == null ? void 0 : _a3.index]) == null ? void 0 : _b2.index) || 0;
+            record.key = "hls/" + key3 + "/" + (((_c = record.audio) == null ? void 0 : _c.index) ?? "default");
+            record.name = record.name.replace(/\.mp4$/, " \xB7 HLS");
+          }
+          return { u, f, record, url: hls ? hlsUrl(f) : f.urls.http };
         });
         const known = await existing();
         if (stale()) return;
-        const pending2 = plan.filter(({ u, record }) => {
+        const pending2 = plan2.filter(({ u, record }) => {
           if (!known.has(record.key)) return true;
           rows.get(u).querySelector("small").textContent = "\u0423\u0436\u0435 \u0432 \xAB\u041C\u043E\u0451\xBB";
           return false;
@@ -1892,16 +2117,16 @@
         }
         note.textContent = "\u0421\u0447\u0438\u0442\u0430\u0435\u043C \u0440\u0430\u0437\u043C\u0435\u0440\u2026";
         await pool(pending2, async ({ u, f, record, url }) => {
-          const size2 = sizes.get(f) || await inspectSize(url, controller2.signal);
+          const size2 = sizes.get(f) || (hls ? !/^https:\/\//.test(f.urls.http) ? 0 : await inspectSize(f.urls.http, controller2.signal) : await inspectSize(url, controller2.signal));
           if (stale()) return;
           if (size2) sizes.set(f, size2);
-          record.total = size2 || 0;
-          rows.get(u).querySelector("small").textContent = size2 ? amount(size2) : "\u0420\u0430\u0437\u043C\u0435\u0440 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D";
+          record.total = hls ? 0 : size2 || 0;
+          rows.get(u).querySelector("small").textContent = size2 ? (hls ? "\u2248 " : "") + amount(size2) : "\u0420\u0430\u0437\u043C\u0435\u0440 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D";
         });
         if (stale()) return;
-        const total = pending2.reduce((n, p) => n + p.record.total, 0);
-        const unknown = pending2.filter((p) => !p.record.total).length;
-        sum.textContent = "\u041A \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0435 \xB7 " + pending2.length + " \u0438\u0437 " + episodes.length + " \xB7 " + (unknown ? total ? "\u043E\u0442 " + amount(total) : "\u0440\u0430\u0437\u043C\u0435\u0440 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D" : amount(total));
+        const total = pending2.reduce((n, p) => n + (sizes.get(p.f) || 0), 0);
+        const unknown = pending2.filter((p) => !sizes.get(p.f)).length;
+        sum.textContent = "\u041A \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0435 \xB7 " + pending2.length + " \u0438\u0437 " + episodes.length + " \xB7 " + (unknown ? total ? "\u043E\u0442 " + amount(total) : "\u0440\u0430\u0437\u043C\u0435\u0440 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D" : (hls ? "\u2248 " : "") + amount(total));
         if (!voice) {
           note.textContent = "\u041E\u0437\u0432\u0443\u0447\u043A\u0430 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u043D\u0435 \u0434\u043B\u044F \u0432\u0441\u0435\u0445 \u0441\u0435\u0440\u0438\u0439. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u0443\u044E.";
           return;
@@ -1914,7 +2139,7 @@
           return;
         }
         note.textContent = unknown ? "\u041D\u0435\u0442 \u0440\u0430\u0437\u043C\u0435\u0440\u0430 \u0434\u043B\u044F " + unknown + " \u0441\u0435\u0440\u0438\u0439. \u0418\u0442\u043E\u0433 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D." : "\u041C\u043E\u0451 \u2192 \u041E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430" + (known.size && units.length > pending2.length ? " \xB7 \u041F\u043E\u0432\u0442\u043E\u0440\u044B \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u044B" : "");
-        start2.textContent = unknown ? "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0431\u0435\u0437 \u0440\u0430\u0437\u043C\u0435\u0440\u0430" : "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame";
+        start2.textContent = hls ? "\u0421\u043A\u0430\u0447\u0430\u0442\u044C HLS" : unknown ? "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0431\u0435\u0437 \u0440\u0430\u0437\u043C\u0435\u0440\u0430" : "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame";
         start2.disabled = false;
         start2.onclick = async () => {
           if (stale() || busy) return;
@@ -2034,12 +2259,12 @@
   var dialog = $("dialog");
   var body = $("#body");
   var esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  var secure = (url) => /^https:\/\//i.test(url || "") ? url : "";
+  var secure2 = (url) => /^https:\/\//i.test(url || "") ? url : "";
   function typePoster(pic, info) {
     return info.startsWith("\u0421\u0435\u0437\u043E\u043D") ? "art/" + pic.slice(0, -1) + "-poster.webp" : "";
   }
   var demos = db2.map(([pic, title, year, genre, plot, info, pct], i) => ({ id: i + 1, poster: typePoster(pic, info), img: "art/" + pic + ".webp", title, year, genre, plot, info, pct, type: info.startsWith("\u0421\u0435\u0437\u043E\u043D") ? "serial" : "movie" }));
-  var normalize = (x) => ({ ...x, title: x.title.split(" / ")[0], poster: secure(x.posters.big), img: secure(x.posters.wide) || secure(x.posters.big), genre: x.genres.map((g) => g.title).join(", ") });
+  var normalize = (x) => ({ ...x, title: x.title.split(" / ")[0], poster: secure2(x.posters.big), img: secure2(x.posters.wide) || secure2(x.posters.big), genre: x.genres.map((g) => g.title).join(", ") });
   var live = api.hasSession();
   var page = 0;
   var run = 0;
@@ -2204,7 +2429,7 @@
   function syncSource(x, u) {
     var _a, _b;
     const { id, title, year, type, genre, kpRating, imdbRating } = x;
-    return { owner: sync.session(), x: { id, title, year, type, genre, kpRating, imdbRating, img: (_a = secure(x.img)) == null ? void 0 : _a.split("?")[0], poster: (_b = secure(x.poster)) == null ? void 0 : _b.split("?")[0] }, u: { id: u.id, number: u.number, snumber: u.snumber || 0, duration: u.duration } };
+    return { owner: sync.session(), x: { id, title, year, type, genre, kpRating, imdbRating, img: (_a = secure2(x.img)) == null ? void 0 : _a.split("?")[0], poster: (_b = secure2(x.poster)) == null ? void 0 : _b.split("?")[0] }, u: { id: u.id, number: u.number, snumber: u.snumber || 0, duration: u.duration } };
   }
   function rememberPosition(x, u, time2, duration) {
     if (!x || !sync.current() || time2 <= 0) return;
@@ -2356,13 +2581,13 @@
           sources: async () => (await Promise.all([history(true), bookmarks().catch(() => []), list2("/items/popular", { type: "movie" }).catch(() => [])])).flat(),
           links: async (mid, signal) => parseMediaLinks(await api.get("/items/media-links", { mid }, { signal })).files,
           voiceLabel: (a, i2) => [a.authorTitle || a.typeTitle, audioLang(a.lang), a.codec].filter(Boolean).join(" \xB7 ") || "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + (i2 + 1),
-          enqueue: async (plan) => {
+          enqueue: async (plan2) => {
             var _a, _b;
             await loaded;
-            await addBatch(plan.map((o) => o.record));
+            await addBatch(plan2.map((o) => o.record));
             (_b = (_a = navigator.storage) == null ? void 0 : _a.persist) == null ? void 0 : _b.call(_a).catch(() => {
             });
-            plan.forEach((o) => queueLocal(o.record, o.url));
+            plan2.forEach((o) => queueLocal(o.record, o.url));
             pump();
           }
         });
@@ -2433,8 +2658,8 @@
         const tracks = u.audios;
         active = chooseVoice(tracks, pref);
         const resume = u.watching.time > 0 && u.watching.status !== 1;
-        const part = serial ? "\u0421\u0435\u0437\u043E\u043D " + u.snumber + " \xB7 \u0421\u0435\u0440\u0438\u044F " + u.number : "\u0427\u0430\u0441\u0442\u044C " + u.number;
-        b.innerHTML = '<span><i class="playMark"></i> ' + (resume ? "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C" : "\u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C") + "</span>" + (multi ? "<small>" + part + "</small>" : "");
+        const part2 = serial ? "\u0421\u0435\u0437\u043E\u043D " + u.snumber + " \xB7 \u0421\u0435\u0440\u0438\u044F " + u.number : "\u0427\u0430\u0441\u0442\u044C " + u.number;
+        b.innerHTML = '<span><i class="playMark"></i> ' + (resume ? "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C" : "\u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C") + "</span>" + (multi ? "<small>" + part2 + "</small>" : "");
         voices.hidden = !tracks.length;
         if (active) {
           voices.innerHTML = "<span>\u041E\u0437\u0432\u0443\u0447\u043A\u0438 \xB7 " + tracks.length + "</span><small>" + esc(active.authorTitle || active.typeTitle || audioLang(active.lang) || "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + active.index) + "</small>";
@@ -2461,7 +2686,7 @@
         rail.innerHTML = units.map((u, i) => {
           var _a2;
           if (serial && u.snumber !== season) return "";
-          const pic = secure((_a2 = u.thumbnail) == null ? void 0 : _a2.replace(/^http:/i, "https:")), done = u.watching.status === 1;
+          const pic = secure2((_a2 = u.thumbnail) == null ? void 0 : _a2.replace(/^http:/i, "https:")), done = u.watching.status === 1;
           const pct = done ? 100 : u.duration ? Math.min(100, 100 * u.watching.time / u.duration) : 0;
           const title = u.title.split(" / ")[0], name = (serial ? "\u0421\u0435\u0440\u0438\u044F " : "\u0427\u0430\u0441\u0442\u044C ") + u.number;
           return `<button class="episode" data-unit="${i}"><span class="still"><em>${String(u.number).padStart(2, "0")}</em>${pic ? '<img loading="lazy" alt="" src="' + esc(pic) + '">' : ""}<i><span class="playMark"></span></i>${u.duration ? "<small>" + Math.ceil(u.duration / 60) + " \u043C\u0438\u043D</small>" : ""}${pct ? '<b style="width:' + pct + '%"></b>' : ""}</span><strong>${done ? "\u2713 " : ""}${name}</strong>${title ? "<span>" + esc(title) + "</span>" : ""}</button>`;
@@ -2566,7 +2791,7 @@
   }
   function sources(files) {
     return files.map((f) => {
-      const hls = secure(f.urls.hls) || secure(f.urls.hls4) || secure(f.urls.hls2), direct = secure(f.urls.http);
+      const hls = secure2(f.urls.hls) || secure2(f.urls.hls4) || secure2(f.urls.hls2), direct = secure2(f.urls.http);
       const height = Math.max(f.h, parseInt(f.quality) || 0, f.w >= 3800 || /4k|uhd/i.test(f.quality) ? 2160 : 0);
       return { hls, direct, label: [height >= 2160 ? "4K \xB7 2160p" : f.quality || f.h + "p", f.codec.toUpperCase()].join(" "), height };
     }).filter((f) => f.hls || f.direct).sort((a, b) => b.height - a.height);
@@ -2628,7 +2853,8 @@
  <div id="subMenu" role="menu" aria-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" hidden></div><div class="device" hidden></div><div id="error" role="status"></div></div>`, true);
     const v = $("video"), stage = $(".stage"), seek = $(".timeline input"), quality = $("#quality"), audio = $("#audio"), subs = $("#subs"), gear = $(".stage .device"), error2 = $("#error");
     if (info.id) $("#toCard").onclick = () => detail(info.id);
-    if (file) {
+    if (file == null ? void 0 : file.hls) options[0].hls = file.hls;
+    else if (file) {
       localURL = URL.createObjectURL(file);
       options[0].direct = localURL;
     }
@@ -2801,9 +3027,9 @@
       el.disabled = rows.length < 2;
       if (!menu.hidden && anchor === el) paintMenu();
     };
-    const fillQuality = () => put2(quality, options.map((f, i) => [i, file ? "\u0424\u0430\u0439\u043B" : f.label]), level);
+    const fillQuality = () => put2(quality, options.map((f, i) => [i, (file == null ? void 0 : file.hls) ? "HLS" : file ? "\u0424\u0430\u0439\u043B" : f.label]), level);
     const describe = (a, i) => [lang(a.lang || a.language), a.authorTitle || a.typeTitle || a.name || a.label || "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + (i + 1), a.codec].filter(Boolean).join(" \xB7 ");
-    const external = (info.subtitles || []).filter((s) => secure(s.url));
+    const external = (info.subtitles || []).filter((s) => secure2(s.url));
     const nativeSubs = () => Array.from(v.textTracks || []).filter((t) => t.label !== "Frame MP4" && ["captions", "subtitles"].includes(t.kind));
     function tracks() {
       var _a2, _b, _c, _d, _e, _f;
@@ -2968,12 +3194,12 @@
           if (serial === loadId && v.paused) busy(false);
         });
       };
-      const fail2 = () => {
+      const fail3 = () => {
         if (serial === loadId) busy(false);
         if (serial === loadId) warn("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u043E\u0435 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u0438\u043B\u0438 \u043A\u043E\u0434\u0435\u043A.");
       };
-      v.onerror = fail2;
-      if (url && !v.canPlayType("application/vnd.apple.mpegurl") && ((_a2 = window.Hls) == null ? void 0 : _a2.isSupported())) {
+      v.onerror = fail3;
+      if (url && ((file == null ? void 0 : file.hls) || !v.canPlayType("application/vnd.apple.mpegurl")) && ((_a2 = window.Hls) == null ? void 0 : _a2.isSupported())) {
         const h = stream = new Hls({ maxBufferLength: 25 });
         h.on(Hls.Events.ERROR, (_, d) => {
           if (serial === loadId && d.fatal) {
@@ -2981,7 +3207,7 @@
               h.destroy();
               stream = null;
               v.src = f.direct;
-            } else fail2();
+            } else fail3();
           }
         });
         h.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
@@ -3143,6 +3369,7 @@
     pump();
   });
   function updateJobs() {
+    var _a;
     health.draw();
     const active = jobs.filter(activeJob);
     const badge = $('nav [data-tab="3"]');
@@ -3179,7 +3406,10 @@
         host.append(row2);
       }
       const bar = row2.querySelector("progress");
-      if (j.total) {
+      if (((_a = j.record) == null ? void 0 : _a.hls) && j.record.count) {
+        bar.max = j.record.count;
+        bar.value = j.record.parts;
+      } else if (j.total) {
         bar.max = j.total;
         bar.value = j.bytes;
       }
@@ -3196,10 +3426,10 @@
       const actions = row2.querySelector("div");
       actions.replaceChildren();
       if (j.state === "active") action("\u041F\u0430\u0443\u0437\u0430", () => {
-        var _a, _b;
+        var _a2, _b;
         j.manual = true;
         j.control.hold = true;
-        (_b = (_a = j.control).reconnect) == null ? void 0 : _b.call(_a);
+        (_b = (_a2 = j.control).reconnect) == null ? void 0 : _b.call(_a2);
         j.msg = "\u0421\u0442\u0430\u0432\u0438\u043C \u043D\u0430 \u043F\u0430\u0443\u0437\u0443\u2026";
         updateJobs();
       });
@@ -3209,16 +3439,16 @@
         updateJobs();
       });
       if (j.state === "active") action("\u041F\u0435\u0440\u0435\u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u044C", () => {
-        var _a, _b;
+        var _a2, _b;
         if (j.control.hold || j.control.phase === "refresh") return;
         j.control.restart = true;
-        (_b = (_a = j.control).reconnect) == null ? void 0 : _b.call(_a);
+        (_b = (_a2 = j.control).reconnect) == null ? void 0 : _b.call(_a2);
         j.msg = "\u041F\u0435\u0440\u0435\u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0435\u043C\u0441\u044F\u2026";
         updateJobs();
       });
       if (j.state === "paused") {
         action("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C", () => resumeJob(false));
-        if (j.record && j.bytes > 0) action("\u0417\u0430\u043F\u0430\u0441\u043D\u043E\u0439 \u0441\u043F\u043E\u0441\u043E\u0431", () => resumeJob(true));
+        if (j.record && !j.record.hls && j.bytes > 0) action("\u0417\u0430\u043F\u0430\u0441\u043D\u043E\u0439 \u0441\u043F\u043E\u0441\u043E\u0431", () => resumeJob(true));
       }
       if (activeJob(j)) action("\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C", () => {
         if (j.record) {
@@ -3264,6 +3494,7 @@
     runJob(j);
   }
   async function runJob(j) {
+    var _a;
     j.started = true;
     const signal = j.ac.signal;
     const report = (text) => log("\u2116" + j.id + " \xB7 " + ((j.bytes || 0) / 1048576).toFixed(1) + " \u041C\u0411 \xB7 " + text);
@@ -3289,7 +3520,7 @@
       } catch {
       }
       signal.throwIfAborted();
-      await transfer(j, (bytes, total, msg) => {
+      await (((_a = j.record) == null ? void 0 : _a.hls) ? segments : transfer)(j, (bytes, total, msg) => {
         j.bytes = bytes;
         j.total = total;
         j.msg = msg || "\u0421\u043A\u0430\u0447\u0438\u0432\u0430\u043D\u0438\u0435";
@@ -3372,9 +3603,10 @@
       panel.hidden = false;
       panel.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B\u2026";
       try {
-        const files = mp4Files(parseMediaLinks(await api.get("/items/media-links", { mid: u.id })).files);
+        const allFiles = parseMediaLinks(await api.get("/items/media-links", { mid: u.id })).files;
+        const files = mp4Files(allFiles), streams = allFiles.filter(hlsUrl);
         if (owner !== task || rev !== revision) return;
-        if (!files.length && !serialUnits.length) {
+        if (!files.length && !serialUnits.length && !streams.length) {
           panel.textContent = "\u041F\u0440\u044F\u043C\u043E\u0433\u043E MP4 \u0434\u043B\u044F \u044D\u0442\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438 \u043D\u0435\u0442. \u0414\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u043D\u043B\u0430\u0439\u043D-\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440.";
           return;
         }
@@ -3392,6 +3624,46 @@
         if (!picker && !android) status.textContent = tip;
         probe2 = new AbortController();
         const check = probe2, sizes = [];
+        if (local && streams.length && navigator.serviceWorker) {
+          const box2 = document.createElement("details");
+          box2.className = "hlsPicker";
+          box2.innerHTML = "<summary>\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0447\u0435\u0440\u0435\u0437 HLS \xB7 \u0432 Frame</summary><div></div>";
+          panel.prepend(box2);
+          box2.ontoggle = () => {
+            if (!box2.open || box2.dataset.ready) return;
+            box2.dataset.ready = "1";
+            seasonPanel(box2.querySelector("div"), {
+              hls: true,
+              syncSource,
+              episodes: serialUnits.length ? serialUnits.filter((v) => v.snumber === u.snumber) : [u],
+              current: u,
+              files: streams,
+              signal: check.signal,
+              x,
+              voiceKey,
+              voiceLabel,
+              preferred: currentAudio() ? voiceKey(currentAudio()) : "",
+              fetchFiles: async (v, signal) => parseMediaLinks(await api.get("/items/media-links", { mid: v.id }, { signal })).files.filter(hlsUrl),
+              valid: () => owner === task && rev === revision,
+              existing: async () => new Set((await list()).map((r) => r.key)),
+              enqueue: async (plan2) => {
+                var _a, _b;
+                await loaded;
+                await addBatch(plan2.map((p) => p.record));
+                (_b = (_a = navigator.storage) == null ? void 0 : _a.persist) == null ? void 0 : _b.call(_a).catch(() => {
+                });
+                for (const entry of plan2) queueLocal(entry.record, entry.url);
+                pump();
+              }
+            });
+          };
+          if (!files.length) {
+            local.remove();
+            for (const child of panel.children) if (child !== box2) child.hidden = true;
+            box2.open = true;
+            return;
+          }
+        }
         if (local && serialUnits.length) {
           const episodes = serialUnits.filter((v) => v.snumber === u.snumber);
           seasonPanel(local, {
@@ -3407,13 +3679,13 @@
             fetchFiles: async (v, signal) => mp4Files(parseMediaLinks(await api.get("/items/media-links", { mid: v.id }, { signal })).files),
             valid: () => owner === task && rev === revision,
             existing: async () => new Set((await list()).map((r) => r.key)),
-            enqueue: async (plan) => {
+            enqueue: async (plan2) => {
               var _a, _b;
               await loaded;
-              await addBatch(plan.map((p) => p.record));
+              await addBatch(plan2.map((p) => p.record));
               (_b = (_a = navigator.storage) == null ? void 0 : _a.persist) == null ? void 0 : _b.call(_a).catch(() => {
               });
-              for (const entry of plan) queueLocal(entry.record, entry.url);
+              for (const entry of plan2) queueLocal(entry.record, entry.url);
               pump();
             }
           });
@@ -3518,8 +3790,9 @@
       const data = await api.get("/items/media-links", { mid: r.mid }, { signal: ac.signal }).catch(() => {
         throw { reason: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0441\u0441\u044B\u043B\u043A\u0443. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u0435\u0442\u044C \u0438 \u0432\u0445\u043E\u0434 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431." };
       });
-      const matches = mp4Files(parseMediaLinks(data).files).filter((f) => f.quality === r.quality && f.codec === r.codec && f.h === r.h && f.w === r.w);
-      if (matches.length === 1) return matches[0].urls.http;
+      const list3 = parseMediaLinks(data).files;
+      const matches = (r.hls ? list3.filter(hlsUrl) : mp4Files(list3)).filter((f) => f.quality === r.quality && f.codec === r.codec && f.h === r.h && f.w === r.w);
+      if (matches.length === 1) return r.hls ? hlsUrl(matches[0]) : matches[0].urls.http;
     };
     jobs.push({
       record: r,
@@ -3571,9 +3844,14 @@
       const k = "frame.offline.position." + r.key;
       if (+localStorage.getItem(k) > 0) watch.textContent = "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440";
       watch.onclick = async () => {
+        var _a2;
         try {
-          let file = await video(r);
-          if (r.audio) {
+          if (r.hls && !((_a2 = navigator.serviceWorker) == null ? void 0 : _a2.controller)) {
+            row2.querySelector("small").textContent = "\u0414\u043B\u044F \u0437\u0430\u043F\u0443\u0441\u043A\u0430 HLS \u043E\u0442\u043A\u0440\u043E\u0439 Frame \u0437\u0430\u043D\u043E\u0432\u043E.";
+            return;
+          }
+          let file = r.hls ? { name: r.name, hls: new URL("./local-hls/" + encodeURIComponent(r.key) + "/index.m3u8", location.href).href } : await video(r);
+          if (!r.hls && r.audio) {
             try {
               file = await preferTrack(file, r.audio.index, r.audio.count);
             } catch {
@@ -3581,9 +3859,9 @@
             }
           }
           player([{ label: r.name }], Number(localStorage.getItem(k) ?? r.offset ?? 0), (t, duration) => {
-            var _a2;
+            var _a3;
             localStorage.setItem(k, t);
-            if (((_a2 = r.sync) == null ? void 0 : _a2.owner) === sync.session()) rememberPosition(r.sync.x, r.sync.u, t, duration || r.sync.u.duration);
+            if (((_a3 = r.sync) == null ? void 0 : _a3.owner) === sync.session()) rememberPosition(r.sync.x, r.sync.u, t, duration || r.sync.u.duration);
           }, file);
         } catch {
           row2.querySelector("small").textContent = "\u0412\u0438\u0434\u0435\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E. \u0423\u0434\u0430\u043B\u0438 \u0437\u0430\u043F\u0438\u0441\u044C \u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u0438 \u0435\u0449\u0451 \u0440\u0430\u0437.";

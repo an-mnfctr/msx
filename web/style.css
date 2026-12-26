@@ -231,3 +231,8 @@ dialog:has(.description) .description{padding-bottom:calc(44px + env(safe-area-i
 #trip summary{border-radius:18px}
 #health summary:focus,#trip summary:focus,.filters summary:focus{outline:none}
 #health summary:focus-visible,#trip summary:focus-visible,.filters summary:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+.hlsPicker {background:#23262e;border-radius:18px;margin:0 0 20px}
+.hlsPicker summary {cursor:pointer;padding:16px 18px;font-weight:650;border-radius:18px}
+.hlsPicker summary:focus-visible {outline:2px solid white;outline-offset:-2px}
+.hlsPicker .batch {padding:0 16px 16px}
+.hlsPicker .batch [hidden]{display:none}
