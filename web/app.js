@@ -71,26 +71,51 @@
     let span = blockSize;
     const adaptive = blockSize === 16 * 1024 * 1024;
     const maxSpan = 64 * 1024 * 1024;
-    let bounded = true, ahead;
-    function request2(offset, end) {
+    const ahead = [];
+    let bounded = true, lanes = adaptive ? 3 : 2;
+    function bufferRange(body2, signal2) {
+      const source = body2.getReader();
+      return new ReadableStream({
+        start(controller2) {
+          signal2.addEventListener("abort", () => {
+            source.cancel().catch(() => {
+            });
+            controller2.error(signal2.reason);
+          }, { once: true });
+        },
+        async pull(controller2) {
+          const { value, done } = await source.read();
+          if (done) controller2.close();
+          else controller2.enqueue(value);
+        },
+        cancel() {
+          return source.cancel();
+        }
+      }, { highWaterMark: 8 * 1024 * 1024, size: (chunk) => chunk.byteLength });
+    }
+    function request2(offset, end, background = false) {
       const connection = new AbortController();
       const abort = () => connection.abort();
       const headers = end !== null || offset ? { Range: "bytes=" + offset + "-" + (end ?? "") } : {};
       const sent = Date.now();
-      const result = fetch(url, { headers, signal: connection.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" }).then((response) => ({ response, headerMs: Date.now() - sent }), (error2) => ({ error: error2 }));
+      const result = fetch(url, { headers, signal: connection.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" }).then((response) => {
+        const stream2 = background && adaptive && response.status === 206 && response.body && !connection.signal.aborted ? bufferRange(response.body, connection.signal) : response.body;
+        return { response, stream: stream2, headerMs: Date.now() - sent };
+      }).catch((error2) => ({ error: error2 }));
       return { offset, end, abort, result };
     }
     function discard() {
-      ahead == null ? void 0 : ahead.abort();
-      ahead = null;
+      for (const r of ahead.splice(0)) r.abort();
+      control.lanes = 0;
     }
     async function receive() {
+      var _a2;
       signal.throwIfAborted();
       const offset = bytes - tail.length;
-      const end = (ahead == null ? void 0 : ahead.end) ?? (bounded && total ? Math.min(total, bytes + Math.ceil(span / 2 ** Math.min(3, attempts))) - 1 : null);
-      if (ahead && (ahead.offset !== offset || ahead.end !== end)) discard();
-      const current = ahead || request2(offset, end);
-      ahead = null;
+      if (ahead.length && ahead[0].offset !== offset) discard();
+      const end = ((_a2 = ahead[0]) == null ? void 0 : _a2.end) ?? (bounded && total ? Math.min(total, bytes + Math.ceil(span / 2 ** Math.min(3, attempts))) - 1 : null);
+      const current = ahead.shift() || request2(offset, end);
+      control.lanes = 1 + ahead.length;
       const abort = () => {
         current.abort();
         discard();
@@ -104,14 +129,20 @@
       };
       try {
         let prefetch = function() {
-          if (ahead || !partial || attempts || !verified || control.hold || expected !== end + 1 || expected >= total) return;
-          const next = adaptive ? Math.min(maxSpan, span * 2) : span;
-          ahead = request2(Math.max(0, expected - windowSize), Math.min(total, expected + next) - 1);
+          if (!partial || attempts || !verified || control.hold || signal.aborted || expected !== end + 1) return;
+          let start3 = ahead.length ? ahead[ahead.length - 1].end + 1 : expected;
+          while (ahead.length < lanes - 1 && start3 < total) {
+            const next = adaptive ? Math.min(maxSpan, span * 2 ** (ahead.length + 1)) : span;
+            const stop2 = Math.min(total, start3 + next);
+            ahead.push(request2(Math.max(0, start3 - windowSize), stop2 - 1, true));
+            start3 = stop2;
+          }
+          control.lanes = 1 + ahead.length;
         };
         stage("headers");
         arm();
         control.headerMs = null;
-        const { response: r, error: error2, headerMs } = await current.result;
+        const { response: r, stream: stream2, error: error2, headerMs } = await current.result;
         control.headerMs = headerMs ?? null;
         if (error2) throw error2;
         signal.throwIfAborted();
@@ -142,7 +173,7 @@
         if (resume && start2 === 0) progress(bytes, total, "\u0421\u0432\u0435\u0440\u044F\u0435\u043C \u0443\u0436\u0435 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043D\u0443\u044E \u0447\u0430\u0441\u0442\u044C\u2026");
         if (partial) progress(bytes, total, "\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u043D\u044F\u043B \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D \xB7 HTTP 206");
         if (resume && start2 > 0) progress(bytes, total, "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u043C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443");
-        reader = r.body.getReader();
+        reader = stream2.getReader();
         if (adaptive) prefetch();
         for (; ; ) {
           arm();
@@ -169,6 +200,7 @@
               verified = true;
             }
           }
+          if (partial && cursor > end + 1) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0435\u0432\u044B\u0441\u0438\u043B \u0437\u0430\u043F\u0440\u043E\u0448\u0435\u043D\u043D\u044B\u0439 \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D.");
           if (total && bytes + chunk.length > total) fail("\u0420\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u043E\u0442\u043B\u0438\u0447\u0430\u0435\u0442\u0441\u044F \u043E\u0442 \u043E\u0436\u0438\u0434\u0430\u0435\u043C\u043E\u0433\u043E.");
           if (adaptive) prefetch();
           phase = "disk";
@@ -235,7 +267,10 @@
         } catch (e) {
           if (signal.aborted || !e.retry) throw e;
           if (control.hold && (!total || bytes < total)) continue;
-          if (adaptive) span = Math.max(2 ** 21, span / 2);
+          if (adaptive) {
+            lanes = Math.max(1, lanes - 1);
+            span = Math.max(2 ** 21, span / 2);
+          }
           if (bytes - before >= 1048576) attempts = 0;
           if (++attempts > 5) {
             if (!control.pause) throw e;
@@ -2733,7 +2768,7 @@
       const phase = j.control.phase;
       const delay3 = Math.floor((Date.now() - (j.control.phaseSince || j.tick)) / 1e3);
       const status = { headers: "\u0416\u0434\u0451\u043C \u043E\u0442\u0432\u0435\u0442 \u0441\u0435\u0440\u0432\u0435\u0440\u0430", read: "\u041F\u043E\u043B\u0443\u0447\u0430\u0435\u043C \u0432\u0438\u0434\u0435\u043E", disk: "\u0417\u0430\u043F\u0438\u0441\u044C \u043D\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E", close: "\u0417\u0430\u0432\u0435\u0440\u0448\u0430\u0435\u043C \u0437\u0430\u043F\u0438\u0441\u044C", refresh: "\u041E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u043C \u0441\u0441\u044B\u043B\u043A\u0443", size: "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0440\u0430\u0437\u043C\u0435\u0440" }[phase];
-      row2.querySelector("small").textContent = [j.state === "active" && delay3 >= 2 && status ? status : j.msg, speed ? speed.toFixed(2) + " \u041C\u0411/\u0441" : "", eta && Date.now() - j.since > 5e3 ? "\u2248 " + eta + " \u043C\u0438\u043D" : "", j.state === "active" && delay3 > 3 && status ? delay3 + " \u0441" : "", j.bytes ? (j.bytes / 1048576).toFixed(1) + " \u041C\u0411" : "", j.total ? "\u0438\u0437 " + sizeLabel(j.total) : "", j.total ? Math.floor(100 * j.bytes / j.total) + "%" : ""].filter(Boolean).join(" \xB7 ");
+      row2.querySelector("small").textContent = [j.state === "active" && delay3 >= 2 && status ? status : j.msg, j.state === "active" && j.control.lanes > 1 ? "\u0414\u043E " + j.control.lanes + " \u043F\u043E\u0442\u043E\u043A\u043E\u0432" : "", speed ? speed.toFixed(2) + " \u041C\u0411/\u0441" : "", eta && Date.now() - j.since > 5e3 ? "\u2248 " + eta + " \u043C\u0438\u043D" : "", j.state === "active" && delay3 > 3 && status ? delay3 + " \u0441" : "", j.bytes ? (j.bytes / 1048576).toFixed(1) + " \u041C\u0411" : "", j.total ? "\u0438\u0437 " + sizeLabel(j.total) : "", j.total ? Math.floor(100 * j.bytes / j.total) + "%" : ""].filter(Boolean).join(" \xB7 ");
       if (row2.dataset.state === j.state) continue;
       row2.dataset.state = j.state;
       const actions = row2.querySelector("div");
