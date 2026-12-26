@@ -1,4 +1,71 @@
 (() => {
+  // frame-web-src/update.js
+  var version = "1.0.0";
+  var newer = (v) => {
+    const current = version.split(".").map(Number);
+    const diff = v.split(".").map((n, i) => Number(n) - current[i]).find((n) => n !== 0);
+    return diff > 0;
+  };
+  function afterUpdate() {
+    const url = new URL(location.href);
+    const requested = url.searchParams.get("frameUpdate");
+    if (!requested) return false;
+    url.searchParams.delete("frameUpdate");
+    window.history.replaceState(window.history.state, "", url);
+    return requested;
+  }
+  function updates(host, blocked, requested) {
+    host.innerHTML = "<div><strong>Frame \xB7 " + version + '</strong><small role="status"></small></div><button>\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F</button>';
+    const status = host.querySelector("small"), button = host.querySelector("button");
+    if (requested) status.textContent = newer(requested) ? "\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u043D\u0435 \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u043B\u043E\u0441\u044C. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0435\u0449\u0451 \u0440\u0430\u0437." : "Frame \u043E\u0431\u043D\u043E\u0432\u043B\u0451\u043D";
+    if (!/^https?:$/.test(location.protocol) || location.hostname === "appassets.androidplatform.net") {
+      status.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0439 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0432 \u0432\u0435\u0431-\u0432\u0435\u0440\u0441\u0438\u0438";
+      button.hidden = true;
+      return;
+    }
+    let next = "";
+    button.onclick = async () => {
+      var _a, _b;
+      if (!navigator.onLine) {
+        status.textContent = "\u041D\u0435\u0442 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F \u043A \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0443";
+        return;
+      }
+      if (next) {
+        const reason = blocked();
+        if (reason) {
+          status.textContent = reason;
+          return;
+        }
+        const target = new URL(location.href);
+        target.searchParams.set("frameUpdate", next);
+        location.replace(target.href);
+        return;
+      }
+      button.disabled = true;
+      status.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C\u2026";
+      const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 1e4);
+      try {
+        const res = await fetch("./index.html?check=" + Date.now(), { cache: "no-store", signal: ac.signal, redirect: "error", credentials: "omit" });
+        if (!res.ok) throw Error();
+        const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+        const src = (_a = doc.querySelector('script[src^="app.js?v="]')) == null ? void 0 : _a.getAttribute("src");
+        const found = (_b = src == null ? void 0 : src.match(/^app\.js\?v=(\d+\.\d+\.\d+)$/)) == null ? void 0 : _b[1];
+        if (!found || !doc.querySelector('link[href="style.css?v=' + found + '"]')) throw Error();
+        if (found === version) status.textContent = "\u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u044F\u044F \u0432\u0435\u0440\u0441\u0438\u044F";
+        else if (newer(found)) {
+          next = found;
+          status.textContent = "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0432\u0435\u0440\u0441\u0438\u044F " + next + " \xB7 \u0421\u0442\u0440\u0430\u043D\u0438\u0446\u0430 \u043F\u0435\u0440\u0435\u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0441\u044F";
+          button.textContent = "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C Frame";
+        } else status.textContent = "\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u043E\u043A\u0430 \u043E\u0442\u0434\u0430\u0451\u0442 \u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0443\u044E \u0432\u0435\u0440\u0441\u0438\u044E. \u041F\u043E\u0432\u0442\u043E\u0440\u0438 \u043F\u043E\u0437\u0436\u0435.";
+      } catch {
+        status.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.";
+      } finally {
+        clearTimeout(timer);
+        button.disabled = false;
+      }
+    };
+  }
+
   // frame-web-src/download.js
   async function mp4Size(url, signal) {
     signal.throwIfAborted();
@@ -1999,7 +2066,12 @@
         html = hero(top) + row("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", recent) + row("\u0421\u0435\u0439\u0447\u0430\u0441 \u0441\u043C\u043E\u0442\u0440\u044F\u0442", popular) + row("\u041D\u043E\u0432\u0438\u043D\u043A\u0438", fresh);
         if (matchMedia("(max-width:650px)").matches) html = hero(top) + row("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", recent) + row("\u0421\u0442\u043E\u0438\u0442 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C", live ? popular : demos.filter((x) => x.poster && x !== top)) + row("\u041D\u043E\u0432\u0438\u043D\u043A\u0438", fresh);
       } else if (i === 3) {
-        main.innerHTML = '<h2>\u041C\u043E\u0451</h2><section id="trip"></section><section id="jobs" hidden><h3>\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438</h3><small>\u041F\u043E\u0441\u043B\u0435 \u0437\u0430\u043A\u0440\u044B\u0442\u0438\u044F \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0432 Frame \u043C\u043E\u0436\u043D\u043E \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C. \u0414\u043B\u044F \u0437\u0430\u043F\u0438\u0441\u0438 MP4 \u043D\u0430 \u0434\u0438\u0441\u043A \u043E\u0441\u0442\u0430\u0432\u044C \u0432\u043A\u043B\u0430\u0434\u043A\u0443 \u043E\u0442\u043A\u0440\u044B\u0442\u043E\u0439.</small></section><section id="shelf"><h3>\u041E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430</h3><small id="shelfInfo"></small><div id="copies"></div></section>' + tools() + '<div id="library"></div>';
+        main.innerHTML = '<h2>\u041C\u043E\u0451</h2><section id="updates"></section><section id="trip"></section><section id="jobs" hidden><h3>\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438</h3><small>\u041F\u043E\u0441\u043B\u0435 \u0437\u0430\u043A\u0440\u044B\u0442\u0438\u044F \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0432 Frame \u043C\u043E\u0436\u043D\u043E \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C. \u0414\u043B\u044F \u0437\u0430\u043F\u0438\u0441\u0438 MP4 \u043D\u0430 \u0434\u0438\u0441\u043A \u043E\u0441\u0442\u0430\u0432\u044C \u0432\u043A\u043B\u0430\u0434\u043A\u0443 \u043E\u0442\u043A\u0440\u044B\u0442\u043E\u0439.</small></section><section id="shelf"><h3>\u041E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430</h3><small id="shelfInfo"></small><div id="copies"></div></section>' + tools() + '<div id="library"></div>';
+        updates($("#updates"), () => {
+          if (jobs.some((j) => !j.record && activeJob(j))) return "\u0414\u043E\u0436\u0434\u0438\u0441\u044C \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u0437\u0430\u043F\u0438\u0441\u0438 MP4 \u043D\u0430 \u0434\u0438\u0441\u043A.";
+          if (jobs.some((j) => j.state === "active" || j.state === "queued")) return "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u043E\u0441\u0442\u0430\u0432\u044C \u0432\u0441\u0435 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u043D\u0430 \u043F\u0430\u0443\u0437\u0443 \u0438\u043B\u0438 \u0434\u043E\u0436\u0434\u0438\u0441\u044C \u0438\u0445 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F.";
+        }, requestedUpdate);
+        requestedUpdate = false;
         updateJobs();
         drawShelf();
         trip($("#trip"), {
@@ -3228,5 +3300,6 @@
     }).catch(() => {
     });
   }
-  render(navigator.onLine ? 0 : 3);
+  var requestedUpdate = afterUpdate();
+  render(requestedUpdate || !navigator.onLine ? 3 : 0);
 })();
