@@ -272,20 +272,7 @@ dialog:has(.description) .description{padding-bottom:calc(44px + env(safe-area-i
 .viewerSettings .fontSizes{display:flex;flex-wrap:wrap;margin-top:8px}
 .deviceSettings:not(:empty){border-top:1px solid #fff3;margin-top:12px;padding-top:12px}
 #results>div:not(:empty){margin:24px 0}
-.studioGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:16px 0}
-.studioGrid button{border-radius:16px;text-align:left;padding:20px;white-space:normal;background:linear-gradient(125deg,#222c40,#23232b)}
-.studioGrid small{display:block;color:#cad1df;margin-top:12px;font-size:13px;font-weight:500}
-.studioGrid button:hover{background:#32405c}
-#reference button,#results>button,.studioPlayer button{font-size:14px;padding:10px 15px;white-space:normal}
+#reference button,#results>button{font-size:14px;padding:10px 15px;white-space:normal}
 #reference p{margin:12px 0}
 #reference p button{margin-left:10px}
 #results>button[hidden]{display:none}
-.studioPlayer{padding:16px;max-height:95vh;overflow:auto}
-.studioPlayer strong{display:block;padding:6px 48px 6px 4px}
-.studioPlayer .providers,.studioPlayer .parts:not(:empty){display:flex;gap:6px;overflow:auto;padding:6px 4px}
-.studioPlayer button{flex:none}
-.studioPlayer button[aria-pressed=true]{background:white;color:#111}
-.studioPlayer iframe{display:block;width:100%;height:min(54vw,69vh);border:0;margin-top:8px}
-#sourceSettings{margin:22px 0;padding:20px;background:#ffffff0d;border-radius:20px}
-#sourceSettings p{margin:10px 0 16px;color:#cbd0d9;font-size:15px}
-#sourceSettings button{font-size:15px}
