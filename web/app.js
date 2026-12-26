@@ -68,15 +68,15 @@
       return b;
     }
     for (const fact of host.querySelectorAll(".facts>div")) {
-      const label2 = fact.querySelector("small");
-      const field = { "\u0412 \u0440\u043E\u043B\u044F\u0445": "cast", "\u0420\u0435\u0436\u0438\u0441\u0441\u0451\u0440": "director" }[label2 == null ? void 0 : label2.textContent];
+      const label = fact.querySelector("small");
+      const field = { "\u0412 \u0440\u043E\u043B\u044F\u0445": "cast", "\u0420\u0435\u0436\u0438\u0441\u0441\u0451\u0440": "director" }[label == null ? void 0 : label.textContent];
       if (!field || !((_a = item[field]) == null ? void 0 : _a.length)) continue;
       const names2 = document.createElement("span");
       names2.className = "discoverPeople";
       for (const name of new Set(item[field])) {
         names2.append(button2(name, name, "/items/search", { field, q: name, page: 1 }));
       }
-      fact.replaceChildren(label2, names2);
+      fact.replaceChildren(label, names2);
     }
     trigger.append(button2("\u041F\u043E\u0445\u043E\u0436\u0438\u0435 \u0444\u0438\u043B\u044C\u043C\u044B \u0438 \u0441\u0435\u0440\u0438\u0430\u043B\u044B", "\u041F\u043E\u0445\u043E\u0436\u0438\u0435", "/items/similar", { id: item.id }));
   }
@@ -212,7 +212,7 @@
     };
     check2(Number.isSafeInteger(file.size) && Number.isInteger(index) && Number.isInteger(count) && index >= 0 && index < count);
     let budget = 4096;
-    const read4 = async (start2, end) => {
+    const read5 = async (start2, end) => {
       const data = await file.slice(start2, end).arrayBuffer();
       check2(data.byteLength === end - start2);
       return new DataView(data);
@@ -222,7 +222,7 @@
       const boxes2 = [];
       for (let start2 = body2; start2 < end; ) {
         check2(--budget >= 0 && start2 + 8 <= end);
-        const header = await read4(start2, Math.min(end, start2 + 16));
+        const header = await read5(start2, Math.min(end, start2 + 16));
         let size3 = header.getUint32(0), length = 8;
         if (size3 === 1) {
           check2(header.byteLength === 16);
@@ -250,10 +250,10 @@
       const parts = await children(trak);
       const handler = one(await children(one(parts, "mdia")), "hdlr");
       check2(handler.body + 12 <= handler.end);
-      if (code(await read4(handler.body + 8, handler.body + 12), 0) !== "soun") continue;
+      if (code(await read5(handler.body + 8, handler.body + 12), 0) !== "soun") continue;
       const head = one(parts, "tkhd");
       check2(head.body + 4 <= head.end);
-      const flags = await read4(head.body, head.body + 4);
+      const flags = await read5(head.body, head.body + 4);
       check2(flags.getUint8(0) <= 1);
       audio.push({ trak, at: head.body + 3, flags: flags.getUint8(3) });
     }
@@ -457,15 +457,15 @@
     function draw2() {
       list3.replaceChildren();
       rows.forEach((row2, i) => {
-        const line = document.createElement("div"), label2 = document.createElement("label"), check2 = document.createElement("input");
+        const line = document.createElement("div"), label = document.createElement("label"), check2 = document.createElement("input");
         check2.type = "checkbox";
         check2.checked = row2.visible;
         check2.onchange = () => {
           row2.visible = check2.checked;
           update();
         };
-        label2.append(check2, defaults[row2.id]);
-        line.append(label2);
+        label.append(check2, defaults[row2.id]);
+        line.append(label);
         for (const step of [-1, 1]) {
           const button2 = document.createElement("button"), target = i + step;
           button2.textContent = step < 0 ? "\u2191" : "\u2193";
@@ -1122,9 +1122,11 @@
   function visible(row2) {
     return row2.episodes.filter((e) => e.stamp.length === 10 ? e.stamp >= localDate(/* @__PURE__ */ new Date()) : Date.parse(e.stamp) > Date.now());
   }
-  function label(stamp2) {
-    if (stamp2.length === 10) return (/* @__PURE__ */ new Date(stamp2 + "T12:00:00")).toLocaleDateString("ru-RU", { dateStyle: "long" });
-    return new Date(stamp2).toLocaleString("ru-RU", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+  function displayDate(stamp2) {
+    const timed = stamp2.length > 10;
+    const date = new Date(timed ? stamp2 : stamp2 + "T12:00:00");
+    const time2 = timed ? " \xB7 " + date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "";
+    return { year: date.getFullYear(), label: date.toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) + time2 };
   }
   function add2(parent, tag, text2) {
     const el = document.createElement(tag);
@@ -1138,10 +1140,14 @@
     const preview = record || snapshot(item);
     const rows = preview ? visible(preview) : [];
     if (!card) add2(host, "strong", item.title);
+    const details2 = document.createElement("details");
+    details2.className = "datesInfo";
+    add2(details2, "summary", "\u041F\u043E\u0434\u0440\u043E\u0431\u043D\u0435\u0435");
+    add2(details2, "small", "\u0414\u0430\u0442\u044B \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u044C\u043D\u044B\u0445 \u043F\u0440\u0435\u043C\u044C\u0435\u0440. \u0421\u0435\u0440\u0438\u044F \u0438 \u043E\u0437\u0432\u0443\u0447\u043A\u0430 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435 \u043C\u043E\u0433\u0443\u0442 \u043F\u043E\u044F\u0432\u0438\u0442\u044C\u0441\u044F \u043F\u043E\u0437\u0436\u0435.");
     const last = available(item);
     if (last) {
       const checked = new Date(last.checked).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
-      add2(host, "span", "\u0412 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435 \u043D\u0430 " + checked + " \xB7 \u0441\u0435\u0437\u043E\u043D " + last.season + " \xB7 \u0441\u0435\u0440\u0438\u044F " + last.number + (last.voice ? " \xB7 " + last.voice : "")).className = "availableEpisode";
+      add2(details2, "span", "\u0412 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435 \u043D\u0430 " + checked + " \xB7 \u0441\u0435\u0437\u043E\u043D " + last.season + " \xB7 \u0441\u0435\u0440\u0438\u044F " + last.number + (last.voice ? " \xB7 " + last.voice : "")).className = "availableEpisode";
     }
     if (preview) {
       let link = function(text2, url) {
@@ -1150,13 +1156,26 @@
         el.rel = "noopener noreferrer";
         el.target = "_blank";
       };
-      if (!rows.length) add2(host, "span", preview.ended ? "\u0421\u0435\u0440\u0438\u0430\u043B \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D" : "\u0414\u0430\u0442\u0430 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0439 \u0441\u0435\u0440\u0438\u0438 \u043F\u043E\u043A\u0430 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430");
-      for (const ep of rows.slice(0, card ? 6 : 3)) {
-        const line = add2(host, "div", "\u041F\u0440\u0435\u043C\u044C\u0435\u0440\u0430 \xB7 \u0441\u0435\u0437\u043E\u043D " + ep.season + " \xB7 \u0441\u0435\u0440\u0438\u044F " + ep.number);
+      if (!rows.length) add2(host, "span", preview.ended ? "\u0421\u0435\u0440\u0438\u0430\u043B \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D" : "\u0414\u0430\u0442\u0430 \u043F\u043E\u043A\u0430 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430");
+      let group, extra;
+      for (const [i, ep] of rows.entries()) {
+        if (i === 3) {
+          extra = add2(host, "details", "");
+          extra.className = "moreDates";
+          add2(extra, "summary", "\u0415\u0449\u0451 " + (rows.length - i));
+        }
+        const parent = extra || host;
+        const { year, label } = displayDate(ep.stamp);
+        const heading = "\u0421\u0435\u0437\u043E\u043D " + ep.season + " \xB7 " + year;
+        if (heading !== group) add2(parent, "small", heading).className = "datesGroup";
+        group = heading;
+        const line = add2(parent, "div", "");
+        line.className = "dateRow";
+        add2(line, "span", "\u0421\u0435\u0440\u0438\u044F " + ep.number);
         if (ep.name) add2(line, "span", ep.name).className = "premiereName";
-        add2(line, "time", label(ep.stamp)).dateTime = ep.stamp;
+        add2(line, "time", label).dateTime = ep.stamp;
       }
-      const by = add2(host, "small", (record ? "\u041F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043E " : "\u0421\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0435 \u0434\u0430\u0442\u044B \u043D\u0430 ") + new Date(preview.checked).toLocaleDateString("ru-RU") + " \xB7 ");
+      const by = add2(details2, "small", "\u0414\u0430\u043D\u043D\u044B\u0435 \u043D\u0430 " + new Date(preview.checked).toLocaleDateString("ru-RU") + " \xB7 ");
       if (preview.source === "EpisoDate") link("EpisoDate", "https://www.episodate.com/tv-show/" + encodeURIComponent(((_a = preview.episo) == null ? void 0 : _a.slug) || ((_b = known.get(item.imdbId)) == null ? void 0 : _b.slug) || ""));
       else {
         link("TVmaze", "https://www.tvmaze.com/shows/" + Number(preview.maze));
@@ -1167,13 +1186,13 @@
       add2(host, "small", "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E \xB7 \u043D\u0435\u0442 \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440\u0430 \u0441\u0435\u0440\u0438\u0430\u043B\u0430");
       return;
     }
-    add2(host, "small", idPattern.test(item.imdbId) ? "\u041F\u043E \u0437\u0430\u043F\u0440\u043E\u0441\u0443 TVmaze \u043F\u043E\u043B\u0443\u0447\u0438\u0442 IMDb ID. \u0415\u0441\u043B\u0438 \u043E\u0442\u0432\u0435\u0442 \u0437\u0430\u0434\u0435\u0440\u0436\u0438\u0442\u0441\u044F, EpisoDate \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0438\u043B\u0438 ID \u0441\u0435\u0440\u0438\u0430\u043B\u0430." : "\u041F\u043E \u0437\u0430\u043F\u0440\u043E\u0441\u0443 EpisoDate \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0438\u043B\u0438 ID \u0441\u0435\u0440\u0438\u0430\u043B\u0430.");
+    add2(details2, "small", idPattern.test(item.imdbId) ? "\u041F\u043E \u0437\u0430\u043F\u0440\u043E\u0441\u0443 TVmaze \u043F\u043E\u043B\u0443\u0447\u0438\u0442 IMDb ID. \u0415\u0441\u043B\u0438 \u043E\u0442\u0432\u0435\u0442 \u0437\u0430\u0434\u0435\u0440\u0436\u0438\u0442\u0441\u044F, EpisoDate \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0438\u043B\u0438 ID \u0441\u0435\u0440\u0438\u0430\u043B\u0430." : "\u041F\u043E \u0437\u0430\u043F\u0440\u043E\u0441\u0443 EpisoDate \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0438\u043B\u0438 ID \u0441\u0435\u0440\u0438\u0430\u043B\u0430.");
     const actions = add2(host, "footer", "");
-    const button2 = add2(actions, "button", record ? "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0434\u0430\u0442\u044B" : preview ? "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0438 \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0432 \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C" : "\u0423\u0437\u043D\u0430\u0442\u044C \u0434\u0430\u0442\u044B");
+    const button2 = add2(actions, "button", record ? "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C" : preview ? "\u0412 \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C" : "\u0423\u0437\u043D\u0430\u0442\u044C \u0434\u0430\u0442\u044B");
     const note = add2(host, "small", "");
     note.setAttribute("role", "status");
     if (record) {
-      add2(actions, "button", "\u0423\u0431\u0440\u0430\u0442\u044C \u0438\u0437 \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044F").onclick = () => {
+      add2(details2, "button", "\u0423\u0431\u0440\u0430\u0442\u044C \u0438\u0437 \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044F").onclick = () => {
         try {
           save(entries().filter((x) => calendarId(x) !== calendarId(item)));
         } catch {
@@ -1188,6 +1207,7 @@
     }
     const choose = add2(actions, "button", "\u041D\u0430\u0439\u0442\u0438 \u0432 EpisoDate");
     choose.hidden = !record || record.ended || visible(record).length > 0;
+    host.append(details2);
     const form = add2(host, "form", "");
     form.hidden = true;
     choose.onclick = () => {
@@ -1256,7 +1276,6 @@
   function section(host) {
     host.replaceChildren();
     add2(host, "h3", "\u041A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C \u0441\u0435\u0440\u0438\u0439");
-    add2(host, "small", "\u041E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u044C\u043D\u044B\u0435 \u043F\u0440\u0435\u043C\u044C\u0435\u0440\u044B. \u0412 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435 \u0441\u0435\u0440\u0438\u044F \u0438 \u043E\u0437\u0432\u0443\u0447\u043A\u0430 \u043C\u043E\u0433\u0443\u0442 \u043F\u043E\u044F\u0432\u0438\u0442\u044C\u0441\u044F \u043F\u043E\u0437\u0436\u0435.");
   }
   function calendarCard(before, item) {
     rememberAvailability(item);
@@ -1276,7 +1295,7 @@
       var _a, _b;
       return (Date.parse((_a = visible(a)[0]) == null ? void 0 : _a.stamp) || Infinity) - (Date.parse((_b = visible(b)[0]) == null ? void 0 : _b.stamp) || Infinity);
     });
-    if (!rows.length) add2(host, "small", "\u0412 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0435 \u0441\u0435\u0440\u0438\u0430\u043B\u0430 \u043D\u0430\u0436\u043C\u0438 \xAB\u0423\u0437\u043D\u0430\u0442\u044C \u0434\u0430\u0442\u044B\xBB.");
+    if (!rows.length) add2(host, "small", "\u0414\u043E\u0431\u0430\u0432\u044C \u0441\u0435\u0440\u0438\u0430\u043B \u0438\u0437 \u0435\u0433\u043E \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438.");
     else for (const row2 of rows) draw(add2(host, "article", ""), row2, row2, false);
   }
   function calendarShelf(before) {
@@ -1369,10 +1388,10 @@
       detail2.textContent = "\u0421\u0435\u0437\u043E\u043D " + episode.season + " \xB7 \u0421\u0435\u0440\u0438\u044F " + episode.number;
       card.append(art, name, detail2);
       if (voice) {
-        const label2 = document.createElement("small");
-        label2.className = "voiceAvailable";
-        label2.textContent = voice;
-        card.append(label2);
+        const label = document.createElement("small");
+        label.className = "voiceAvailable";
+        label.textContent = voice;
+        card.append(label);
       }
       card.onclick = () => open(item.id, episode.season, episode.number);
       line.append(card);
@@ -1493,10 +1512,10 @@
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.focus();
     };
-    function button2(label2, click, name) {
+    function button2(label, click, name) {
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = label2;
+      b.textContent = label;
       if (name) b.setAttribute("aria-label", name);
       b.onclick = click;
       return b;
@@ -1551,6 +1570,96 @@
     paint2();
   }
 
+  // resume.js
+  var storageKey = "frame.hiddenResume.v1";
+  function read3() {
+    try {
+      return new Map(JSON.parse(localStorage.getItem(storageKey) || "[]"));
+    } catch {
+      return /* @__PURE__ */ new Map();
+    }
+  }
+  function resumeList(kpOwner, getsOwner2) {
+    const key8 = (source, x) => JSON.stringify([source, source === "kp" ? kpOwner : getsOwner2, x.id]);
+    let hidden = read3();
+    function visible2(source, x) {
+      const at = hidden.get(key8(source, x));
+      return at === void 0 || x.at > at;
+    }
+    function change(entries2, remove2) {
+      const next = read3();
+      for (const [source, x] of entries2) {
+        const id = key8(source, x);
+        next.delete(id);
+        if (remove2) next.set(id, Math.max(Date.now(), x.at || 0));
+      }
+      localStorage.setItem(storageKey, JSON.stringify([...next].slice(-500)));
+      hidden = next;
+    }
+    function mount(host, resolve, refresh) {
+      if (!host) return;
+      const line = host.querySelector(".line");
+      if (!line) return;
+      const notice2 = document.createElement("div");
+      notice2.className = "resumeNotice";
+      notice2.setAttribute("role", "status");
+      notice2.hidden = true;
+      host.append(notice2);
+      let timer2;
+      function notify(text2, undo) {
+        clearTimeout(timer2);
+        notice2.textContent = text2;
+        notice2.hidden = false;
+        if (undo) {
+          const button2 = document.createElement("button");
+          button2.textContent = "\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C";
+          button2.onclick = undo;
+          notice2.append(button2);
+        }
+        timer2 = setTimeout(() => {
+          notice2.hidden = true;
+        }, 7e3);
+      }
+      for (const card of line.querySelectorAll(".card")) {
+        const pair = resolve(card.dataset);
+        const entries2 = Object.entries(pair).filter(([source, x]) => x && (source === "kp" || source === "gets"));
+        const wrap = document.createElement("div");
+        wrap.className = "resumeTile";
+        const remove2 = document.createElement("button");
+        remove2.className = "resumeRemove";
+        remove2.title = "\u0423\u0431\u0440\u0430\u0442\u044C \u0438\u0437 \xAB\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\xBB";
+        remove2.setAttribute("aria-label", remove2.title + " \u2014 " + card.querySelector("span").textContent);
+        card.replaceWith(wrap);
+        wrap.append(card, remove2);
+        remove2.onclick = () => {
+          try {
+            change(entries2, true);
+          } catch {
+            return notify("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043A\u0440\u044B\u0442\u044C");
+          }
+          wrap.hidden = true;
+          const next = line.querySelector(".resumeTile:not([hidden])");
+          line.parentElement.hidden = !next;
+          refresh();
+          notify("\u0423\u0431\u0440\u0430\u043D\u043E \u0438\u0437 \u043B\u0435\u043D\u0442\u044B", () => {
+            try {
+              change(entries2, false);
+            } catch {
+              return notify("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u0435\u0440\u043D\u0443\u0442\u044C");
+            }
+            notice2.hidden = true;
+            line.parentElement.hidden = wrap.hidden = false;
+            refresh();
+            card.focus({ preventScroll: true });
+          });
+          const neighbor = wrap.nextElementSibling && !wrap.nextElementSibling.hidden ? wrap.nextElementSibling : next;
+          ((neighbor == null ? void 0 : neighbor.querySelector(".card")) || notice2.querySelector("button")).focus({ preventScroll: true });
+        };
+      }
+    }
+    return { visible: visible2, mount };
+  }
+
   // providers.js
   function terms(q) {
     const plain = q.replace(/ё/g, "\u0435").replace(/Ё/g, "\u0415");
@@ -1561,9 +1670,9 @@
     }
     return [...variants];
   }
-  function button(host, label2, click) {
+  function button(host, label, click) {
     const b = document.createElement("button");
-    b.textContent = label2;
+    b.textContent = label;
     b.onclick = click;
     host.append(b);
     return b;
@@ -1695,8 +1804,8 @@
     for (const r of array(list3)) {
       const hls = https(r.url || r.src || r.href || r);
       if (!hls) continue;
-      const label2 = String(r.type || r.quality || r.resolution || "HLS").replace(/^(\d+)$/, "$1p");
-      options.push({ label: label2, hls });
+      const label = String(r.type || r.quality || r.resolution || "HLS").replace(/^(\d+)$/, "$1p");
+      options.push({ label, hls });
     }
     if (!options.length) throw Error("\u0412 GetsTV \u043D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0445 HTTPS-\u043F\u043E\u0442\u043E\u043A\u043E\u0432.");
     const rank = (x) => parseInt(x.label) === 720 ? Infinity : parseInt(x.label) || 0;
@@ -1818,8 +1927,8 @@
     const unique2 = (list3, key8) => [...new Set(list3.map((row2) => row2[key8]))];
     function picker(name, choices2, labels, initial, choose) {
       if (choices2.length < 2) return;
-      const label2 = document.createElement("label");
-      label2.textContent = name;
+      const label = document.createElement("label");
+      label.textContent = name;
       const select = document.createElement("select");
       choices2.forEach((v, i) => select.add(new Option(String(labels(v, i)), String(i), false, v === initial)));
       select.onchange = () => {
@@ -1827,9 +1936,9 @@
         refresh();
         status.textContent = "";
       };
-      label2.append(select);
-      controls2.append(label2);
-      return label2;
+      label.append(select);
+      controls2.append(label);
+      return label;
     }
     let episodeLabel, voiceLabel;
     function voices(group) {
@@ -2359,9 +2468,9 @@
         if (item.season !== season) return;
         const choice = document.createElement("button");
         choice.dataset.episodeIndex = index;
-        const label2 = "\u0421\u0435\u0440\u0438\u044F " + item.episode;
-        choice.textContent = label2;
-        if (item.title && item.title !== label2) {
+        const label = "\u0421\u0435\u0440\u0438\u044F " + item.episode;
+        choice.textContent = label;
+        if (item.title && item.title !== label) {
           const name = document.createElement("small");
           name.textContent = item.title;
           choice.append(name);
@@ -2447,10 +2556,10 @@
       if (data === last) return;
       last = data;
       table.replaceChildren();
-      for (const [label2, value] of rows) {
+      for (const [label, value] of rows) {
         if (!value) continue;
         const key8 = document.createElement("dt"), item = document.createElement("dd");
-        key8.textContent = label2;
+        key8.textContent = label;
         item.textContent = value;
         table.append(key8, item);
       }
@@ -2781,8 +2890,8 @@
   async function plan(url, r, signal) {
     const direct = /master-v1a\d+\.m3u8/.test(url);
     if (r.track && direct) url = url.replace(/master-v1a\d+\.m3u8/, "master-v1a" + r.track + ".m3u8");
-    const read4 = (url2) => get({ url: url2 }, signal, true);
-    const top = await read4(url);
+    const read5 = (url2) => get({ url: url2 }, signal, true);
+    const top = await read5(url);
     const audio = [], variants = [];
     top.lines.forEach((s, i) => {
       if (s.startsWith("#EXT-X-MEDIA:") && attrs(s).TYPE === "AUDIO") audio.push(attrs(s));
@@ -2800,9 +2909,9 @@
       const a = group.length === 1 ? group[0] : r.audio ? group[r.audio.index] : group.find((a2) => a2.DEFAULT === "YES") || group[0];
       if (group.length && !a) fail("\u0412 HLS \u043D\u0435\u0442 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u043E\u0437\u0432\u0443\u0447\u043A\u0438.");
       identity = [v.RESOLUTION, v.CODECS, a == null ? void 0 : a.NAME, a == null ? void 0 : a.LANGUAGE].join("|");
-      video2 = await read4(v.url);
+      video2 = await read5(v.url);
       if (a == null ? void 0 : a.URI) {
-        sound = await read4(secure(a.URI, top.base));
+        sound = await read5(secure(a.URI, top.base));
         master = '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="sound.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=' + (Number(v.BANDWIDTH) || 4e6) + ',AUDIO="audio"\nvideo.m3u8\n';
       }
     }
@@ -2944,7 +3053,7 @@
     }
     return result;
   }
-  async function read3(url, signal) {
+  async function read4(url, signal) {
     if (!/^https:\/\//i.test(url)) throw Error();
     const res = await fetch(url, { signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
     if (!res.ok || !res.url.startsWith("https:") || Number(res.headers.get("content-length")) > 4194304) throw Error();
@@ -2954,7 +3063,7 @@
   }
   async function load(url, signal) {
     var _a, _b, _c;
-    const { text: text2, base } = await read3(url, signal);
+    const { text: text2, base } = await read4(url, signal);
     if (!text2.startsWith("#EXTM3U")) return cues(text2);
     if (!text2.includes("#EXT-X-ENDLIST") || /#EXT-X-(KEY|BYTERANGE|DISCONTINUITY)/.test(text2)) throw Error();
     const parts = text2.split(/\r?\n/).filter((s) => s && !s.startsWith("#"));
@@ -2962,7 +3071,7 @@
     const out = [];
     let anchor;
     for (const part2 of parts) {
-      const piece = await read3(new URL(part2, base).href, signal);
+      const piece = await read4(new URL(part2, base).href, signal);
       const map = (_a = piece.text.match(/X-TIMESTAMP-MAP=([^\r\n]+)/)) == null ? void 0 : _a[1];
       let offset = 0;
       if (map) {
@@ -2991,7 +3100,7 @@
       if (!choices2.length) {
         const url = hlsUrl(media.files.find((f) => f.quality === r.quality && f.codec === r.codec) || { urls: {} });
         if (url) {
-          const { base, text: text2 } = await read3(url, signal);
+          const { base, text: text2 } = await read4(url, signal);
           for (const line of text2.split(/\r?\n/)) {
             if (!line.startsWith("#EXT-X-MEDIA:") || !line.includes("TYPE=SUBTITLES")) continue;
             const path = (_b = line.match(/URI="([^"]+)"/)) == null ? void 0 : _b[1];
@@ -3034,7 +3143,7 @@
   }
 
   // update.js
-  var version = "1.8.0";
+  var version = "1.8.1";
   var newer = (v) => {
     const current2 = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current2[i]).find((n) => n !== 0);
@@ -3968,7 +4077,7 @@
   }
   function progressSync(api2, storage2, remote, online = () => navigator.onLine) {
     const key8 = "frame.pending.v1", session = "frame.history.session";
-    const read4 = (k) => {
+    const read5 = (k) => {
       try {
         return storage2.getItem(k);
       } catch {
@@ -3980,17 +4089,17 @@
       } catch {
       }
     };
-    let owner2 = read4(session);
+    let owner2 = read5(session);
     function reset() {
       owner2 = Date.now().toString(36) + Math.random().toString(36).slice(2);
       put2(session, owner2);
       put2(key8, "[]");
     }
     if (!owner2) reset();
-    const current2 = () => owner2 === (read4(session) || owner2) && api2.hasSession();
+    const current2 = () => owner2 === (read5(session) || owner2) && api2.hasSession();
     function queue() {
       try {
-        return JSON.parse(read4(key8) || "[]").filter((p) => p.owner === owner2);
+        return JSON.parse(read5(key8) || "[]").filter((p) => p.owner === owner2);
       } catch {
         return [];
       }
@@ -4041,7 +4150,7 @@
   // device.js
   async function settings(api2, root2, refresh) {
     let d;
-    async function read4() {
+    async function read5() {
       const raw = await api2.get("/device/info");
       const s = (raw.device || raw).settings || {};
       const info = parseDeviceInfo(raw);
@@ -4059,14 +4168,14 @@
         b.onclick = async () => {
           root2.querySelectorAll("button").forEach((t) => t.disabled = true);
           try {
-            const fresh = await read4();
+            const fresh = await read5();
             if (fresh.id !== d.id) throw Error();
             const form = Object.fromEntries(fresh.keys.map((key8) => [key8, fresh.settings[key8]]));
             if (fresh.location) form.serverLocation = fresh.location.id;
             if (fresh.streaming != null) form.streamingType = fresh.streaming;
             form[k] = 1 - d.settings[k];
             await api2.get("/device/" + d.id + "/settings", {}, { form });
-            d = await read4();
+            d = await read5();
             paint2();
             if (d.settings[k] !== form[k]) throw Error();
             refresh == null ? void 0 : refresh();
@@ -4081,7 +4190,7 @@
     }
     root2.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u2026";
     try {
-      d = await read4();
+      d = await read5();
       if (root2.isConnected) paint2();
     } catch {
       root2.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C 4\u041A \u0438 HEVC. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435.";
@@ -4451,9 +4560,9 @@
   var amount = (n) => n >= 1073741824 ? (n / 1073741824).toFixed(2) + " \u0413\u0411" : (n / 1048576).toFixed(1) + " \u041C\u0411";
   function choices(host, items2, value, select) {
     host.replaceChildren();
-    for (const [key8, label2] of items2) {
+    for (const [key8, label] of items2) {
       const button2 = document.createElement("button");
-      button2.textContent = label2;
+      button2.textContent = label;
       button2.setAttribute("aria-pressed", String(key8 === value));
       button2.onclick = () => select(key8);
       host.append(button2);
@@ -4479,17 +4588,17 @@
     const selected = /* @__PURE__ */ new Set([current2]), cache = /* @__PURE__ */ new Map([[current2, files]]), sizes = /* @__PURE__ */ new Map(), rows = /* @__PURE__ */ new Map();
     let quality = "", voice = preferred2, request3, busy = false;
     for (const u of episodes) {
-      const label2 = document.createElement("label");
-      label2.innerHTML = '<input type="checkbox"><span></span><small></small>';
-      label2.querySelector("span").textContent = u.number + ". " + (((_a = u.title) == null ? void 0 : _a.split(" / ")[0]) || "\u0421\u0435\u0440\u0438\u044F " + u.number);
-      const input = label2.querySelector("input");
+      const label = document.createElement("label");
+      label.innerHTML = '<input type="checkbox"><span></span><small></small>';
+      label.querySelector("span").textContent = u.number + ". " + (((_a = u.title) == null ? void 0 : _a.split(" / ")[0]) || "\u0421\u0435\u0440\u0438\u044F " + u.number);
+      const input = label.querySelector("input");
       input.onchange = () => {
         if (input.checked) selected.add(u);
         else selected.delete(u);
         update();
       };
-      rows.set(u, label2);
-      find(".batchList").append(label2);
+      rows.set(u, label);
+      find(".batchList").append(label);
     }
     all.onclick = () => {
       if (selected.size === episodes.length) selected.clear();
@@ -4881,10 +4990,10 @@
       if (!genres2.length) genres2 = [...new Map(rows.flatMap((x) => x.genres).filter((g) => g.id).map((g) => [g.id, g])).values()];
     }
     const groups = { genre: cartoons ? [["", "\u0412\u0441\u0435"], ["movie", "\u041C\u0443\u043B\u044C\u0442\u0444\u0438\u043B\u044C\u043C\u044B"], ["serial", "\u041C\u0443\u043B\u044C\u0442\u0441\u0435\u0440\u0438\u0430\u043B\u044B"]] : [["", "\u0412\u0441\u0435 \u0436\u0430\u043D\u0440\u044B"], ...genres2.map((g) => [String(g.id), g.title])], sort: live ? sorts : [["-updated", "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E"], ["-year", "\u041F\u043E \u0433\u043E\u0434\u0430\u043C"]] };
-    function control(key8, label2) {
+    function control(key8, label) {
       var _a2;
       const options = groups[key8];
-      return `<details><summary>${label2} \xB7 ${esc(((_a2 = options.find(([id]) => id === f[key8])) == null ? void 0 : _a2[1]) || "\u0412\u044B\u0431\u0440\u0430\u043D\u043E")}</summary><div>${options.map(([id, text2]) => `<button data-filter="${key8}" value="${esc(id)}" aria-pressed="${id === f[key8]}">${esc(text2)}</button>`).join("")}</div></details>`;
+      return `<details><summary>${label} \xB7 ${esc(((_a2 = options.find(([id]) => id === f[key8])) == null ? void 0 : _a2[1]) || "\u0412\u044B\u0431\u0440\u0430\u043D\u043E")}</summary><div>${options.map(([id, text2]) => `<button data-filter="${key8}" value="${esc(id)}" aria-pressed="${id === f[key8]}">${esc(text2)}</button>`).join("")}</div></details>`;
     }
     const active2 = [f.year.includes("-") ? f.year.slice(0, 4) + "-\u0435" : f.year, ((_a = countryOptions == null ? void 0 : countryOptions.find((c) => String(c.id) === f.country)) == null ? void 0 : _a.title) || f.country && (f.countryTitle || "\u0421\u0442\u0440\u0430\u043D\u0430 " + f.country), f.rating && "\u041A\u041F \u043E\u0442 " + f.rating].filter(Boolean);
     const extra = live ? `<button class="extraToggle" aria-expanded="false" aria-controls="catalogExtras">${esc(active2.join(" \xB7 ") || "\u0415\u0449\u0451 \u0444\u0438\u043B\u044C\u0442\u0440\u044B")}</button>` : "";
@@ -5123,8 +5232,8 @@
   }
   var myPane = "favorites";
   var homeController;
-  function personalRow(title, data, section2, grid, unfinished = false) {
-    const extra = localGets(section2).filter((x) => !unfinished || !x.finished);
+  function personalRow(title, data, section2, grid, resume = null) {
+    const extra = localGets(section2).filter((x) => !resume || !x.finished && resume.visible("gets", x));
     if (!extra.length) return row(title, data, grid);
     const pairs = mergeResults(data, extra);
     if (section2 === "recent") pairs.sort((a, b) => {
@@ -5182,6 +5291,8 @@
       let html = "", after = () => {
       };
       if (i === 0) {
+        const resume = resumeList(live ? sync.session() : "demo", getsOwner());
+        const shown = (x) => resume.visible("kp", x);
         let favorites = [], allHistory = [];
         let recent2 = demos.slice(1, 5), popular = demos.slice(5), fresh = demos.slice(0, 5), top = demos[0];
         if (live) {
@@ -5189,7 +5300,7 @@
           [allHistory, popular, fresh, favorites] = await Promise.all([history(true).catch(() => []), list2("/items/popular", { type: "movie,serial" }), list2("/items/fresh", { type: "movie,serial" }).catch(() => []), bookmarks().catch(() => [])]);
           if (n !== run) return;
           recent2 = allHistory.filter((x) => !x.finished);
-          top = recent2[0] || popular[0] || fresh[0];
+          top = recent2.find(shown) || popular.find(shown) || fresh.find(shown) || popular[0] || fresh[0] || recent2[0];
           if (!top) throw Error();
           if (!top.plot) try {
             const d = await details(top.id);
@@ -5201,14 +5312,20 @@
         const small = matchMedia("(max-width:650px)").matches;
         const rows = {
           recommendations: () => live ? row("\u0414\u043B\u044F \u0432\u0430\u0441", recommendations([...popular, ...fresh], favorites, allHistory)) : "",
-          resume: () => personalRow("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", live || !getConnected() ? recent2 : [], "recent", false, true),
+          resume: () => '<div id="resumeList">' + personalRow("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", live || !getConnected() ? recent2.filter(shown) : [], "recent", false, resume) + "</div>",
           series: () => live ? '<section id="newSeries" hidden></section>' : "",
           popular: () => row(small ? "\u0421\u0442\u043E\u0438\u0442 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C" : "\u0421\u0435\u0439\u0447\u0430\u0441 \u0441\u043C\u043E\u0442\u0440\u044F\u0442", small && !live ? demos.filter((x) => x.poster && x !== top) : popular),
           fresh: () => row("\u041D\u043E\u0432\u0438\u043D\u043A\u0438", fresh)
         };
         html = hero(top) + layout().filter((r) => r.visible).map((r) => rows[r.id]()).join("");
         after = () => {
-          mobile(top, popular, fresh);
+          function refreshHero() {
+            const first = live && recent2.find(shown);
+            const pick = first || [top, ...popular, ...fresh].find(shown) || top;
+            mobile(pick.id === top.id ? top : pick, popular.filter(shown), fresh.filter(shown));
+          }
+          refreshHero();
+          resume.mount($("#resumeList"), (d) => d.personal !== void 0 ? personalItems[+d.personal].pair : { kp: recent2.find((x) => x.id === +d.detail) }, refreshHero);
           if (!$("#newSeries")) return;
           homeController = new AbortController();
           newSeries($("#newSeries"), {
@@ -5849,9 +5966,9 @@
       for (const [prefix, list4] of [["i", embedded], ["e", external2]]) list4.forEach((s, i) => {
         const name = [s.name, s.label].join(" ");
         if (!/(?:^|[^a-z])(?:ru|rus|russian)(?:$|[^a-z])|русск/i.test([s.lang, s.language, name].join(" "))) return;
-        const label2 = s.forced || /forced|форсир/i.test(name) ? "\u0420\u0443\u0441\u0441\u043A\u0438\u0435 \xB7 \u0444\u043E\u0440\u0441\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0435" : /sdh|слабослыш/i.test(name) ? "\u0420\u0443\u0441\u0441\u043A\u0438\u0435 \xB7 SDH" : "\u0420\u0443\u0441\u0441\u043A\u0438\u0435";
-        const n = rows.filter((r) => r[1] === label2 || r[1].startsWith(label2 + " \u2116")).length;
-        rows.push([prefix + i, label2 + (n ? " \u2116" + (n + 1) : "")]);
+        const label = s.forced || /forced|форсир/i.test(name) ? "\u0420\u0443\u0441\u0441\u043A\u0438\u0435 \xB7 \u0444\u043E\u0440\u0441\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0435" : /sdh|слабослыш/i.test(name) ? "\u0420\u0443\u0441\u0441\u043A\u0438\u0435 \xB7 SDH" : "\u0420\u0443\u0441\u0441\u043A\u0438\u0435";
+        const n = rows.filter((r) => r[1] === label || r[1].startsWith(label + " \u2116")).length;
+        rows.push([prefix + i, label + (n ? " \u2116" + (n + 1) : "")]);
       });
       if (ready && !rows.some(([id]) => id === subChoice)) subChoice = "off";
       subs.disabled = rows.length === 1;
@@ -6261,9 +6378,9 @@
     if (!host) return;
     host.hidden = !jobs.length;
     for (const j of jobs) {
-      let action = function(label2, fn) {
+      let action = function(label, fn) {
         const b = document.createElement("button");
-        b.textContent = label2;
+        b.textContent = label;
         b.onclick = fn;
         actions.append(b);
       }, resumeJob = function(replay) {

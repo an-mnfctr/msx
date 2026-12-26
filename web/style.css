@@ -215,22 +215,22 @@ dialog:has(.description) .description{padding-bottom:calc(44px + env(safe-area-i
 #updates button[hidden]{display:none}
 #updates button:disabled{opacity:.55}
 @media(max-width:480px){#updates{gap:8px}#updates button{font-size:13px;padding:10px 12px}}
-#health{margin:0 var(--pad) 18px;max-width:1180px}
-#health details{background:#17181d;border-radius:18px;padding:0 20px}
-#health summary{cursor:pointer;list-style:none;padding:17px 0;font-weight:600;display:flex;align-items:center;justify-content:space-between}
-#health summary::-webkit-details-marker{display:none}
-#health summary:after{content:"";width:9px;height:9px;border:solid #ccc;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
-#health details[open] summary:after{transform:translateY(2px) rotate(225deg)}
+:is(#health,#homeLayout){margin:0 var(--pad) 18px;max-width:1180px}
+:is(#health,#homeLayout) details{background:#17181d;border-radius:18px;padding:0 20px}
+:is(#health,#homeLayout) summary{cursor:pointer;list-style:none;padding:17px 0;font-weight:600;display:flex;align-items:center;justify-content:space-between}
+:is(#health,#homeLayout) summary::-webkit-details-marker{display:none}
+:is(#health,#homeLayout) summary:after{content:"";width:9px;height:9px;border:solid #ccc;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+:is(#health,#homeLayout) details[open] summary:after{transform:translateY(2px) rotate(225deg)}
 #health output,#health pre{display:block;color:#cdd0da;font:14px/1.6 system-ui;user-select:text;white-space:pre-wrap;overflow-wrap:anywhere}
 #health pre{max-height:260px;overflow:auto;padding-bottom:16px;font-variant-numeric:tabular-nums}
 #health button{font-size:13px;margin:12px 8px 0 0;padding:12px 15px}
 
 /* Keep the keyboard ring inside the rounded header, clear of the chevron. */
-#health summary{margin-inline:-20px;padding-inline:20px;gap:14px;border-radius:18px}
-#health summary:after{flex:none}
+:is(#health,#homeLayout) summary{margin-inline:-20px;padding-inline:20px;gap:14px;border-radius:18px}
+:is(#health,#homeLayout) summary:after{flex:none}
 #trip summary{border-radius:18px}
-#health summary:focus,#trip summary:focus,.filters summary:focus{outline:none}
-#health summary:focus-visible,#trip summary:focus-visible,.filters summary:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+:is(#health,#homeLayout) summary:focus,#trip summary:focus,.filters summary:focus{outline:none}
+:is(#health,#homeLayout) summary:focus-visible,#trip summary:focus-visible,.filters summary:focus-visible{outline:2px solid #fff;outline-offset:-3px}
 .myTitle,.myTabs{display:flex;align-items:center;margin:0 var(--pad) 18px;gap:8px}
 .myTitle h2{margin:0 auto 0 0;font-size:clamp(28px,3vw,42px)}
 .myTitle button{display:grid;place-items:center;width:42px;height:42px;padding:0}
@@ -316,8 +316,7 @@ main input[type=search]:focus{outline:2px solid #fff;outline-offset:3px}
 .kpRelay form{margin-top:16px;padding-bottom:12px}
 .kpRelay button{max-width:100%;white-space:normal;margin-top:6px}
 .kpRelay #kpEnable{background:white;color:#101115}
-.homeEditor{margin:18px var(--pad);background:#17191f;padding:18px;border-radius:20px}
-.homeEditor summary{font-weight:bold;cursor:pointer}
+#homeLayout .homeEditor[open]{padding-bottom:18px}
 .homeEditor>div>div,.homeEditor label{display:flex;align-items:center;gap:8px}
 .homeEditor>div>div{margin:15px 0}
 .homeEditor label{flex:1}
@@ -425,3 +424,37 @@ main input[type=search]:focus{outline:2px solid #fff;outline-offset:3px}
 .seekPreview span{display:block;padding:4px 8px}
 .stage.idle .seekPreview,.stage .recoverVideo[hidden],.stage .seekPreview[hidden],.seekPreview canvas[hidden]{display:none}
 @media(max-width:650px){.stage .recoverVideo{font-size:14px;padding:10px 12px}}
+.frameCalendar article{grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center}
+.frameCalendar article>*{grid-column:1/-1}
+.frameCalendar article>footer{grid-column:1;min-width:0}
+.frameCalendar article .dateRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;line-height:1.45}
+.frameCalendar .dateRow time{grid-column:3;color:#e3e3eb;font-variant-numeric:tabular-nums}
+.frameCalendar .dateRow .premiereName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a9abb5;font-size:14px}
+.frameCalendar .datesGroup{font-weight:600;color:#b8bbc6}
+.frameCalendar .datesInfo:not([open]){grid-column:2}
+.frameCalendar summary{cursor:pointer;list-style:none;font-size:14px;color:#c3c4ca;display:flex;align-items:center;gap:9px;min-height:36px;width:fit-content;border-radius:8px}
+.frameCalendar summary::-webkit-details-marker{display:none}
+.frameCalendar summary:after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-right:3px}
+.frameCalendar details[open]>summary:after{transform:translateY(2px) rotate(225deg)}
+.frameCalendar summary:focus-visible{outline:2px solid white;outline-offset:3px}
+.frameCalendar summary:hover{color:white}
+.frameCalendar details[open]>:not(summary){margin-top:8px}
+.frameCalendar .datesInfo>*:not(summary){display:block;font-size:14px;line-height:1.45}
+.frameCalendar .datesInfo a{display:inline;padding:0;background:none;font:inherit;border-radius:0}
+.frameCalendar .datesInfo button{margin-bottom:3px}
+@media(max-width:500px){
+ .frameCalendar article{padding:12px 14px;column-gap:8px}
+ .frameCalendar article .dateRow{font-size:15px;gap:4px 8px}
+ .frameCalendar .dateRow .premiereName{grid-row:2;grid-column:1/-1}
+ .frameCalendar article button{padding:10px 12px}
+}
+.resumeTile{position:relative;min-width:0;flex:0 0 21.7vw;scroll-snap-align:center}
+.resumeTile .card{width:100%;scroll-snap-align:none}
+.resumeRemove{position:absolute;top:5px;right:5px;width:36px;height:36px;padding:0;background:#090a0ed9;border:1px solid #fff3}
+.resumeRemove:before,.resumeRemove:after{content:'';position:absolute;width:14px;height:2px;background:currentColor;border-radius:2px;transform:rotate(45deg)}
+.resumeRemove:after{transform:rotate(-45deg)}
+.resumeRemove:hover,.resumeRemove:focus-visible{background:#fff;color:#101115}
+.resumeNotice:not([hidden]){position:fixed;z-index:20;bottom:calc(86px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 8px 8px 18px;font-size:14px;white-space:nowrap;background:#292b32;border-radius:32px;box-shadow:0 4px 24px #0007}
+.resumeNotice button{padding:10px 14px}
+@media(max-width:850px){.resumeTile{flex-basis:61vw}}
+@media(max-width:650px){.resumeTile{flex-basis:26vw}.resumeRemove{width:30px;height:30px;top:4px;right:4px}}
