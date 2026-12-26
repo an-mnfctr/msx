@@ -215,3 +215,12 @@ dialog:has(.description) .description{padding-bottom:calc(44px + env(safe-area-i
 #updates button[hidden]{display:none}
 #updates button:disabled{opacity:.55}
 @media(max-width:480px){#updates{gap:8px}#updates button{font-size:13px;padding:10px 12px}}
+#health{margin:0 var(--pad) 18px;max-width:1180px}
+#health details{background:#17181d;border-radius:18px;padding:0 20px}
+#health summary{cursor:pointer;list-style:none;padding:17px 0;font-weight:600;display:flex;align-items:center;justify-content:space-between}
+#health summary::-webkit-details-marker{display:none}
+#health summary:after{content:"";width:9px;height:9px;border:solid #ccc;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+#health details[open] summary:after{transform:translateY(2px) rotate(225deg)}
+#health output,#health pre{display:block;color:#cdd0da;font:14px/1.6 system-ui;user-select:text;white-space:pre-wrap;overflow-wrap:anywhere}
+#health pre{max-height:260px;overflow:auto;padding-bottom:16px;font-variant-numeric:tabular-nums}
+#health button{font-size:13px;margin:12px 8px 0 0;padding:12px 15px}

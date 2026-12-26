@@ -1,6 +1,6 @@
 (() => {
   // frame-web-src/update.js
-  var version = "1.0.1";
+  var version = "1.1.0";
   var newer = (v) => {
     const current = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current[i]).find((n) => n !== 0);
@@ -115,7 +115,7 @@
     });
   }
   async function writeMP4(url, handle, signal, progress, refresh, wait = delay, blockSize = 16 * 1024 * 1024, control = {}) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     function stage(phase) {
       control.phase = phase;
       control.phaseSince = Date.now();
@@ -139,11 +139,11 @@
     const adaptive = blockSize === 16 * 1024 * 1024;
     const maxSpan = 32 * 1024 * 1024;
     const ahead = [];
-    let bounded = true, lanes = adaptive ? 3 : 2, stalls = 0, healthy = 0;
+    let bounded = true, lanes = adaptive ? 3 : 2, stalls = 0, healthy = 0, breaks = 0;
     async function reconnect() {
       discard();
       control.restart = false;
-      attempts = stalls = healthy = 0;
+      attempts = stalls = healthy = breaks = 0;
       if (adaptive) {
         lanes = 1;
         span = 4 * 1024 * 1024;
@@ -194,7 +194,7 @@
       control.lanes = 0;
     }
     async function receive() {
-      var _a2;
+      var _a2, _b2, _c2;
       signal.throwIfAborted();
       const offset = bytes - tail.length;
       if (ahead.length && ahead[0].offset !== offset) discard();
@@ -249,6 +249,8 @@
         if (![200, 206].includes(r.status)) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u0432\u0438\u0434\u0435\u043E \u0432\u0435\u0440\u043D\u0443\u043B HTTP " + r.status + ".", [401, 403, 408, 410, 429].includes(r.status) || r.status >= 500);
         if (!r.body || !r.url.startsWith("https:")) fail("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D \u0437\u0430\u0449\u0438\u0449\u0451\u043D\u043D\u044B\u0439 \u0432\u0438\u0434\u0435\u043E\u043F\u043E\u0442\u043E\u043A.");
         if (/text\/html|json|mpegurl/i.test(r.headers.get("content-type") || "")) fail("\u0412\u043C\u0435\u0441\u0442\u043E MP4 \u0441\u0435\u0440\u0432\u0435\u0440 \u0432\u0435\u0440\u043D\u0443\u043B \u0434\u0440\u0443\u0433\u043E\u0439 \u0444\u043E\u0440\u043C\u0430\u0442.");
+        const node = (_b2 = new URL(r.url).hostname.match(/\.(ams|msk)-static-\d+\.cdntogo\.net$/i)) == null ? void 0 : _b2[1];
+        (_c2 = control.report) == null ? void 0 : _c2.call(control, "HTTP " + r.status + " \xB7 " + headerMs + " \u043C\u0441 \u0434\u043E \u043E\u0442\u0432\u0435\u0442\u0430" + (node ? " \xB7 \u0443\u0437\u0435\u043B " + node.toUpperCase() : ""));
         const range2 = r.headers.get("content-range");
         const parsed = range2 == null ? void 0 : range2.match(/^bytes (\d+)-(\d+)\/(\d+)$/i);
         const len = Number(r.headers.get("content-length")) || 0;
@@ -364,7 +366,7 @@
         try {
           await receive();
           if (!total || bytes === total) break;
-          stalls = 0;
+          stalls = breaks = 0;
           if (adaptive && lanes < 3 && ++healthy >= 2) {
             lanes++;
             healthy = 0;
@@ -376,6 +378,8 @@
           if (signal.aborted || !e.retry) throw e;
           if (control.hold && (!total || bytes < total)) continue;
           if (control.restart) continue;
+          (_c = control.report) == null ? void 0 : _c.call(control, e.reason + " \xB7 " + (control.phase === "headers" ? "\u043E\u0436\u0438\u0434\u0430\u043D\u0438\u0435 \u043E\u0442\u0432\u0435\u0442\u0430" : "\u043F\u0440\u0438\u0451\u043C \u0434\u0430\u043D\u043D\u044B\u0445"));
+          breaks++;
           healthy = 0;
           stalls = bytes === before ? stalls + 1 : 0;
           if (adaptive) {
@@ -387,7 +391,7 @@
             if (stalls >= 3 && bytes > 0) e.reason = "\u0422\u0440\u0438 \u043F\u043E\u043F\u044B\u0442\u043A\u0438 \u0431\u0435\u0437 \u043D\u043E\u0432\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0432\u043E\u0437\u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443.";
             if (!control.pause) throw e;
             stage("disk");
-            await ((_c = file.flush) == null ? void 0 : _c.call(file));
+            await ((_d = file.flush) == null ? void 0 : _d.call(file));
             signal.throwIfAborted();
             stage("paused");
             await control.pause(e.reason);
@@ -412,11 +416,12 @@
           }
           signal.throwIfAborted();
           if (control.restart || control.hold) continue;
-          if (refresh && (attempts === 1 || attempts === 4 || stalls === 2 || /HTTP (401|403|410)/.test(e.reason))) {
+          const rotate = breaks >= 2;
+          if (refresh) {
             stage("refresh");
             progress(bytes, total, "\u041E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u043C \u0441\u0441\u044B\u043B\u043A\u0443 \xB7 " + attempts + "/5");
             try {
-              url = await refresh() || url;
+              url = await refresh(rotate) || url;
             } catch {
             }
           }
@@ -499,23 +504,23 @@
   }
   function storage(r) {
     return { async createWritable() {
-      let buffer = [], pending = 0;
+      let buffer = [], pending2 = 0;
       async function commit(done = false) {
-        if (!pending && !done) return;
+        if (!pending2 && !done) return;
         const blob = new Blob(buffer);
-        const next = { ...r, bytes: r.bytes + pending, done };
+        const next = { ...r, bytes: r.bytes + pending2, done };
         await tx((v, p, t) => {
           const q = v.get(r.key);
           q.onsuccess = () => {
             const prev = q.result;
             if (!prev || prev.created !== r.created || prev.bytes !== r.bytes || prev.done) return t.abort();
-            if (pending) p.add(blob, [r.key, r.bytes]);
+            if (pending2) p.add(blob, [r.key, r.bytes]);
             v.put(next);
           };
         }, true);
         Object.assign(r, next);
         buffer = [];
-        pending = 0;
+        pending2 = 0;
       }
       return {
         async restore() {
@@ -534,8 +539,8 @@
           r.total = total;
           r.tag = tag;
           buffer.push(chunk.slice());
-          pending += chunk.length;
-          if (pending >= 2097152) await commit();
+          pending2 += chunk.length;
+          if (pending2 >= 2097152) await commit();
         },
         flush: () => commit(),
         close: () => commit(true),
@@ -1197,6 +1202,10 @@
     const o = obj(x);
     return { id: num(o.id), title: str(o.title) };
   }
+  function parseServerLocation(x) {
+    const o = obj(x);
+    return { id: num(o.id), location: str(o.location), name: str(o.name) };
+  }
   function parseItems(x, parse) {
     return objs(obj(x).items).map((v) => parse(v)).filter((v) => v.id > 0);
   }
@@ -1385,7 +1394,7 @@
     return partial >= 0 ? partial : Math.max(0, units.findIndex((u) => u.watching.status !== 1));
   }
   function progressSync(api2, storage2, remote, online = () => navigator.onLine) {
-    const key2 = "frame.pending.v1", session = "frame.history.session";
+    const key3 = "frame.pending.v1", session = "frame.history.session";
     const read = (k) => {
       try {
         return storage2.getItem(k);
@@ -1402,13 +1411,13 @@
     function reset() {
       owner = Date.now().toString(36) + Math.random().toString(36).slice(2);
       put2(session, owner);
-      put2(key2, "[]");
+      put2(key3, "[]");
     }
     if (!owner) reset();
     const current = () => owner === (read(session) || owner) && api2.hasSession();
     function queue() {
       try {
-        return JSON.parse(read(key2) || "[]").filter((p) => p.owner === owner);
+        return JSON.parse(read(key3) || "[]").filter((p) => p.owner === owner);
       } catch {
         return [];
       }
@@ -1418,7 +1427,7 @@
       return p.id === q.id && p.season === q.season && p.video === q.video;
     }
     function forget(p) {
-      if (current()) put2(key2, JSON.stringify(queue().filter((q) => !sameVideo(p, q) || q.at !== p.at || q.time !== p.time)));
+      if (current()) put2(key3, JSON.stringify(queue().filter((q) => !sameVideo(p, q) || q.at !== p.at || q.time !== p.time)));
     }
     async function flush(check = true) {
       if (running2 || !current() || !online() || !queue().length) return;
@@ -1444,8 +1453,8 @@
       if (!current() || time2 <= 0) return;
       const prior = queue();
       const mark = { owner, id, time: time2, at, video: u.number, season: u.snumber || 0 };
-      const pending = prior.filter((p) => !sameVideo(p, mark));
-      put2(key2, JSON.stringify([...pending, mark].slice(-50)));
+      const pending2 = prior.filter((p) => !sameVideo(p, mark));
+      put2(key3, JSON.stringify([...pending2, mark].slice(-50)));
       if (!queue().length) {
         api2.get("/watching/marktime", { id, video: u.number, time: time2, ...u.snumber ? { season: u.snumber } : {} }).catch(() => {
         });
@@ -1479,7 +1488,7 @@
           try {
             const fresh = await read();
             if (fresh.id !== d.id) throw Error();
-            const form = Object.fromEntries(fresh.keys.map((key2) => [key2, fresh.settings[key2]]));
+            const form = Object.fromEntries(fresh.keys.map((key3) => [key3, fresh.settings[key3]]));
             if (fresh.location) form.serverLocation = fresh.location.id;
             if (fresh.streaming != null) form.streamingType = fresh.streaming;
             form[k] = 1 - d.settings[k];
@@ -1506,16 +1515,262 @@
     }
   }
 
+  // frame-web-src/transfer.js
+  function transfer(j, progress, refresh, log2) {
+    const { control, ac, record, handle, url } = j;
+    const { signal } = ac;
+    control.report = log2;
+    const local = () => {
+      control.engine = "\u0412\u043A\u043B\u0430\u0434\u043A\u0430";
+      log2("\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u0432\u043E \u0432\u043A\u043B\u0430\u0434\u043A\u0435 \xB7 Web Worker \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D");
+      return writeMP4(url, handle, signal, progress, refresh, void 0, void 0, control);
+    };
+    if (!window.Worker || location.protocol === "file:") return local();
+    let worker;
+    try {
+      worker = new Worker("./transfer-worker.js?v=" + version);
+    } catch {
+      return local();
+    }
+    return new Promise((resolve, reject) => {
+      let started = false, closed = false;
+      const send = (type, value) => {
+        if (!closed) worker.postMessage({ type, value });
+      };
+      const abort = () => send("abort");
+      const stop2 = () => {
+        closed = true;
+        clearTimeout(timer);
+        signal.removeEventListener("abort", abort);
+        control.reconnect = null;
+        worker.terminate();
+      };
+      function failed() {
+        if (closed) return;
+        stop2();
+        if (signal.aborted) return reject(signal.reason);
+        if (!started) return resolve(local());
+        reject({ reason: "\u0424\u043E\u043D\u043E\u0432\u044B\u0439 \u043F\u0440\u043E\u0446\u0435\u0441\u0441 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u043E\u043C. \u0412\u043E\u0437\u043E\u0431\u043D\u043E\u0432\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443." });
+      }
+      const timer = setTimeout(failed, 8e3);
+      worker.onerror = worker.onmessageerror = failed;
+      worker.onmessage = async ({ data: m }) => {
+        if (closed) return;
+        if (m.state) Object.assign(control, m.state);
+        switch (m.type) {
+          case "ready":
+            clearTimeout(timer);
+            if (signal.aborted) {
+              stop2();
+              reject(signal.reason);
+              return;
+            }
+            try {
+              worker.postMessage({ type: "run", url, record, handle: record ? null : handle, replay: control.replay });
+            } catch {
+              return failed();
+            }
+            started = true;
+            control.replay = false;
+            control.engine = "Web Worker";
+            log2("\u0417\u0430\u043F\u0443\u0449\u0435\u043D Web Worker");
+            control.reconnect = () => {
+              send(control.hold ? "hold" : "restart");
+              control.hold = control.restart = false;
+            };
+            if (control.hold || control.restart) control.reconnect();
+            signal.addEventListener("abort", abort, { once: true });
+            break;
+          case "progress":
+            progress(m.bytes, m.total, m.msg);
+            break;
+          case "log":
+            log2(m.text);
+            break;
+          case "refresh":
+            try {
+              send("reply", await refresh(m.detail));
+            } catch {
+              send("reply", null);
+            }
+            break;
+          case "pause":
+            if (signal.aborted) return;
+            if (record) record.bytes = m.bytes;
+            await control.pause(m.detail);
+            send("reply", control.replay);
+            control.replay = false;
+            break;
+          case "done":
+          case "error":
+            if (record && m.record) Object.assign(record, m.record);
+            stop2();
+            if (m.type === "done") resolve();
+            else reject({ name: m.name, reason: m.reason });
+        }
+      };
+    });
+  }
+
+  // frame-web-src/monitor.js
+  var key2 = "frame.transfer.events.1";
+  var lines = [];
+  var lock;
+  var pending = false;
+  var denied = false;
+  try {
+    lines = JSON.parse(sessionStorage.getItem(key2) || "[]").slice(-36);
+  } catch {
+  }
+  var phases = { headers: "\u041E\u0436\u0438\u0434\u0430\u043D\u0438\u0435 \u043E\u0442\u0432\u0435\u0442\u0430", read: "\u041F\u0440\u0438\u0451\u043C \u0432\u0438\u0434\u0435\u043E", disk: "\u0417\u0430\u043F\u0438\u0441\u044C", size: "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0440\u0430\u0437\u043C\u0435\u0440\u0430", retry: "\u041F\u043E\u0432\u0442\u043E\u0440", refresh: "\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u0441\u0441\u044B\u043B\u043A\u0438", close: "\u0417\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u0435 \u0437\u0430\u043F\u0438\u0441\u0438" };
+  function log(text) {
+    lines.push((/* @__PURE__ */ new Date()).toLocaleTimeString("ru-RU") + "  " + text);
+    lines = lines.slice(-36);
+    try {
+      sessionStorage.setItem(key2, JSON.stringify(lines));
+    } catch {
+    }
+    const events = document.querySelector("#health pre");
+    if (events) events.textContent = [...lines].reverse().join("\n");
+  }
+  function monitor(active, recover) {
+    const wanted = () => !!active() && !document.hidden;
+    async function screen() {
+      if (!wanted()) {
+        const old = lock;
+        lock = null;
+        old == null ? void 0 : old.release().catch(() => {
+        });
+        denied = false;
+        return;
+      }
+      if (!navigator.wakeLock || lock || pending || denied) return;
+      pending = true;
+      try {
+        const token = await navigator.wakeLock.request("screen");
+        if (!wanted()) {
+          await token.release();
+          return;
+        }
+        lock = token;
+        token.addEventListener("release", () => {
+          if (lock === token) {
+            lock = null;
+            denied = true;
+            log("\u0411\u0440\u0430\u0443\u0437\u0435\u0440 \u0441\u043D\u044F\u043B \u0437\u0430\u0449\u0438\u0442\u0443 \u044D\u043A\u0440\u0430\u043D\u0430");
+          }
+        });
+      } catch {
+        denied = true;
+        log("\u0411\u0440\u0430\u0443\u0437\u0435\u0440 \u043D\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0438\u043B \u0443\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0442\u044C \u044D\u043A\u0440\u0430\u043D \u0432\u043A\u043B\u044E\u0447\u0451\u043D\u043D\u044B\u043C");
+      } finally {
+        pending = false;
+      }
+    }
+    function draw2() {
+      screen();
+      const view = document.querySelector("#health output");
+      if (!view) return;
+      const j = active(), c = j == null ? void 0 : j.control;
+      const idle = Math.max(0, Math.floor((Date.now() - Math.max((c == null ? void 0 : c.lastData) || 0, (j == null ? void 0 : j.since) || 0)) / 1e3));
+      const state = !navigator.wakeLock ? "\u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F" : lock ? "\u0432\u043A\u043B\u044E\u0447\u0435\u043D\u0430" : denied ? "\u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430" : "\u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u0430";
+      view.textContent = [
+        "Frame " + version,
+        navigator.onLine ? "\u0412 \u0441\u0435\u0442\u0438" : "\u041D\u0435\u0442 \u0441\u0435\u0442\u0438",
+        document.hidden ? "\u0412 \u0444\u043E\u043D\u0435" : "\u0412\u043A\u043B\u0430\u0434\u043A\u0430 \u0432\u0438\u0434\u043D\u0430",
+        "\u0417\u0430\u0449\u0438\u0442\u0430 \u044D\u043A\u0440\u0430\u043D\u0430 \u043E\u0442 \u0441\u043D\u0430 \u2014 " + state,
+        j ? [c.engine || "\u0417\u0430\u043F\u0443\u0441\u043A", phases[c.phase] || "\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435", "\u041F\u043E\u0442\u043E\u043A\u043E\u0432 \u0434\u043E " + (c.lanes || 1), "\u0411\u0435\u0437 \u0434\u0430\u043D\u043D\u044B\u0445 " + idle + " \u0441", c.headerMs != null ? "\u041E\u0442\u0432\u0435\u0442 \u0437\u0430 " + Math.round(c.headerMs) + " \u043C\u0441" : ""].filter(Boolean).join(" \xB7 ") : "\u041D\u0435\u0442 \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0439 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438"
+      ].join(" \xB7 ");
+    }
+    function back() {
+      denied = false;
+      draw2();
+      if (!document.hidden && navigator.onLine) recover();
+    }
+    document.addEventListener("visibilitychange", () => {
+      log(document.hidden ? "\u0412\u043A\u043B\u0430\u0434\u043A\u0430 \u0441\u043A\u0440\u044B\u0442\u0430" : "\u0412\u043E\u0437\u0432\u0440\u0430\u0442 \u0432\u043E \u0432\u043A\u043B\u0430\u0434\u043A\u0443");
+      if (document.hidden) draw2();
+      else back();
+    });
+    document.addEventListener("freeze", () => log("\u0411\u0440\u0430\u0443\u0437\u0435\u0440 \u043F\u0440\u0438\u043E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u043B \u0432\u043A\u043B\u0430\u0434\u043A\u0443"));
+    document.addEventListener("resume", back);
+    window.addEventListener("online", () => {
+      log("\u0421\u0435\u0442\u044C \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430");
+      back();
+    });
+    window.addEventListener("offline", () => {
+      log("\u041F\u0440\u043E\u043F\u0430\u043B\u043E \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435");
+      draw2();
+    });
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) back();
+    });
+    if (document.wasDiscarded) log("\u0411\u0440\u0430\u0443\u0437\u0435\u0440 \u0432\u044B\u0433\u0440\u0443\u0437\u0438\u043B \u0432\u043A\u043B\u0430\u0434\u043A\u0443 \u0438\u0437 \u043F\u0430\u043C\u044F\u0442\u0438");
+    function mount(host) {
+      host.innerHTML = "<details><summary>\u0414\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043E\u043A</summary><output></output><div><button>\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043E\u0442\u0447\u0451\u0442</button><button>\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0436\u0443\u0440\u043D\u0430\u043B</button></div><pre></pre></details>";
+      const [copy, clear] = host.querySelectorAll("button");
+      const pre = host.querySelector("pre");
+      pre.textContent = [...lines].reverse().join("\n");
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(host.querySelector("output").textContent + "\n" + pre.textContent);
+          copy.textContent = "\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E";
+        } catch {
+          copy.textContent = "\u0421\u043A\u043E\u043F\u0438\u0440\u0443\u0439 \u0442\u0435\u043A\u0441\u0442 \u0432\u0440\u0443\u0447\u043D\u0443\u044E";
+        }
+        setTimeout(() => copy.textContent = "\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043E\u0442\u0447\u0451\u0442", 2500);
+      };
+      clear.onclick = () => {
+        lines = [];
+        pre.textContent = "";
+        try {
+          sessionStorage.removeItem(key2);
+        } catch {
+        }
+      };
+      draw2();
+    }
+    return { draw: draw2, mount };
+  }
+  function cdnRefresh(j, locations, report) {
+    let selected = "", count = 0;
+    return async (rotate) => {
+      let link;
+      try {
+        link = await j.refresh();
+      } catch {
+        report("\u041E\u0448\u0438\u0431\u043A\u0430 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u0441\u0441\u044B\u043B\u043A\u0438");
+      }
+      const original = link || j.url;
+      if (!original) return;
+      const current = new URL(original).searchParams.get("loc");
+      if (!current || !/^[a-z]{2,3}$/i.test(current)) {
+        if (rotate) report("\u0412 \u0441\u0441\u044B\u043B\u043A\u0435 \u043D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E\u0433\u043E \u0432\u044B\u0431\u043E\u0440\u0430 \u0440\u0435\u0433\u0438\u043E\u043D\u0430 CDN");
+        return original;
+      }
+      if (rotate) {
+        const all = await locations().catch(() => []);
+        const choices2 = [...new Set(all.filter((v) => /^[a-z]{2,3}$/i.test(v)))];
+        const next = choices2.filter((v) => v !== (selected || current));
+        if (next.length && choices2.includes(current)) {
+          selected = next[count++ % next.length];
+          report("\u0417\u0430\u043F\u0440\u043E\u0448\u0435\u043D\u0430 \u0441\u043C\u0435\u043D\u0430 \u0440\u0435\u0433\u0438\u043E\u043D\u0430 CDN \u043D\u0430 " + selected.toUpperCase());
+        } else report("\u041D\u0435\u0442 \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D\u043D\u043E\u0433\u043E \u0440\u0435\u0433\u0438\u043E\u043D\u0430 CDN");
+      }
+      return selected ? original.replace(/([?&]loc=)[^&#]*/, "$1" + selected) : original;
+    };
+  }
+
   // frame-web-src/season.js
   var format = (f) => [f.quality || f.h + "p", f.codec.toUpperCase()].filter(Boolean).join(" \xB7 ");
   var amount = (n) => n >= 1073741824 ? (n / 1073741824).toFixed(2) + " \u0413\u0411" : (n / 1048576).toFixed(1) + " \u041C\u0411";
   function choices(host, items2, value, select) {
     host.replaceChildren();
-    for (const [key2, label2] of items2) {
+    for (const [key3, label2] of items2) {
       const button = document.createElement("button");
       button.textContent = label2;
-      button.setAttribute("aria-pressed", String(key2 === value));
-      button.onclick = () => select(key2);
+      button.setAttribute("aria-pressed", String(key3 === value));
+      button.onclick = () => select(key3);
       host.append(button);
     }
   }
@@ -1609,8 +1864,8 @@
         });
         const plan = units.map((u) => {
           const f = cache.get(u).find((f2) => format(f2) === quality);
-          const key2 = [x.id, u.id, f.quality, f.codec, f.h].join("/");
-          const record = { sync: syncSource2(x, u), key: key2, name: filename(x.title, u, f), mid: u.id, quality: f.quality, codec: f.codec, h: f.h, w: f.w, created: Date.now(), bytes: 0, total: 0, done: false };
+          const key3 = [x.id, u.id, f.quality, f.codec, f.h].join("/");
+          const record = { sync: syncSource2(x, u), key: key3, name: filename(x.title, u, f), mid: u.id, quality: f.quality, codec: f.codec, h: f.h, w: f.w, created: Date.now(), bytes: 0, total: 0, done: false };
           if (voice && voice !== "default") {
             record.audio = { index: u.audios.findIndex((t) => voiceKey2(t) === voice), count: u.audios.length, label: audio.get(voice) };
           }
@@ -1618,17 +1873,17 @@
         });
         const known = await existing();
         if (stale()) return;
-        const pending = plan.filter(({ u, record }) => {
+        const pending2 = plan.filter(({ u, record }) => {
           if (!known.has(record.key)) return true;
           rows.get(u).querySelector("small").textContent = "\u0423\u0436\u0435 \u0432 \xAB\u041C\u043E\u0451\xBB";
           return false;
         });
-        if (!pending.length) {
+        if (!pending2.length) {
           note.textContent = "\u0412\u0441\u0435 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u044B\u0435 \u0441\u0435\u0440\u0438\u0438 \u0443\u0436\u0435 \u0432 \xAB\u041C\u043E\u0451\xBB";
           return;
         }
         note.textContent = "\u0421\u0447\u0438\u0442\u0430\u0435\u043C \u0440\u0430\u0437\u043C\u0435\u0440\u2026";
-        await pool(pending, async ({ u, f, record, url }) => {
+        await pool(pending2, async ({ u, f, record, url }) => {
           const size2 = sizes.get(f) || await inspectSize(url, controller2.signal);
           if (stale()) return;
           if (size2) sizes.set(f, size2);
@@ -1636,9 +1891,9 @@
           rows.get(u).querySelector("small").textContent = size2 ? amount(size2) : "\u0420\u0430\u0437\u043C\u0435\u0440 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D";
         });
         if (stale()) return;
-        const total = pending.reduce((n, p) => n + p.record.total, 0);
-        const unknown = pending.filter((p) => !p.record.total).length;
-        sum.textContent = "\u041A \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0435 \xB7 " + pending.length + " \u0438\u0437 " + episodes.length + " \xB7 " + (unknown ? total ? "\u043E\u0442 " + amount(total) : "\u0440\u0430\u0437\u043C\u0435\u0440 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D" : amount(total));
+        const total = pending2.reduce((n, p) => n + p.record.total, 0);
+        const unknown = pending2.filter((p) => !p.record.total).length;
+        sum.textContent = "\u041A \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0435 \xB7 " + pending2.length + " \u0438\u0437 " + episodes.length + " \xB7 " + (unknown ? total ? "\u043E\u0442 " + amount(total) : "\u0440\u0430\u0437\u043C\u0435\u0440 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D" : amount(total));
         if (!voice) {
           note.textContent = "\u041E\u0437\u0432\u0443\u0447\u043A\u0430 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u043D\u0435 \u0434\u043B\u044F \u0432\u0441\u0435\u0445 \u0441\u0435\u0440\u0438\u0439. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u0443\u044E.";
           return;
@@ -1650,7 +1905,7 @@
           note.textContent = "\u041C\u0430\u043B\u043E \u043C\u0435\u0441\u0442\u0430 \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435. \u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E " + amount(Math.max(0, free));
           return;
         }
-        note.textContent = unknown ? "\u041D\u0435\u0442 \u0440\u0430\u0437\u043C\u0435\u0440\u0430 \u0434\u043B\u044F " + unknown + " \u0441\u0435\u0440\u0438\u0439. \u0418\u0442\u043E\u0433 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D." : "\u041C\u043E\u0451 \u2192 \u041E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430" + (known.size && units.length > pending.length ? " \xB7 \u041F\u043E\u0432\u0442\u043E\u0440\u044B \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u044B" : "");
+        note.textContent = unknown ? "\u041D\u0435\u0442 \u0440\u0430\u0437\u043C\u0435\u0440\u0430 \u0434\u043B\u044F " + unknown + " \u0441\u0435\u0440\u0438\u0439. \u0418\u0442\u043E\u0433 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D." : "\u041C\u043E\u0451 \u2192 \u041E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430" + (known.size && units.length > pending2.length ? " \xB7 \u041F\u043E\u0432\u0442\u043E\u0440\u044B \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u044B" : "");
         start2.textContent = unknown ? "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0431\u0435\u0437 \u0440\u0430\u0437\u043C\u0435\u0440\u0430" : "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame";
         start2.disabled = false;
         start2.onclick = async () => {
@@ -1658,7 +1913,7 @@
           busy = true;
           el.querySelectorAll("button,input").forEach((b) => b.disabled = true);
           try {
-            await enqueue(pending);
+            await enqueue(pending2);
             note.textContent = "\u041E\u0447\u0435\u0440\u0435\u0434\u044C \u0438 \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441 \u0432 \xAB\u041C\u043E\u0451\xBB";
             start2.textContent = "\u0414\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u043E \u2713";
           } catch {
@@ -1877,10 +2132,10 @@
       if (!genres.length) genres = [...new Map(rows.flatMap((x) => x.genres).filter((g) => g.id).map((g) => [g.id, g])).values()];
     }
     const groups = { genre: cartoons ? [["", "\u0412\u0441\u0435"], ["movie", "\u041C\u0443\u043B\u044C\u0442\u0444\u0438\u043B\u044C\u043C\u044B"], ["serial", "\u041C\u0443\u043B\u044C\u0442\u0441\u0435\u0440\u0438\u0430\u043B\u044B"]] : [["", "\u0412\u0441\u0435 \u0436\u0430\u043D\u0440\u044B"], ...genres.map((g) => [String(g.id), g.title])], sort: live ? sorts : [["-updated", "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E"], ["-year", "\u041F\u043E \u0433\u043E\u0434\u0430\u043C"]] };
-    function control(key2, label2) {
+    function control(key3, label2) {
       var _a;
-      const options = groups[key2];
-      return `<details><summary>${label2} \xB7 ${esc(((_a = options.find(([id]) => id === f[key2])) == null ? void 0 : _a[1]) || "\u0412\u044B\u0431\u0440\u0430\u043D\u043E")}</summary><div>${options.map(([id, text]) => `<button data-filter="${key2}" value="${esc(id)}" aria-pressed="${id === f[key2]}">${esc(text)}</button>`).join("")}</div></details>`;
+      const options = groups[key3];
+      return `<details><summary>${label2} \xB7 ${esc(((_a = options.find(([id]) => id === f[key3])) == null ? void 0 : _a[1]) || "\u0412\u044B\u0431\u0440\u0430\u043D\u043E")}</summary><div>${options.map(([id, text]) => `<button data-filter="${key3}" value="${esc(id)}" aria-pressed="${id === f[key3]}">${esc(text)}</button>`).join("")}</div></details>`;
     }
     main.innerHTML = "<h2>" + title + '</h2><div class="filters">' + control("genre", cartoons ? "\u0424\u043E\u0440\u043C\u0430\u0442" : "\u0416\u0430\u043D\u0440") + control("sort", "\u0421\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u043A\u0430") + '</div><div id="catalogGrid"></div><button id="more">\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0435\u0449\u0451</button>' + (!live ? '<p class="note">\u0414\u0435\u043C\u043E\u043A\u0430\u0442\u0430\u043B\u043E\u0433 \xB7 \u0412\u043E\u0439\u0434\u0438 \u0434\u043B\u044F \u043F\u043E\u043B\u043D\u043E\u0433\u043E \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0438 \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u043E\u0432.</p>' : "");
     const more = $("#more"), grid = $("#catalogGrid");
@@ -2074,12 +2329,13 @@
         html = hero(top) + row("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", recent) + row("\u0421\u0435\u0439\u0447\u0430\u0441 \u0441\u043C\u043E\u0442\u0440\u044F\u0442", popular) + row("\u041D\u043E\u0432\u0438\u043D\u043A\u0438", fresh);
         if (matchMedia("(max-width:650px)").matches) html = hero(top) + row("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", recent) + row("\u0421\u0442\u043E\u0438\u0442 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C", live ? popular : demos.filter((x) => x.poster && x !== top)) + row("\u041D\u043E\u0432\u0438\u043D\u043A\u0438", fresh);
       } else if (i === 3) {
-        main.innerHTML = '<h2>\u041C\u043E\u0451</h2><section id="updates"></section><section id="trip"></section><section id="jobs" hidden><h3>\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438</h3><small>\u041F\u043E\u0441\u043B\u0435 \u0437\u0430\u043A\u0440\u044B\u0442\u0438\u044F \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0432 Frame \u043C\u043E\u0436\u043D\u043E \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C. \u0414\u043B\u044F \u0437\u0430\u043F\u0438\u0441\u0438 MP4 \u043D\u0430 \u0434\u0438\u0441\u043A \u043E\u0441\u0442\u0430\u0432\u044C \u0432\u043A\u043B\u0430\u0434\u043A\u0443 \u043E\u0442\u043A\u0440\u044B\u0442\u043E\u0439.</small></section><section id="shelf"><h3>\u041E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430</h3><small id="shelfInfo"></small><div id="copies"></div></section>' + tools() + '<div id="library"></div>';
+        main.innerHTML = '<h2>\u041C\u043E\u0451</h2><section id="updates"></section><section id="health"></section><section id="trip"></section><section id="jobs" hidden><h3>\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438</h3><small>\u041F\u043E\u0441\u043B\u0435 \u0437\u0430\u043A\u0440\u044B\u0442\u0438\u044F \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0432 Frame \u043C\u043E\u0436\u043D\u043E \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C. \u0414\u043B\u044F \u0437\u0430\u043F\u0438\u0441\u0438 MP4 \u043D\u0430 \u0434\u0438\u0441\u043A \u043E\u0441\u0442\u0430\u0432\u044C \u0432\u043A\u043B\u0430\u0434\u043A\u0443 \u043E\u0442\u043A\u0440\u044B\u0442\u043E\u0439.</small></section><section id="shelf"><h3>\u041E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430</h3><small id="shelfInfo"></small><div id="copies"></div></section>' + tools() + '<div id="library"></div>';
         updates($("#updates"), () => {
           if (jobs.some((j) => !j.record && activeJob(j))) return "\u0414\u043E\u0436\u0434\u0438\u0441\u044C \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u0437\u0430\u043F\u0438\u0441\u0438 MP4 \u043D\u0430 \u0434\u0438\u0441\u043A.";
           if (jobs.some((j) => j.state === "active" || j.state === "queued")) return "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u043E\u0441\u0442\u0430\u0432\u044C \u0432\u0441\u0435 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u043D\u0430 \u043F\u0430\u0443\u0437\u0443 \u0438\u043B\u0438 \u0434\u043E\u0436\u0434\u0438\u0441\u044C \u0438\u0445 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F.";
         }, requestedUpdate);
         requestedUpdate = false;
+        health.mount($("#health"));
         updateJobs();
         drawShelf();
         trip($("#trip"), {
@@ -2355,12 +2611,12 @@
       gear: "M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M9 17v4"
     };
     const icon = (k) => '<svg width="23" height="23" viewBox="0 0 24 24" fill="' + (k === "play" ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="' + (k === "pause" ? 4 : 2) + '" stroke-linecap="round" stroke-linejoin="round"><path d="' + icons[k] + '"/></svg>';
-    const key2 = (k, t) => '<button id="p-' + k + '" aria-label="' + t + '" title="' + t + '">' + icon(k) + "</button>";
+    const key3 = (k, t) => '<button id="p-' + k + '" aria-label="' + t + '" title="' + t + '">' + icon(k) + "</button>";
     const pick = (k, t) => '<button class="trackPick" id="' + k + '" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" data-label="' + t + '">' + t + "<strong></strong></button>";
     const owner = show(`<div class="stage"><video playsinline tabindex="0"></video><div class="caption"></div><div class="film">${info.id ? '<button id="toCard">\u2039 ' + (info.sub ? "\u041A \u0441\u0435\u0440\u0438\u044F\u043C" : "\u041A \u0444\u0438\u043B\u044C\u043C\u0443") + "</button>" : ""}<strong>${esc(info.title || (file == null ? void 0 : file.name))}</strong> ${esc(info.sub)}</div>
- <span class="loader" role="status" aria-label="\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u0432\u0438\u0434\u0435\u043E"></span><div class="transport">${key2("back", "\u041D\u0430\u0437\u0430\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}${key2("play", "\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438")}${key2("forward", "\u0412\u043F\u0435\u0440\u0451\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}</div>
+ <span class="loader" role="status" aria-label="\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u0432\u0438\u0434\u0435\u043E"></span><div class="transport">${key3("back", "\u041D\u0430\u0437\u0430\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}${key3("play", "\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438")}${key3("forward", "\u0412\u043F\u0435\u0440\u0451\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}</div>
  <div class="control"><div class="timeline"><time id="elapsed">0:00</time><input type="range" min="0" max="100" step="0.1" value="0" aria-label="\u041F\u0435\u0440\u0435\u043C\u043E\u0442\u043A\u0430"><time id="total">\u2013:\u2013\u2013</time></div>
- <div class="bottom">${key2("sound", "\u0417\u0432\u0443\u043A")}${pick("quality", "\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E")}${pick("audio", "\u041E\u0437\u0432\u0443\u0447\u043A\u0430")}<button id="subs" class="trackPick" data-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu">\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B<strong>\u0412\u044B\u043A\u043B</strong></button>${file ? "" : key2("gear", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 4K")}${key2("full", "\u041D\u0430 \u0432\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D")}</div></div>
+ <div class="bottom">${key3("sound", "\u0417\u0432\u0443\u043A")}${pick("quality", "\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E")}${pick("audio", "\u041E\u0437\u0432\u0443\u0447\u043A\u0430")}<button id="subs" class="trackPick" data-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu">\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B<strong>\u0412\u044B\u043A\u043B</strong></button>${file ? "" : key3("gear", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 4K")}${key3("full", "\u041D\u0430 \u0432\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D")}</div></div>
  <div id="subMenu" role="menu" aria-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" hidden></div><div class="device" hidden></div><div id="error" role="status"></div></div>`, true);
     const v = $("video"), stage = $(".stage"), seek = $(".timeline input"), quality = $("#quality"), audio = $("#audio"), subs = $("#subs"), gear = $(".stage .device"), error2 = $("#error");
     if (info.id) $("#toCard").onclick = () => detail(info.id);
@@ -2857,7 +3113,29 @@
   var unavailable = false;
   var copies = [];
   var activeJob = (j) => ["queued", "active", "paused"].includes(j.state);
+  var health = monitor(() => running, () => {
+    var _a;
+    const j = running;
+    if (j) {
+      const c = j.control;
+      if (!c.hold && ["headers", "read", "retry"].includes(c.phase) && Date.now() - Math.max(j.since, c.lastData || 0, j.tick) > 12e3) {
+        log("\u0412\u043E\u0437\u0432\u0440\u0430\u0442 \xB7 \u043F\u0435\u0440\u0435\u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u043F\u043E\u0441\u043B\u0435 \u043F\u0440\u043E\u0441\u0442\u043E\u044F");
+        c.restart = true;
+        (_a = c.reconnect) == null ? void 0 : _a.call(c);
+      }
+    }
+    for (const job of jobs) {
+      if (job.auto && job.state === "paused" && (!job.record || live)) {
+        job.auto = false;
+        job.state = "queued";
+        job.msg = "\u0412\u043E\u0437\u043E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u043C \u043F\u043E\u0441\u043B\u0435 \u0432\u043E\u0437\u0432\u0440\u0430\u0442\u0430";
+        log("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u043C \u043F\u043E\u0441\u043B\u0435 \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u043E\u0439 \u043F\u0430\u0443\u0437\u044B");
+      }
+    }
+    pump();
+  });
   function updateJobs() {
+    health.draw();
     const active = jobs.filter(activeJob);
     const badge = $('nav [data-tab="3"]');
     if (active.length) badge.dataset.jobs = active.length;
@@ -2878,6 +3156,7 @@
           return;
         }
         if (replay && !confirm("\u0421\u0435\u0440\u0432\u0435\u0440\u0443 \u0431\u0443\u0434\u0435\u0442 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D \u0437\u0430\u043F\u0440\u043E\u0441 \u0432\u0441\u0435\u0433\u043E \u0444\u0430\u0439\u043B\u0430. Frame \u0437\u0430\u043D\u043E\u0432\u043E \u043F\u043E\u043B\u0443\u0447\u0438\u0442 " + sizeLabel(j.bytes) + " \u043F\u043E \u0441\u0435\u0442\u0438, \u0441\u0432\u0435\u0440\u0438\u0442 \u0441\u0442\u044B\u043A \u0438 \u0434\u043E\u043F\u0438\u0448\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0430\u044E\u0449\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435. \u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C?")) return;
+        j.auto = false;
         j.control.replay = replay;
         j.state = "queued";
         j.msg = "\u0412 \u043E\u0447\u0435\u0440\u0435\u0434\u0438";
@@ -2910,6 +3189,7 @@
       actions.replaceChildren();
       if (j.state === "active") action("\u041F\u0430\u0443\u0437\u0430", () => {
         var _a, _b;
+        j.manual = true;
         j.control.hold = true;
         (_b = (_a = j.control).reconnect) == null ? void 0 : _b.call(_a);
         j.msg = "\u0421\u0442\u0430\u0432\u0438\u043C \u043D\u0430 \u043F\u0430\u0443\u0437\u0443\u2026";
@@ -2962,6 +3242,7 @@
       updateJobs();
       return;
     }
+    j.manual = false;
     running = j;
     j.state = "active";
     j.tick = j.since = Date.now();
@@ -2977,7 +3258,11 @@
   async function runJob(j) {
     j.started = true;
     const signal = j.ac.signal;
+    const report = (text) => log("\u2116" + j.id + " \xB7 " + ((j.bytes || 0) / 1048576).toFixed(1) + " \u041C\u0411 \xB7 " + text);
+    const refresh = cdnRefresh(j, async () => parseItems(await api.get("/references/server-location", {}, { signal }), parseServerLocation).map((x) => x.location), report);
     j.control.pause = (reason) => new Promise((resolve) => {
+      j.auto = !!reason && !j.manual && (document.hidden || !navigator.onLine);
+      report(reason || "\u041F\u0430\u0443\u0437\u0430 \u0432\u0440\u0443\u0447\u043D\u0443\u044E");
       j.state = "paused";
       j.msg = reason ? reason + " \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u043F\u0440\u0438\u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430." : "\u041D\u0430 \u043F\u0430\u0443\u0437\u0435";
       j.resume = () => {
@@ -2996,7 +3281,7 @@
       } catch {
       }
       signal.throwIfAborted();
-      await writeMP4(j.url, j.handle, signal, (bytes, total, msg) => {
+      await transfer(j, (bytes, total, msg) => {
         j.bytes = bytes;
         j.total = total;
         j.msg = msg || "\u0421\u043A\u0430\u0447\u0438\u0432\u0430\u043D\u0438\u0435";
@@ -3005,7 +3290,8 @@
           j.draw = j.tick;
           updateJobs();
         }
-      }, j.refresh, void 0, void 0, j.control);
+      }, refresh, report);
+      report("\u0417\u0430\u043F\u0438\u0441\u044C \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430");
       j.state = "done";
       j.msg = "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u043E";
       if (j.record) {
@@ -3014,11 +3300,17 @@
         drawShelf();
       }
     } catch (e) {
+      report(signal.aborted ? "\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430" : e.name === "QuotaExceededError" ? "\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u043C\u0435\u0441\u0442\u0430" : e.reason || "\u0421\u0431\u043E\u0439 \u0437\u0430\u043F\u0438\u0441\u0438");
       j.state = signal.aborted ? "cancelled" : "error";
       j.msg = signal.aborted ? "\u041E\u0442\u043C\u0435\u043D\u0435\u043D\u043E" : e.reason || (e.name === "QuotaExceededError" ? "\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u043C\u0435\u0441\u0442\u0430 \u043D\u0430 \u0434\u0438\u0441\u043A\u0435" : "\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u043F\u0438\u0441\u0438 \u0444\u0430\u0439\u043B\u0430 \xB7 " + e.name);
     } finally {
       if (running === j) running = null;
       if (j.record && j.state === "error") {
+        try {
+          const saved2 = (await list()).find((r) => r.key === j.record.key && r.created === j.record.created);
+          if (saved2) Object.assign(j.record, saved2);
+        } catch {
+        }
         j.state = "paused";
         j.bytes = j.record.bytes;
         j.started = false;
@@ -3136,8 +3428,8 @@
             var _a;
             e.preventDefault();
             if (!serialUnits.length) check.abort();
-            const key2 = [x.id, u.id, f.quality, f.codec, f.h].join("/");
-            if (jobs.some((j) => activeJob(j) && j.key === key2)) {
+            const key3 = [x.id, u.id, f.quality, f.codec, f.h].join("/");
+            if (jobs.some((j) => activeJob(j) && j.key === key3)) {
               status.textContent = "\u0423\u0436\u0435 \u0432 \xAB\u041C\u043E\u0451 \u2192 \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB";
               return;
             }
@@ -3153,7 +3445,7 @@
                 const fresh = mp4Files(parseMediaLinks(data).files).find((v) => v.file === f.file && v.quality === f.quality && v.codec === f.codec && v.h === f.h && v.w === f.w);
                 return fresh == null ? void 0 : fresh.urls.http;
               };
-              jobs.push({ id: ++serialJob, key: key2, name: handle.name, created: Date.now(), state: "queued", msg: "\u0412 \u043E\u0447\u0435\u0440\u0435\u0434\u0438", url, ac, handle, refresh, control: {} });
+              jobs.push({ id: ++serialJob, key: key3, name: handle.name, created: Date.now(), state: "queued", msg: "\u0412 \u043E\u0447\u0435\u0440\u0435\u0434\u0438", url, ac, handle, refresh, control: {} });
               pump();
               status.textContent = "\u0414\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u043E \u0432 \xAB\u041C\u043E\u0451 \u2192 \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB. \u041C\u043E\u0436\u043D\u043E \u0432\u044B\u0431\u0438\u0440\u0430\u0442\u044C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0443\u044E \u0441\u0435\u0440\u0438\u044E.";
               if (page === 3 && !$("#jobs")) render(3);
