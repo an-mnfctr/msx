@@ -1,4 +1,402 @@
 (() => {
+  // frame-web-src/mosfilm.json
+  var mosfilm_default = [
+    {
+      name: "\u0418\u0432\u0430\u043D \u0412\u0430\u0441\u0438\u043B\u044C\u0435\u0432\u0438\u0447 \u043C\u0435\u043D\u044F\u0435\u0442 \u043F\u0440\u043E\u0444\u0435\u0441\u0441\u0438\u044E",
+      year: "1973",
+      source: "https://www.mosfilm.ru/cinema/films/ivan-vasilevich-menyaet-professiyu/",
+      parts: [
+        {
+          RUTUBE: "https://rutube.ru/play/embed/495d066ddad79728924c601b6dadad9d/",
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456239940",
+          YouTube: "https://www.youtube.com/embed/TQ8onQu5QKY"
+        }
+      ]
+    },
+    {
+      name: "\u0411\u0440\u0438\u043B\u043B\u0438\u0430\u043D\u0442\u043E\u0432\u0430\u044F \u0440\u0443\u043A\u0430",
+      year: "1968",
+      source: "https://www.mosfilm.ru/cinema/films/brilliantovaya-ruka/",
+      parts: [
+        {
+          RUTUBE: "https://rutube.ru/play/embed/1a7baf7b3eb80925774b0174b1e2c0f9/",
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456239942",
+          YouTube: "https://www.youtube.com/embed/eRH5T6NoBSU"
+        }
+      ]
+    },
+    {
+      name: "\u0414\u0435\u0432\u0447\u0430\u0442\u0430",
+      year: "1961",
+      source: "https://www.mosfilm.ru/cinema/films/devchata/",
+      parts: [
+        {
+          RUTUBE: "https://rutube.ru/play/embed/7358ddc35dd78d6f136be8e99f8be457/",
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456239941",
+          YouTube: "https://www.youtube.com/embed/sFfBxbU0JPk"
+        }
+      ]
+    },
+    {
+      name: "\u0414\u0436\u0435\u043D\u0442\u043B\u044C\u043C\u0435\u043D\u044B \u0443\u0434\u0430\u0447\u0438",
+      year: "1971",
+      source: "https://www.mosfilm.ru/cinema/films/dzhentlmeny-udachi/",
+      parts: [
+        {
+          RUTUBE: "https://rutube.ru/play/embed/8f50ed5a7841ff1418671a3c6b7440d4/",
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456239960",
+          YouTube: "https://www.youtube.com/embed/a0215Dl5RV0"
+        }
+      ]
+    },
+    {
+      name: "\u0418\u0440\u043E\u043D\u0438\u044F \u0441\u0443\u0434\u044C\u0431\u044B, \u0438\u043B\u0438 \u0441 \u043B\u0435\u0433\u043A\u0438\u043C \u043F\u0430\u0440\u043E\u043C!",
+      year: "1976",
+      source: "https://www.mosfilm.ru/cinema/films/ironiya-sudby-ili-s-legkim-parom/",
+      parts: [
+        {
+          RUTUBE: "https://rutube.ru/play/embed/2d0899d6388926b7caa66a09e9073572/",
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456241164",
+          YouTube: "https://www.youtube.com/embed/Q2Bo1QH3aF8"
+        },
+        {
+          RUTUBE: "https://rutube.ru/play/embed/83e55d3104776e47517b7bbab318e018/",
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456239937",
+          YouTube: "https://www.youtube.com/embed/fhRz-UQvhkQ"
+        }
+      ]
+    },
+    {
+      name: "\u041A\u0430\u0432\u043A\u0430\u0437\u0441\u043A\u0430\u044F \u043F\u043B\u0435\u043D\u043D\u0438\u0446\u0430, \u0438\u043B\u0438 \u041D\u043E\u0432\u044B\u0435 \u043F\u0440\u0438\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F \u0428\u0443\u0440\u0438\u043A\u0430",
+      year: "1966",
+      source: "https://www.mosfilm.ru/cinema/films/kavkazskaya-plennitsa-ili-novye-priklyucheniya-shurika/",
+      parts: [
+        {
+          RUTUBE: "https://rutube.ru/play/embed/d248673b3bc922010d44156dfcffae3a/",
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456241163",
+          YouTube: "https://www.youtube.com/embed/0f1LxDfNpv0"
+        }
+      ]
+    },
+    {
+      name: "\u0425\u0438\u0442\u0440\u043E\u0432\u043A\u0430. \u0417\u043D\u0430\u043A \u0447\u0435\u0442\u044B\u0440\u0451\u0445",
+      year: "2023",
+      source: "https://www.mosfilm.ru/cinema/films/khitrovka-znak-chetyryekh/",
+      parts: [
+        {
+          RUTUBE: "https://rutube.ru/play/embed/e4815c220252ceac0ea9c0460b8cf5bc/",
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456240803",
+          YouTube: "https://www.youtube.com/embed/bf5P3wQZ3fc"
+        }
+      ]
+    },
+    {
+      name: "\u041B\u044E\u0431\u043E\u0432\u044C \u0438 \u0433\u043E\u043B\u0443\u0431\u0438",
+      year: "1984",
+      source: "https://www.mosfilm.ru/cinema/films/lyubov-i-golubi/",
+      parts: [
+        {
+          RUTUBE: "https://rutube.ru/play/embed/68781d890618ea50933ec020fd5060bf/",
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456240820",
+          YouTube: "https://www.youtube.com/embed/qYPVTBIgF7Q"
+        }
+      ]
+    },
+    {
+      name: "\u041C\u043E\u0441\u043A\u0432\u0430 \u0441\u043B\u0435\u0437\u0430\u043C \u043D\u0435 \u0432\u0435\u0440\u0438\u0442",
+      year: "1979",
+      source: "https://www.mosfilm.ru/cinema/films/moskva-slezam-ne-verit/",
+      parts: [
+        {
+          RUTUBE: "https://rutube.ru/play/embed/c3f9a356e9e04ac607b4d7d295648eab/",
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456240834",
+          YouTube: "https://www.youtube.com/embed/X7GuhjGZ-xs"
+        },
+        {
+          RUTUBE: "https://rutube.ru/play/embed/993a315cc6dbb860b88d1b1171e85d3b/",
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456240834",
+          YouTube: "https://www.youtube.com/embed/uUVd9j543s8"
+        }
+      ]
+    },
+    {
+      name: '\u041E\u043F\u0435\u0440\u0430\u0446\u0438\u044F "\u042B" \u0438 \u0434\u0440\u0443\u0433\u0438\u0435 \u043F\u0440\u0438\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F \u0428\u0443\u0440\u0438\u043A\u0430',
+      year: "1965",
+      source: "https://www.mosfilm.ru/cinema/films/operatsiya-y-i-drugie-priklyucheniya-shurika/",
+      parts: [
+        {
+          RUTUBE: "https://rutube.ru/play/embed/e54d88c3a4645cf4109c0ce4e02d012f/",
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456240819",
+          YouTube: "https://www.youtube.com/embed/URZbI6gi6OI"
+        }
+      ]
+    },
+    {
+      name: "\u041E\u0441\u0432\u043E\u0431\u043E\u0436\u0434\u0435\u043D\u0438\u0435. \u0424\u0438\u043B\u044C\u043C 1. \u041E\u0433\u043D\u0435\u043D\u043D\u0430\u044F \u0434\u0443\u0433\u0430",
+      year: "1968",
+      source: "https://www.mosfilm.ru/cinema/films/osvobozhdenie-film-1-ognennaya-duga/",
+      parts: [
+        {
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456240186",
+          YouTube: "https://www.youtube.com/embed/GZlzMhfx2hQ"
+        }
+      ]
+    },
+    {
+      name: "\u0429\u0438\u0442 \u0438 \u043C\u0435\u0447",
+      year: "1967",
+      source: "https://www.mosfilm.ru/cinema/films/shchit-i-mech/",
+      parts: [
+        {
+          YouTube: "https://www.youtube.com/embed/4f-9REDLyZE"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/B-sM6yS9s6A"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/x6Ct6EnGk40"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/844cLSXa20c"
+        }
+      ]
+    },
+    {
+      name: "\u0421\u043B\u0443\u0436\u0435\u0431\u043D\u044B\u0439 \u0440\u043E\u043C\u0430\u043D",
+      year: "1977",
+      source: "https://www.mosfilm.ru/cinema/films/sluzhebnyy-roman/",
+      parts: [
+        {
+          RUTUBE: "https://rutube.ru/play/embed/9b8a20607f7a35bde58aaf51fd9d8348/",
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456241160",
+          YouTube: "https://www.youtube.com/embed/hR-1QGMK75c"
+        },
+        {
+          RUTUBE: "https://rutube.ru/play/embed/45fd0c7752add6e3cad61521a8869dac/",
+          YouTube: "https://www.youtube.com/embed/kUNy3NrxZAc"
+        }
+      ]
+    },
+    {
+      name: "\u0421\u0442\u0430\u043B\u043A\u0435\u0440",
+      year: "1979",
+      source: "https://www.mosfilm.ru/cinema/films/stalker/",
+      parts: [
+        {
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456240900",
+          YouTube: "https://www.youtube.com/embed/X4V8q7gLkJU"
+        }
+      ]
+    },
+    {
+      name: "\u0421\u0442\u0430\u0440\u044B\u0439 \u041D\u043E\u0432\u044B\u0439 \u0433\u043E\u0434",
+      year: "1980",
+      source: "https://www.mosfilm.ru/cinema/films/staryy-novyy-god/",
+      parts: [
+        {
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456241131",
+          YouTube: "https://www.youtube.com/embed/vSAVYvnSJ3U"
+        },
+        {
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456241130",
+          YouTube: "https://www.youtube.com/embed/M7JCEQDunGo"
+        }
+      ]
+    },
+    {
+      name: "\u0412\u0435\u0447\u043D\u044B\u0439 \u0437\u043E\u0432",
+      year: "1973",
+      source: "https://www.mosfilm.ru/cinema/films/vechnyy-zov/",
+      parts: [
+        {
+          YouTube: "https://www.youtube.com/embed/0Th7a3HW_XI"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/5EbHSD4JuqE"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/r-juqxOuLW4"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/AYCHVL7Mklk"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/-R5pXL29rcs"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/WnMqUFtRh3s"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/Rxf1LqX0nYY"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/MODJpMYJX0Y"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/FfNXHvotlnE"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/rb2IRncjQlQ"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/4djIJqGQYM4"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/NTBi77oQ8vw"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/ad_2dczrm2c"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/QdnalWHUmz0"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/ce_bYBOOAY0"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/8jvdMmHqrQw"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/9lA-l0QBbpU"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/ZoY9yBQcahU"
+        },
+        {
+          YouTube: "https://www.youtube.com/embed/T8mGPFW0nMg"
+        }
+      ]
+    },
+    {
+      name: "\u0417\u043E\u043B\u043E\u0442\u043E\u0439 \u0442\u0435\u043B\u0451\u043D\u043E\u043A",
+      year: "1968",
+      source: "https://www.mosfilm.ru/cinema/films/zolotoy-telenok/",
+      parts: [
+        {
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456239981",
+          YouTube: "https://www.youtube.com/embed/jchmRazCbJM"
+        },
+        {
+          "VK \u0412\u0438\u0434\u0435\u043E": "https://vk.com/video_ext.php?oid=-20286388&id=456239982",
+          YouTube: "https://www.youtube.com/embed/pyqD23zX0YI"
+        }
+      ]
+    }
+  ];
+
+  // frame-web-src/providers.js
+  var fold = (s) => s.toLowerCase().replace(/ё/g, "\u0435").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  var enabled = () => localStorage.getItem("frame.studio.enabled") !== "0";
+  function sourceSettings(host) {
+    const b = button(host, "", () => {
+      localStorage.setItem("frame.studio.enabled", enabled() ? "0" : "1");
+      paint();
+    });
+    function paint() {
+      b.setAttribute("aria-pressed", String(enabled()));
+      b.textContent = "\u041C\u043E\u0441\u0444\u0438\u043B\u044C\u043C \xB7 " + (enabled() ? "\u0412\u043A\u043B" : "\u0412\u044B\u043A\u043B");
+    }
+    paint();
+  }
+  var match = (x) => enabled() && mosfilm_default.find((m) => fold(m.name) === fold(x.title) && m.year === String(x.year));
+  function terms(q) {
+    const plain = q.replace(/ё/g, "\u0435").replace(/Ё/g, "\u0415");
+    const variants = /* @__PURE__ */ new Set([q, plain]);
+    if (q === plain && q.length >= 4) for (const m of plain.matchAll(/[еЕ](?=[бвгджзйклмнпрстфхцчшщ])/gi)) {
+      variants.add(plain.slice(0, m.index) + (m[0] === "\u0415" ? "\u0401" : "\u0451") + plain.slice(m.index + 1));
+      if (variants.size === 3) break;
+    }
+    return [...variants];
+  }
+  function button(host, label2, click) {
+    const b = document.createElement("button");
+    b.textContent = label2;
+    b.onclick = click;
+    host.append(b);
+    return b;
+  }
+  function studio(host, q, results, open) {
+    if (!enabled()) return;
+    const words = fold(q).split(" ");
+    const found = mosfilm_default.filter((m) => words.every((w) => fold(m.name).includes(w)) && !results.some((x) => match(x) === m));
+    host.replaceChildren();
+    if (!found.length) return;
+    const h = document.createElement("h2");
+    h.textContent = "\u041C\u043E\u0441\u0444\u0438\u043B\u044C\u043C \xB7 \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0435 \u043F\u043B\u0435\u0435\u0440\u044B";
+    const grid = document.createElement("div");
+    grid.className = "studioGrid";
+    host.append(h, grid);
+    for (const movie of found) {
+      const b = button(grid, movie.name, () => open(movie));
+      const meta2 = document.createElement("small");
+      meta2.textContent = movie.year + "  \xB7  " + Object.keys(movie.parts[0]).join(" / ");
+      b.append(meta2);
+    }
+  }
+  function viewer(movie, show2) {
+    show2('<div class="studioPlayer"><strong></strong><div class="parts"></div><div class="providers"></div><div class="screen"></div></div>', true);
+    const root2 = document.querySelector(".studioPlayer");
+    root2.querySelector("strong").textContent = movie.name;
+    const parts = root2.querySelector(".parts"), providers = root2.querySelector(".providers"), screen = root2.querySelector(".screen");
+    let selected = localStorage.getItem("frame.studio.player");
+    function part2(index) {
+      Array.from(parts.children).forEach((b, i) => b.setAttribute("aria-pressed", String(i === index)));
+      providers.replaceChildren();
+      const sources2 = movie.parts[index];
+      function play(name) {
+        selected = name;
+        for (const b of providers.children) b.setAttribute("aria-pressed", String(b.textContent === name));
+        const frame = document.createElement("iframe");
+        frame.title = movie.name + " \xB7 " + name;
+        frame.allow = "fullscreen; picture-in-picture; encrypted-media";
+        frame.referrerPolicy = "strict-origin";
+        frame.sandbox = "allow-scripts allow-same-origin allow-presentation";
+        frame.src = sources2[name];
+        screen.replaceChildren(frame);
+      }
+      for (const name of Object.keys(sources2)) button(providers, name, () => {
+        localStorage.setItem("frame.studio.player", name);
+        play(name);
+      });
+      play(Object.hasOwnProperty.call(sources2, selected) ? selected : Object.keys(sources2)[0]);
+    }
+    if (movie.parts.length > 1) movie.parts.forEach((_, i) => button(parts, String(i + 1), () => part2(i)));
+    part2(0);
+    providers.querySelector("[aria-pressed=true]").focus({ preventScroll: true });
+  }
+  function lookup(host, q) {
+    if (!q) return;
+    const b = button(host, "\u0423\u0442\u043E\u0447\u043D\u0438\u0442\u044C \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0441\u0435\u0440\u0438\u0430\u043B\u0430 \u0432 TVmaze", async () => {
+      var _a, _b, _c;
+      b.disabled = true;
+      const ac = new AbortController(), timer2 = setTimeout(() => ac.abort(), 1e4);
+      try {
+        const res = await fetch("https://api.tvmaze.com/search/shows?q=" + encodeURIComponent(q), { credentials: "omit", referrerPolicy: "no-referrer", signal: ac.signal });
+        if (!res.ok) throw Error();
+        const rows = (await res.json()).filter(({ show: s }) => (s == null ? void 0 : s.name) && Number.isSafeInteger(s.id)).slice(0, 5);
+        host.replaceChildren();
+        const h = document.createElement("h2");
+        h.textContent = rows.length ? "TVmaze \xB7 \u0441\u043F\u0440\u0430\u0432\u043A\u0430 \u0431\u0435\u0437 \u0432\u0438\u0434\u0435\u043E" : "TVmaze \xB7 \u0441\u043E\u0432\u043F\u0430\u0434\u0435\u043D\u0438\u0439 \u043D\u0435\u0442";
+        host.append(h);
+        for (const { show: s } of rows) {
+          const line = document.createElement("p");
+          line.textContent = [s.name, (_a = s.premiered) == null ? void 0 : _a.slice(0, 4), ((_b = s.network) == null ? void 0 : _b.name) || ((_c = s.webChannel) == null ? void 0 : _c.name)].filter(Boolean).join(" \xB7 ");
+          host.append(line);
+          if (s.name !== q) button(line, "\u0418\u0441\u043A\u0430\u0442\u044C \u0432 Frame", () => {
+            const input = document.querySelector("main input[type=search]");
+            input.value = s.name;
+            input.dispatchEvent(new Event("input"));
+          });
+        }
+      } catch {
+        b.disabled = false;
+        b.textContent = "TVmaze \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \xB7 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C";
+      } finally {
+        clearTimeout(timer2);
+      }
+    });
+  }
+
   // frame-web-src/playback.js
   var pref = (key3, initial) => localStorage.getItem("frame.player." + key3) ?? initial;
   var set = (key3, value) => localStorage.setItem("frame.player." + key3, value);
@@ -834,7 +1232,7 @@
   }
 
   // frame-web-src/update.js
-  var version = "1.4.0";
+  var version = "1.5.0";
   var newer = (v) => {
     const current = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current[i]).find((n) => n !== 0);
@@ -850,15 +1248,15 @@
   }
   function updates(host, blocked, requested) {
     host.innerHTML = "<div><strong>Frame \xB7 " + version + '</strong><small role="status"></small></div><button>\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F</button>';
-    const status = host.querySelector("small"), button = host.querySelector("button");
+    const status = host.querySelector("small"), button2 = host.querySelector("button");
     if (requested) status.textContent = newer(requested) ? "\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u043D\u0435 \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u043B\u043E\u0441\u044C. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0435\u0449\u0451 \u0440\u0430\u0437." : "Frame \u043E\u0431\u043D\u043E\u0432\u043B\u0451\u043D";
     if (!/^https?:$/.test(location.protocol) || location.hostname === "appassets.androidplatform.net") {
       status.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0439 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0432 \u0432\u0435\u0431-\u0432\u0435\u0440\u0441\u0438\u0438";
-      button.hidden = true;
+      button2.hidden = true;
       return;
     }
     let next = "";
-    button.onclick = async () => {
+    button2.onclick = async () => {
       var _a, _b;
       if (!navigator.onLine) {
         status.textContent = "\u041D\u0435\u0442 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F \u043A \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0443";
@@ -875,7 +1273,7 @@
         location.replace(target.href);
         return;
       }
-      button.disabled = true;
+      button2.disabled = true;
       status.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C\u2026";
       const ac = new AbortController(), timer2 = setTimeout(() => ac.abort(), 1e4);
       try {
@@ -889,13 +1287,13 @@
         else if (newer(found)) {
           next = found;
           status.textContent = "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0432\u0435\u0440\u0441\u0438\u044F " + next + " \xB7 \u0421\u0442\u0440\u0430\u043D\u0438\u0446\u0430 \u043F\u0435\u0440\u0435\u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0441\u044F";
-          button.textContent = "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C Frame";
+          button2.textContent = "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C Frame";
         } else status.textContent = "\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u043E\u043A\u0430 \u043E\u0442\u0434\u0430\u0451\u0442 \u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0443\u044E \u0432\u0435\u0440\u0441\u0438\u044E. \u041F\u043E\u0432\u0442\u043E\u0440\u0438 \u043F\u043E\u0437\u0436\u0435.";
       } catch {
         status.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.";
       } finally {
         clearTimeout(timer2);
-        button.disabled = false;
+        button2.disabled = false;
       }
     };
   }
@@ -903,15 +1301,15 @@
   // frame-web-src/export.js
   var active = /* @__PURE__ */ new Map();
   function exportAction(r, row2, del) {
-    const button = document.createElement("button");
+    const button2 = document.createElement("button");
     const info = document.createElement("small");
     info.setAttribute("role", "status");
-    del.before(button);
+    del.before(button2);
     row2.append(info);
     const name = r.name.replace(/ · HLS$/, "") + ".mp4";
     function draw2() {
       const job = active.get(r.key);
-      button.textContent = job ? "\u041E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0441\u0431\u043E\u0440\u043A\u0443" : "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C MP4";
+      button2.textContent = job ? "\u041E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0441\u0431\u043E\u0440\u043A\u0443" : "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C MP4";
       del.disabled = !!job;
       info.hidden = !job;
       if (job) {
@@ -921,13 +1319,13 @@
       }
     }
     draw2();
-    button.onclick = async () => {
+    button2.onclick = async () => {
       const existing = active.get(r.key);
       if (existing) {
         existing.worker.postMessage({ cancel: true });
         return;
       }
-      button.disabled = del.disabled = true;
+      button2.disabled = del.disabled = true;
       let worker, handle;
       function end(msg) {
         worker == null ? void 0 : worker.terminate();
@@ -976,7 +1374,7 @@
       } catch (e) {
         end(e.name === "AbortError" ? "\u0412\u044B\u0431\u043E\u0440 \u0444\u0430\u0439\u043B\u0430 \u043E\u0442\u043C\u0435\u043D\u0451\u043D" : "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043D\u0430\u0447\u0430\u0442\u044C \u0437\u0430\u043F\u0438\u0441\u044C MP4.");
       } finally {
-        button.disabled = false;
+        button2.disabled = false;
       }
     };
   }
@@ -1855,7 +2253,7 @@
     }
     if (card && !record) add2(host, "small", "\u041F\u043E \u0437\u0430\u043F\u0440\u043E\u0441\u0443 TVmaze \u043F\u043E\u043B\u0443\u0447\u0438\u0442 IMDb ID \u0441\u0435\u0440\u0438\u0430\u043B\u0430. \u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0441\u044F \u0432 \xAB\u041C\u043E\u0451\xBB.");
     const actions = add2(host, "footer", "");
-    const button = add2(actions, "button", record ? "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0438\u0437 TVmaze" : "\u0423\u0437\u043D\u0430\u0442\u044C \u0434\u0430\u0442\u044B \u0432 TVmaze");
+    const button2 = add2(actions, "button", record ? "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0438\u0437 TVmaze" : "\u0423\u0437\u043D\u0430\u0442\u044C \u0434\u0430\u0442\u044B \u0432 TVmaze");
     const note = add2(host, "small", "");
     note.setAttribute("role", "status");
     if (record) {
@@ -1872,15 +2270,15 @@
         if (!card && (other == null ? void 0 : other.dataset.imdb) === item.imdbId) draw(other, item, null, true);
       };
     }
-    button.onclick = async () => {
+    button2.onclick = async () => {
       const epoch = generation;
       const controller2 = new AbortController();
       const timer2 = setTimeout(() => controller2.abort(), 15e3);
-      button.disabled = true;
+      button2.disabled = true;
       note.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435\u2026";
       try {
         const row2 = await schedule(item, controller2.signal);
-        if (!button.isConnected || generation !== epoch) return;
+        if (!button2.isConnected || generation !== epoch) return;
         try {
           save([row2, ...entries().filter((x) => x.imdbId !== row2.imdbId)]);
         } catch {
@@ -1893,7 +2291,7 @@
         note.textContent = e.message === "404" ? "\u0421\u0435\u0440\u0438\u0430\u043B \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u0432 TVmaze" : e.message === "429" ? "\u041F\u043E\u0432\u0442\u043E\u0440\u0438 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443" : "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435.";
       } finally {
         clearTimeout(timer2);
-        button.disabled = false;
+        button2.disabled = false;
       }
     };
   }
@@ -2331,11 +2729,11 @@
   function choices(host, items2, value, select) {
     host.replaceChildren();
     for (const [key3, label2] of items2) {
-      const button = document.createElement("button");
-      button.textContent = label2;
-      button.setAttribute("aria-pressed", String(key3 === value));
-      button.onclick = () => select(key3);
-      host.append(button);
+      const button2 = document.createElement("button");
+      button2.textContent = label2;
+      button2.setAttribute("aria-pressed", String(key3 === value));
+      button2.onclick = () => select(key3);
+      host.append(button2);
     }
   }
   function seasonPanel(el, { hls = false, syncSource: syncSource2, episodes, current, files, fetchFiles, signal, x, voiceKey: voiceKey2, voiceLabel, preferred, enqueue, existing, valid: valid2 }) {
@@ -2722,11 +3120,11 @@
       total = parsed.pagination.total;
       return parsed.items.map(normalize);
     }
-    const [rows, lookup] = await Promise.all([fetchPage(1), live && !cartoons ? api.get("/genres", { type }).catch(() => null) : null]);
+    const [rows, lookup2] = await Promise.all([fetchPage(1), live && !cartoons ? api.get("/genres", { type }).catch(() => null) : null]);
     if (n !== run) return;
     data = rows;
     if (live) {
-      genres = parseItems(lookup || {}, parseGenre).filter((g) => g.id && g.title);
+      genres = parseItems(lookup2 || {}, parseGenre).filter((g) => g.id && g.title);
       if (!genres.length) genres = [...new Map(rows.flatMap((x) => x.genres).filter((g) => g.id).map((g) => [g.id, g])).values()];
     }
     const groups = { genre: cartoons ? [["", "\u0412\u0441\u0435"], ["movie", "\u041C\u0443\u043B\u044C\u0442\u0444\u0438\u043B\u044C\u043C\u044B"], ["serial", "\u041C\u0443\u043B\u044C\u0442\u0441\u0435\u0440\u0438\u0430\u043B\u044B"]] : [["", "\u0412\u0441\u0435 \u0436\u0430\u043D\u0440\u044B"], ...genres.map((g) => [String(g.id), g.title])], sort: live ? sorts : [["-updated", "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E"], ["-year", "\u041F\u043E \u0433\u043E\u0434\u0430\u043C"]] };
@@ -2765,8 +3163,8 @@
         for (const other of main.querySelectorAll("details[open]")) if (other !== d) other.open = false;
       }
     };
-    for (const button of main.querySelectorAll("[data-filter]")) button.onclick = () => {
-      f[button.dataset.filter] = button.value;
+    for (const button2 of main.querySelectorAll("[data-filter]")) button2.onclick = () => {
+      f[button2.dataset.filter] = button2.value;
       render(page);
     };
   }
@@ -2868,14 +3266,57 @@
   }
   var tools = () => `<div class="tools">${btn("file", "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0432\u0438\u0434\u0435\u043E \u0441 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430")}${location.hostname === "appassets.androidplatform.net" ? "" : '<a href="offline/">\u041E\u0444\u043B\u0430\u0439\u043D-\u043F\u043B\u0435\u0435\u0440</a>'}</div>`;
   var searchRun = 0;
+  var openStudio = (m) => viewer(m, show);
   async function search() {
-    const n = ++searchRun, t = $("#results");
-    try {
-      const result = live ? query ? await list2("/items/search", { q: query, field: "title" }) : [] : demos.filter((x) => x.title.toLowerCase().includes(query.toLowerCase()));
-      if (n === searchRun) t.innerHTML = row("\u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B", result, true) || `<p class="note">${query ? "\u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E" : "\u0412\u0432\u0435\u0434\u0438 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0444\u0438\u043B\u044C\u043C\u0430 \u0438\u043B\u0438 \u0441\u0435\u0440\u0438\u0430\u043B\u0430"}</p>`;
-    } catch {
-      if (n === searchRun) t.textContent = "\u041E\u0448\u0438\u0431\u043A\u0430 \u043F\u043E\u0438\u0441\u043A\u0430. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u0435.";
+    const n = ++searchRun, t = $("#results"), q = query.replace(/\s+/g, " ");
+    t.innerHTML = '<div id="primaryResults"></div><div id="studio"></div><div id="reference"></div>';
+    const primary = $("#primaryResults"), extra = $("#studio");
+    const results = [], seen = /* @__PURE__ */ new Set();
+    const more = document.createElement("button");
+    primary.after(more);
+    more.hidden = true;
+    studio(extra, q, results, openStudio);
+    lookup($("#reference"), q);
+    if (!q) return;
+    if (!live) {
+      const demo = demos.filter((x) => terms(q).some((v) => x.title.toLowerCase().includes(v.toLowerCase())));
+      primary.innerHTML = row("\u0414\u0435\u043C\u043E", demo, true);
+      if (!demo.length && !extra.children.length) primary.textContent = "\u0414\u043B\u044F \u043F\u043E\u0438\u0441\u043A\u0430 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435 \u0432\u043E\u0439\u0434\u0438 \u0432 \u0430\u043A\u043A\u0430\u0443\u043D\u0442";
+      return;
     }
+    const requests = terms(q).map((title) => ({ title, page: 1 }));
+    async function load2() {
+      more.disabled = true;
+      more.textContent = "\u0418\u0449\u0435\u043C\u2026";
+      if (!results.length) primary.textContent = "\u0418\u0449\u0435\u043C \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435\u2026";
+      const pages = await Promise.allSettled(requests.map(async (r) => {
+        const data = await api.get("/items/search", { q: r.title, field: "title", page: r.page, perpage: 32 });
+        return parsePage(data, parseListItem);
+      }));
+      if (n !== searchRun) return;
+      let failed = false;
+      for (let i = 0; i < pages.length; i++) {
+        const p = pages[i], r = requests[i];
+        if (p.status === "rejected") {
+          failed = true;
+          continue;
+        }
+        for (const x of p.value.items) if (!seen.has(x.id)) {
+          seen.add(x.id);
+          results.push(normalize(x));
+        }
+        r.done = !p.value.items.length || r.page >= p.value.pagination.total;
+        r.page++;
+      }
+      for (let i = requests.length - 1; i >= 0; i--) if (requests[i].done) requests.splice(i, 1);
+      primary.innerHTML = row("\u041A\u0438\u043D\u043E\u043F\u0430\u0431", results, true) || (failed ? "\u041E\u0448\u0438\u0431\u043A\u0430 \u043F\u043E\u0438\u0441\u043A\u0430 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435" : "\u0412 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E");
+      studio(extra, q, results, openStudio);
+      more.hidden = !requests.length;
+      more.disabled = false;
+      more.textContent = failed ? "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C \u043F\u043E\u0438\u0441\u043A" : "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0435\u0449\u0451";
+    }
+    more.onclick = load2;
+    await load2();
   }
   var myPane = "favorites";
   async function render(i = 0) {
@@ -2942,7 +3383,7 @@
  <div data-pane="history" id="recent"><p class="note">\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u2026</p></div>
  <div data-pane="downloads"><section id="jobs" hidden><h3>\u0412 \u043E\u0447\u0435\u0440\u0435\u0434\u0438</h3><small>\u041F\u043E\u043A\u0430 \u0438\u0434\u0451\u0442 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0430, \u043E\u0441\u0442\u0430\u0432\u044C \u0432\u043A\u043B\u0430\u0434\u043A\u0443 \u043E\u0442\u043A\u0440\u044B\u0442\u043E\u0439.</small></section><section id="trip"></section><section id="shelf"><h3>\u041E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430</h3><small id="shelfInfo"></small><div id="copies"></div></section>${tools()}</div>
  <div data-pane="dates"><div id="dateAnchor"></div></div>
- <div data-pane="settings"><section id="updates"></section><section id="health"></section></div>`;
+ <div data-pane="settings"><section id="updates"></section><section id="sourceSettings"><h3>\u0418\u0441\u0442\u043E\u0447\u043D\u0438\u043A\u0438</h3><p>\u041F\u043B\u0435\u0435\u0440\u044B RUTUBE, VK \u0412\u0438\u0434\u0435\u043E \u0438 YouTube \u0437\u0430\u0433\u0440\u0443\u0436\u0430\u044E\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u0440\u0438 \u043E\u0442\u043A\u0440\u044B\u0442\u0438\u0438 \u0444\u0438\u043B\u044C\u043C\u0430 \u0441\u0442\u0443\u0434\u0438\u0438. \u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E\u0441\u0442\u044C \u0437\u0430\u0432\u0438\u0441\u0438\u0442 \u043E\u0442 \u0440\u0435\u0433\u0438\u043E\u043D\u0430.</p></section><section id="health"></section></div>`;
         for (const el of main.querySelectorAll("[data-mine]")) el.onclick = () => pickPane(el.dataset.mine);
         pickPane(requestedUpdate ? "settings" : !navigator.onLine ? "downloads" : myPane);
         updates($("#updates"), () => {
@@ -2950,6 +3391,7 @@
           if (jobs.some((j) => j.state === "active" || j.state === "queued")) return "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u043E\u0441\u0442\u0430\u0432\u044C \u0432\u0441\u0435 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u043D\u0430 \u043F\u0430\u0443\u0437\u0443 \u0438\u043B\u0438 \u0434\u043E\u0436\u0434\u0438\u0441\u044C \u0438\u0445 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F.";
         }, requestedUpdate);
         requestedUpdate = false;
+        sourceSettings($("#sourceSettings"));
         health.mount($("#health"));
         updateJobs();
         drawShelf();
@@ -3130,6 +3572,13 @@
       const multi = !!picker;
       const brief = [x.type === "tvshow" ? "\u0428\u043E\u0443" : serial ? "\u0421\u0435\u0440\u0438\u0430\u043B" : "\u0424\u0438\u043B\u044C\u043C", x.year, x.genre].filter(Boolean).join(" \xB7 ");
       body.innerHTML = `${x.img ? '<img class="cover" alt="" src="' + esc(x.img) + '">' : ""}<div class="box description"><h2>${esc(x.title)}</h2><small>${esc(brief)}</small><div class="ratings">${ratings}</div><div class="actions">${btn("go", live ? "\u25B6 \u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C" : "\u0412\u043E\u0439\u0442\u0438 \u0434\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430", "primary")}<button id="voices" hidden aria-controls="voiceList" aria-expanded="false"></button>${saveButton(x)}${live && units.length ? btn("download", "\u2193 \u0421\u043A\u0430\u0447\u0430\u0442\u044C") : ""}</div><div id="voiceList" hidden></div><div class="downloads" hidden></div>${picker}<h3>\u0421\u044E\u0436\u0435\u0442</h3><p>${esc(plot || x.plot || "\u041E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043F\u043E\u043A\u0430 \u043E\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442.")}</p><div class="facts">${info}</div></div>`;
+      const movie = match(x);
+      if (movie) {
+        const other = document.createElement("button");
+        other.textContent = "\u0414\u0440\u0443\u0433\u043E\u0439 \u0438\u0441\u0442\u043E\u0447\u043D\u0438\u043A \xB7 \u041C\u043E\u0441\u0444\u0438\u043B\u044C\u043C";
+        other.onclick = () => openStudio(movie);
+        $("[data-act=go]").after(other);
+      }
       if (live && serial) calendarCard($(".description h3"), x);
       const b = $("[data-act=go]"), voices = $("#voices"), list3 = $("#voiceList"), rail = $(".episodes");
       const resetDownloads = downloadPicker(x, () => units[selected], serial ? units : [], () => active2, (a, i) => titleOf(a, i));
