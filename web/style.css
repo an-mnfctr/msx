@@ -119,3 +119,31 @@ nav [data-jobs]:after{content:attr(data-jobs);position:absolute;top:0;right:0;bo
 #copies button,.downloads .actions button{font-size:14px;padding:11px 16px}
 #copies button:first-child,.downloads .actions button{background:white;color:#141418}
 .downloads>div:first-child{padding-bottom:18px;margin-bottom:16px;border-bottom:1px solid #ffffff24}
+.filters summary{display:flex;align-items:center;gap:14px}
+.filters summary:after{content:"";flex:none;width:7px;height:7px;padding:0;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.filters details[open] summary:after{transform:translateY(2px) rotate(225deg)}
+dialog:has(.description){position:fixed;inset:0;height:100vh;height:100dvh;width:100%;max-height:none;max-width:none;margin:0;border-radius:0;overscroll-behavior:contain;background:#101115}
+dialog:has(.description) #close{position:fixed;top:max(15px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));background:#19191ed9;backdrop-filter:blur(15px)}
+dialog:has(.description) .description{padding-bottom:calc(44px + env(safe-area-inset-bottom))}
+.description>p{max-width:90ch}
+@media(min-width:851px){
+ dialog:has(.description) .cover{position:absolute;inset:0 0 auto auto;width:67%;height:clamp(315px,45vh,500px);max-height:none;object-position:center 36%;mask-image:linear-gradient(to right,transparent,#000 55%),linear-gradient(to top,transparent,#000 44%);mask-composite:intersect}
+ dialog:has(.description) .box.description{position:relative;padding:clamp(45px,9vh,128px) 4.5vw 56px}
+ .description>h2,.description>small{display:block;max-width:58%;text-shadow:0 2px 16px #000}
+ .description>h2{font-size:clamp(36px,3.8vw,72px);line-height:1.04;margin:0 0 12px}
+ .description>.actions button:not(.primary){background-color:#32343bf5}
+ .description>.actions button:not(.primary):hover{background-color:#474950}
+ .description>.chapters{margin-top:clamp(28px,6vh,82px)}
+ .description .episode{flex-basis:clamp(207px,18vw,345px)}
+ .description>.downloads{background:#191a20}
+}
+@media(max-width:850px){
+ dialog:has(.description) .cover{max-height:30svh}
+ .description .episode{flex-basis:clamp(155px,46vw,230px)}
+}
+@media(min-width:851px){
+ .description>p{max-width:min(86ch,58vw);text-shadow:0 1px 5px #000}
+ .description:has(.chapters)>p{max-width:90ch}
+ dialog:has(.description) .cover{mask-image:linear-gradient(to right,transparent,#0006 36%,#000 66%),linear-gradient(to top,transparent,#000 52%)}
+ .description>.chapters .seasonBar{border-radius:20px;background:#101115af}
+}
