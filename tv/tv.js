@@ -9,11 +9,13 @@
   function select(el) {
     if (!el) return
     el.focus({preventScroll:true})
+    if (inRail(el)) return
     el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
   }
   const nav = () => $('nav .active') || $('nav button')
   const main = $('main')
   const inRail = el => Boolean(el.closest('header'))
+  $('nav [data-tab="0"]').after($('nav [data-tab="4"]'))
   const railItems = [...document.querySelectorAll('header button')]
   const paths = {
     0:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
@@ -25,7 +27,6 @@
     6:'M5 6h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3ZM8 2l4 4 4-4m-6 8 5 3.5-5 3.5Z',
     user:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21q0-6 8-6t8 6Z',
     info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 0v5m0-10v.5',
-    download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
     quality:'M4 4h16q2 0 2 2v11q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM6 15v-4l4 2 4-5 4 7Z',
     audio:'M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4',
     subs:'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM6 11h2m4 0h6M6 15h6m4 0h2'
@@ -54,19 +55,27 @@
     if(key==='ArrowLeft')return
     select(railItems[railItems.indexOf(el)+(key==='ArrowDown'?1:-1)])
   }
+  let featureTimer
   function feature(card){
+    clearTimeout(featureTimer)
     const target=$('.feature')
-    if(!target||!card)return
+    if(!target||!card?.isConnected)return
     const src=card.querySelector('img')?.src
     const img=target.querySelector('img')
     if(src&&img.src!==src)img.src=src
     img.hidden=!src
-    target.querySelector('strong').textContent=card.querySelector('span').textContent
-    target.querySelector('small').textContent=card.dataset.summary
-    target.querySelector('p').textContent=card.dataset.plot
+    const title=target.querySelector('strong')
+    const name=card.querySelector('span').textContent
+    if(title.textContent!==name)title.textContent=name
+    target.querySelector('small').textContent=card.dataset.summary||''
+    target.querySelector('p').textContent=card.dataset.plot||''
   }
   main.addEventListener('focusin',event=>{
-    if(event.target.matches('#catalogGrid .card'))feature(event.target)
+    const card=event.target
+    if(!card.matches('#catalogGrid .card'))return
+    // Focus moves immediately. Decode the large cover only after scrolling settles.
+    clearTimeout(featureTimer)
+    featureTimer=setTimeout(()=>feature(card),140)
   })
   function decorate(){
     const hero=$('.hero')
@@ -132,11 +141,6 @@
         preview.setAttribute('aria-hidden','true')
         preview.textContent=plot.textContent
         desc.querySelector('.actions').before(preview)
-      }
-      const download=desc.querySelector('[data-act=download]')
-      if(download){
-        download.setAttribute('aria-label','Скачать')
-        download.innerHTML=icon('download')
       }
     }
     const film=$('.stage .film')
@@ -252,10 +256,91 @@
     else if (pending?.el?.isConnected) restore()
     return true
   }
+  function moveCatalog(key,current,horizontal,sign){
+    const filters=current.closest('.filters')
+    if(filters){
+      if(current.closest('details[open]'))return false
+      if(horizontal){
+        const controls=[...filters.querySelectorAll('summary,.extraToggle')]
+        const next=controls[controls.indexOf(current)+sign]
+        if(next)select(next)
+        else if(sign<0)select(nav())
+      }else if(sign<0)select(nav())
+      else select($('.catalogExtras:not([hidden]) select,#catalogGrid .card'))
+      return true
+    }
+    if(!current.matches('#catalogGrid .grid > .card'))return false
+    const grid=current.parentElement
+    const step=sign<0?'previousElementSibling':'nextElementSibling'
+    let next=current[step]
+    if(horizontal){
+      if(next && next.offsetTop===current.offsetTop)select(next)
+      else if(sign<0)select(nav())
+      return true
+    }
+    const columns=getComputedStyle(grid).gridTemplateColumns.split(' ').length
+    for(let i=1;next && i<columns;i++)next=next[step]
+    if(next)select(next)
+    else if(sign<0)select($('.catalogExtras:not([hidden]) button[type=submit]')||$('.filters summary'))
+    else if(grid.lastElementChild.offsetTop>current.offsetTop)select(grid.lastElementChild)
+    else select($('#more:not([hidden]):enabled'))
+    return true
+  }
   function move(key, current) {
     if (inRail(current)) return moveRail(key,current)
     const horizontal = /Left|Right/.test(key)
     const sign = /Left|Up/.test(key) ? -1 : 1
+    if(moveCatalog(key,current,horizontal,sign))return
+    // Common remote paths avoid scanning the full document.
+    if (current.closest('.hero')) {
+      if (key==='ArrowUp' || (key==='ArrowLeft' && current.matches('.primary'))) return select(nav())
+      if (horizontal) {
+        const adjacent=sign<0?current.previousElementSibling:current.nextElementSibling
+        if(adjacent?.matches('button:enabled:not([hidden])')) return select(adjacent)
+      }
+    }
+    const tile=current.closest('.resumeTile')
+    // Each shelf consists of equal-width cards. Match the horizontal
+    // position on the adjacent shelf, including its own scroll offset.
+    const shelf=current.closest('main:not(.page) .line:not(.grid)')
+    if (!horizontal && (shelf || current.closest('.hero'))) {
+      const shelves=[...main.querySelectorAll('.line:not(.grid)')]
+      let index=shelf ? shelves.indexOf(shelf)+sign : 0
+      for(;index>=0 && index<shelves.length;index+=sign){
+        const row=shelves[index], first=row.firstElementChild
+        if(!first || !first.offsetWidth)continue
+        const rect=current.getBoundingClientRect(), start=first.getBoundingClientRect()
+        const stride=first.nextElementSibling?.offsetLeft-first.offsetLeft
+        const column=stride>0 ? Math.round((rect.left+rect.width/2-start.left-start.width/2)/stride) : 0
+        const target=row.children[Math.max(0,Math.min(row.children.length-1,column))]
+        const card=target.matches('.card') ? target : target.querySelector('.card')
+        if(card && visible(card))return select(card)
+        break
+      }
+      if(index<0 && $('.hero .primary'))return select($('.hero .primary'))
+      if(index>=shelves.length && shelf)return
+    }
+    if (current.matches('main .card')) {
+      const row=current.closest('.line')
+      if(row?.classList.contains('grid') && !horizontal){
+        // CSS grid has a fixed number of columns at each breakpoint.
+        const columns=getComputedStyle(row).gridTemplateColumns.split(' ').length
+        const step=sign<0?'previousElementSibling':'nextElementSibling'
+        let next=tile||current
+        for(let i=0;next && i<columns;i++)next=next[step]
+        const target=next?.matches('.card')?next:next?.querySelector('.card')
+        if(target && visible(target))return select(target)
+      }
+      if(row && horizontal){
+        const step=sign<0?'previousElementSibling':'nextElementSibling'
+        let next=(tile||current)[step]
+        while(next?.hidden)next=next[step]
+        const target=next?.matches('.card')?next:next?.querySelector('.card')
+        if(target && (!row.classList.contains('grid') || (target.closest('.resumeTile')||target).offsetTop===(tile||current).offsetTop))return select(target)
+        if(sign<0)return select(nav())
+        return
+      }
+    }
     const root = $('#subMenu:not([hidden]),#episodePicker:not([hidden]),.stage .device:not([hidden]),#voiceList:not([hidden])') ||
       $('dialog[open]') || current.closest('.filters details[open]') || document
     const plot=!horizontal && root.scrollHeight>root.clientHeight && root.querySelector('.description>h3+p')
@@ -270,7 +355,9 @@
         }
       }
     }
-    const items = [...root.querySelectorAll('button:enabled,summary,input:enabled,select:enabled,a[href],[tabindex]')]
+    const scope = horizontal && current.closest('.episodes,.seasons,.transport,.bottom,.myTabs') && !current.closest('.transport')
+      ? current.closest('.episodes,.seasons,.bottom,.myTabs') : root
+    const items = [...scope.querySelectorAll('button:enabled,summary,input:enabled,select:enabled,a[href],[tabindex]')]
       .filter(el => el.tabIndex>=0 && visible(el) && !inRail(el))
     if (!items.includes(current)) return select(root===document ? nav() : items[0])
     if (key==='ArrowUp' && current.closest('.myTabs')) return select($('[data-mine=sources]'))
@@ -279,8 +366,6 @@
     if (key==='ArrowDown' && current.matches('.kpRelay[open] summary')) return select($('.kpRelay button[type=submit]'))
     if (key==='ArrowUp' && current.matches('.filters summary,.myTitle button')) return select(nav())
     if (key==='ArrowUp' && current.matches(searchField)) return select(nav())
-    if (key==='ArrowDown' && current.matches('.filters summary,.extraToggle') && root===document)
-      return select($('.catalogExtras:not([hidden]) select,#catalogGrid .card'))
     if (key==='ArrowUp' && current.closest('.hero')) return select(nav())
     if (current.matches('video')) return select($(key==='ArrowUp'?'#toCard':'#p-play') || $('#p-play'))
     if (current.closest('.transport') && key==='ArrowDown') return select($('.timeline input'))
@@ -289,17 +374,6 @@
     if (current.closest('.tvEpisodes') && !horizontal) return select($(sign>0?'.timeline input':'#p-play'))
     if (current.closest('.timeline') && !horizontal) return select(sign>0 ? ($('#quality:enabled') || $('.bottom button:enabled')) : $('#p-play'))
     if (current.closest('.bottom') && key==='ArrowUp') return select($('.timeline input'))
-    const tile=current.closest('.resumeTile')
-    if(tile && current.matches('.card') && key==='ArrowUp' && tile.querySelector('.resumeRemove'))
-      return select(tile.querySelector('.resumeRemove'))
-    if(tile && current.matches('.resumeRemove') && key==='ArrowDown')return select(tile.querySelector('.card'))
-    if(horizontal && current.matches('.resumeTile .card')){
-      const row=[...current.closest('.line').querySelectorAll('.card')].filter(visible)
-      const next=row[row.indexOf(current)+sign]
-      if(next)return select(next)
-      if(sign<0)return select(nav())
-      return
-    }
     const a=current.getBoundingClientRect()
     let best, score=Infinity
     for (const el of items) {

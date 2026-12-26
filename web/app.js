@@ -3292,7 +3292,7 @@
   }
 
   // update.js
-  var version = "1.8.6";
+  var version = "1.8.7";
   var newer = (v) => {
     const current2 = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current2[i]).find((n) => n !== 0);

@@ -9,7 +9,7 @@ html body :focus, html body .episode .still, html body .stage .trackPick[aria-ex
   outline:none !important;
 }
 html body :is(button,a,summary,select,input) {
-  transition:transform var(--lift),background-color 140ms,color 140ms,box-shadow var(--lift);
+  transition:transform 100ms ease-out;
 }
 html body :is(nav .active,.primary,.myTabs button[aria-pressed=true],.myTitle button[aria-pressed=true],
   .seasons [aria-pressed=true],.providerPicker [aria-pressed=true],.searchFilters [aria-pressed=true],
@@ -52,15 +52,11 @@ html body header nav:focus-within .active:not(:focus) {
 }
 html body header nav button:focus { transform:scale(1.075) }
 header nav .active:not(:focus) { font-weight:650 }
-html body .resumeRemove {
-  opacity:0; z-index:2; border:0; top:.65vw; right:.65vw;
-  transition:opacity .15s,transform var(--lift),background-color .15s,color .15s
-}
-html body .resumeTile:focus-within .resumeRemove { opacity:1 }
-html body .resumeRemove:focus { transform:scale(1.15) }
+/* The shared web renderer adds a second button. TV has one focus stop per tile. */
+.resumeTile .resumeRemove { display:none }
 html body .card,html body .episode { position:relative; transform:none; background:none }
 html body .card>div,html body .episode .still {
-  transition:transform var(--lift),box-shadow var(--lift),opacity var(--lift);
+  transition:transform 100ms ease-out;
   border-radius:1vw;
 }
 html body .card:focus,html body .episode:focus { z-index:1; color:#fff }
@@ -68,8 +64,8 @@ html body .card:focus>div,html body .episode:focus .still {
   transform:translateY(-.22vw) scale(1.075);
   box-shadow:0 .7vw 1.2vw #0009,0 .18vw .45vw #0005;
 }
-.line:focus-within .card:not(:focus)>div,.episodes:focus-within .episode:not(:focus) .still { opacity:.67 }
-.line:focus-within .card:not(:focus),.episodes:focus-within .episode:not(:focus) { color:#b6b8bf }
+.line:not(.grid):focus-within .card:not(:focus)>div,.episodes:focus-within .episode:not(:focus) .still { opacity:.67 }
+.line:not(.grid):focus-within .card:not(:focus),.episodes:focus-within .episode:not(:focus) { color:#b6b8bf }
 html body .card:focus>span,html body .episode:focus strong { font-weight:700 }
 html body .card:focus>small,html body .episode:focus>span:last-child { color:#e4e6ec }
 .description .episode:not([aria-pressed=true]) .still i { display:none }
@@ -117,7 +113,6 @@ dialog.player, dialog.player .stage {
   .card i,.still b { background-color:#ffffff45 }
   .card b,.still b { background-color:#fff }
   .description .actions { gap:1.35vw }
-  .description .actions button[data-act=download] { border-radius:1.15vw; font-size:var(--text); min-height:5.3vw }
   .description .episodeState small { color:#afb1ba }
   dialog:has(.description) .cover {
     mask-image:linear-gradient(to right,transparent 1%,#000 55%),linear-gradient(to top,transparent,#000 44%)
@@ -130,8 +125,6 @@ dialog.player, dialog.player .stage {
   .line.grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
   .line>.card, .line>.resumeTile { flex-basis:30vw }
   .line .card span { font-size:1.7vw }
-  .resumeRemove { width:3.5vw; height:3.5vw }
-  .resumeRemove:before,.resumeRemove:after { width:1.6vw; height:.18vw }
   .page { padding-top:8.5vw }
   .myTabs { max-width:58vw; padding:var(--clearance) }
   .myTitle button { width:4vw; height:4vw }
@@ -198,23 +191,15 @@ dialog.player, dialog.player .stage {
   .discoverOutput .line { padding-inline:var(--clearance); margin-inline:calc(-1 * var(--clearance)) }
 
   /* Match settings, account and library controls to the main TV type scale. */
-  #updates,#health,#homeLayout,#trip,#jobs,.sourcePanel { max-width:78vw }
+  #updates,#homeLayout,.sourcePanel { max-width:78vw }
   .sourcePanel { font-size:var(--text); padding-inline:1.5vw }
-  .kpRelay summary,.autoCopies summary { padding:.5vw; border-radius:.6vw }
+  .kpRelay summary { padding:.5vw; border-radius:.6vw }
   .sourcePanel form { max-width:54vw }
-  .sourcePanel :is(input,button,select,summary),#updates strong,
-  #trip form :is(input[type=number],select),#trip summary,.downloads summary { font-size:var(--text) }
-  .sourcePanel small,#updates small:not(:empty),#trip small,#trip form label,.tripBody p,
-  #health output,#health pre,#shelf :is(small,summary,label),.downloads small { font-size:var(--label) }
-  :is(#homeLayout,#health,#updates,#shelf,#trip,#jobs) button,.downloads .actions button {
-    font-size:var(--text); padding:.65vw 1vw; min-height:3.4vw
-  }
-  #trip form { grid-template-columns:repeat(auto-fit,minmax(14vw,1fr)) }
-  #trip :is(input[type=number],select) { height:auto; padding:.65vw }
-  #trip details { overflow:visible }
+  .sourcePanel :is(input,button,select,summary),#updates strong { font-size:var(--text) }
+  .sourcePanel small,#updates small:not(:empty) { font-size:var(--label) }
+  :is(#homeLayout,#updates) button { font-size:var(--text); padding:.65vw 1vw; min-height:3.4vw }
   #homeLayout .homeEditor>div button { width:3.5vw; height:3.5vw; padding:0 }
-  #homeLayout input[type=checkbox],#trip input[type=checkbox] { width:1.75vw; height:1.75vw }
-  #copies { grid-template-columns:repeat(auto-fill,minmax(28vw,1fr)); gap:1.25vw }
+  #homeLayout input[type=checkbox] { width:1.75vw; height:1.75vw }
 
   .stage .film { padding:1.6vw 19vw 3vw 3vw; font-size:var(--text) }
   .stage .film strong { font-size:2.1vw }
@@ -256,14 +241,14 @@ dialog.player, dialog.player .stage {
 
 /* Frame TV • 16:9 */
 body{--pad:9vw;--edge:4vw;--base:#080c17;--dim:#b3b8c5;--glass:#e2ebff21;--label:1.32vw;--text:1.52vw;background:var(--base);letter-spacing:-.018em}
-header{position:fixed;inset:0 auto 0 0;width:7.5vw;z-index:10;flex-direction:column;align-items:flex-start;padding:3.1vw 1.8vw;background:linear-gradient(90deg,#080c17 12%,#080c17cf 58%,transparent);transition:width var(--lift)}
-header:focus-within{width:20.8vw;background:linear-gradient(100deg,#191c26f7,#0d0f15f7 85%);box-shadow:1vw 0 8vw #0008;backdrop-filter:blur(32px)}
+header{position:fixed;inset:0 auto 0 0;width:7.5vw;z-index:10;flex-direction:column;align-items:flex-start;padding:3.1vw 1.8vw;background:linear-gradient(90deg,#080c17 12%,#080c17cf 58%,transparent);contain:layout style;transition:none}
+header:focus-within{width:20.8vw;background:linear-gradient(100deg,#191c26f7,#0d0f15f7 85%);box-shadow:none;backdrop-filter:none}
 header nav{position:static;transform:none;display:flex;flex-direction:column;align-items:stretch;width:100%;border-radius:0;padding:0;gap:.45vw;background:none;backdrop-filter:none}
 header button,header .profile{position:relative;width:100%;height:3.9vw}
 header nav button,header .logo,header #account{justify-content:flex-start;gap:1.25vw;height:3.9vw;padding:0 .88vw;font-size:1.55vw;letter-spacing:-.025em;font-weight:550;white-space:nowrap;overflow:hidden}
 header svg,header nav button[data-tab="4"] svg{display:block;width:2.08vw;height:2.08vw;flex:none}
 header nav button:last-child span{display:block}
-header button span{opacity:0;transition:opacity .15s}
+header button span{opacity:0;transition:none}
 header:focus-within button span{opacity:1}
 header .logo{font-size:2.6vw;font-weight:650;letter-spacing:-.07em;padding:0 .3vw;gap:.7vw}
 header .logo svg{width:3.2vw;height:3.2vw;color:#0c0d12;background:#fafafa;border-radius:.9vw;padding:.56vw}
@@ -273,9 +258,6 @@ html body header nav button:focus,html body header #account:focus{transform:scal
 header #account{padding:0 0 0 4.2vw;background:transparent;backdrop-filter:none}
 header .profile svg{position:absolute;left:.35vw;top:.35vw;width:3.2vw;height:3.2vw;border-radius:50%;background:linear-gradient(130deg,#a1bedb,#455a77);padding:.56vw;z-index:1;pointer-events:none}
 header:not(:focus-within) #account{font-size:0;padding:0}
-main{transition:filter var(--lift)}
-header:focus-within ~ main{filter:brightness(.62)}
-header:focus-within ~ main .hero>div{transform:translateX(15vw)}
 .hero{padding:4vw var(--edge) 3vw var(--pad);min-height:32vw}
 .hero img,.feature img,dialog:has(.description) .cover{position:absolute;inset:0 0 auto auto;width:76%;height:43vw;object-fit:cover;object-position:50% 38%;max-height:none;mask-image:none;-webkit-mask-image:none}
 .hero:after,.feature:after,dialog:has(.description) #body:before{content:'';position:absolute;inset:0 0 auto 0;height:43vw;background:linear-gradient(0deg,var(--base) 3%,#080c17f5 10%,#080c1785 28%,transparent 55%),linear-gradient(90deg,var(--base) 24%,#080c17e0 32%,#080c1770 51%,transparent 72%)}
@@ -285,12 +267,12 @@ header:focus-within ~ main .hero>div{transform:translateX(15vw)}
 .hero .meta,.description.tvSheet>small,.feature small{display:block;margin:1.1vw 0;color:#d0d5df;font-size:1.36vw;font-weight:550;line-height:1.3;white-space:pre-wrap;max-width:41vw}
 .hero p,.synopsis,.feature p{font-size:1.49vw;max-width:39vw;line-height:1.36;color:#e3e5ec;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 .12vw .6vw #0008}
 .hero .actions,.description.tvSheet .actions{gap:1.2vw;margin-top:1.9vw}
-.hero .actions button,.description.tvSheet .actions button{background:var(--glass);backdrop-filter:blur(22px)}
+.hero .actions button,.description.tvSheet .actions button{background:var(--glass);backdrop-filter:none}
 .hero .actions button:not(.round),.hero .actions .round{border-radius:4vw;font-size:1.55vw;height:4.15vw;min-width:4.15vw}
 .hero .actions .primary{padding:0 1.9vw;gap:.72vw}
 .hero .actions .primary:before{content:'';width:1.24vw;height:1.45vw;background:currentColor;clip-path:polygon(5% 0,96% 50%,5% 100%);border-radius:.32vw}
 .hero .actions .tvInfo,.hero .actions .round{padding:0;width:4.15vw}
-.tvInfo svg,.tvSheet [data-act=download] svg{width:2.1vw;height:2.1vw}
+.tvInfo svg{width:2.1vw;height:2.1vw}
 html body .hero .actions .primary:not(:focus),html body .tvSheet .actions .primary:not(:focus){background:#ffffff46}
 main:not(.page)>:not(.hero){position:relative}
 main h2,.seasonBar strong,.description .seasonBar>strong{font-size:1.99vw;font-weight:650;letter-spacing:-.035em;margin-bottom:0}
@@ -301,16 +283,14 @@ main h2,.seasonBar strong,.description .seasonBar>strong{font-size:1.99vw;font-w
 html body .card>div,html body .episode .still{border-radius:.92vw}
 html body .card:focus>div,html body .episode:focus .still{transform:scale(1.06) translateY(-.1vw)}
 .card i{bottom:6%;height:.3vw}
-html body .resumeRemove{width:2.5vw;height:2.5vw;background:#0009}
-.resumeRemove:before,.resumeRemove:after{width:1.1vw}
 .page{padding-top:3.5vw;min-height:100vh;background:radial-gradient(ellipse at 68% -32%,#232c3c,transparent 58%)}
 .page h2{margin-top:0;font-size:2.25vw}
 .page>h2,.page .myTitle h2{font-size:3vw;letter-spacing:-.048em}
 .page>h2{position:relative;z-index:1;max-width:24vw}
 .page .filters{justify-content:flex-end;margin:-3.6vw 0 0 32vw;padding:0 var(--edge) 0 0;gap:.9vw}
-.filters summary,.filters .extraToggle,.myTitle button{padding:.92vw 1.42vw;min-height:3.55vw;border-radius:5vw;background:#282c36bf;backdrop-filter:blur(28px);font-size:1.37vw}
+.filters summary,.filters .extraToggle,.myTitle button{padding:.92vw 1.42vw;min-height:3.55vw;border-radius:5vw;background:#282c36bf;backdrop-filter:none;font-size:1.37vw}
 .filters details:last-child>div{left:auto;right:0}
-.filters details>div,.stage #subMenu,.stage #episodePicker,.stage .device,#voiceList:not([hidden]){background:#1b1e27ed;backdrop-filter:blur(35px);border:0;border-radius:1.6vw;padding:.76vw;box-shadow:0 .75vw 3.2vw #0006}
+.filters details>div,.stage #subMenu,.stage #episodePicker,.stage .device,#voiceList:not([hidden]){background:#1b1e27ed;backdrop-filter:none;border:0;border-radius:1.6vw;padding:.76vw;box-shadow:0 .75vw 3.2vw #0006}
 .filters details>div button,.stage #subMenu button,.stage #episodePicker button{border-radius:.96vw}
 .catalogExtras:not([hidden]){margin:1vw var(--edge) 1vw var(--pad);position:relative;z-index:1}
 .feature{padding:0 var(--edge) 1.8vw var(--pad);min-height:18.9vw;display:flex;flex-direction:column;justify-content:flex-end}
@@ -329,13 +309,14 @@ html body .resumeRemove{width:2.5vw;height:2.5vw;background:#0009}
 .page .searchTools{margin-top:0}
 .page #results h2{margin-top:1.3vw}
 dialog:has(.description){background:var(--base)}
+dialog:has(.description) #close{display:none}
 dialog:has(.description) #body:before{z-index:1;pointer-events:none}
 dialog:has(.description) .box.description{padding:5.5vw 5vw 6vw;z-index:2}
 dialog:has(.description) .cover{width:74vw;height:42vw}
 dialog:has(.description) #body:before{background:linear-gradient(0deg,var(--base) 3%,#080c17cf 18%,transparent 49%),linear-gradient(90deg,var(--base) 26%,#080c17cc 36%,transparent 68%)}
 .description.tvSheet .actions :is([data-act=go],#voices):not([hidden]){border-radius:1.2vw;padding:.6vw 1.8vw;min-height:4.85vw;line-height:1.16}
 .description.tvSheet .actions small{font-size:1.2vw;font-weight:500;line-height:1.35;opacity:.85}
-.description.tvSheet .actions button[data-act=download],.description.tvSheet .actions .round{border-radius:50%;height:4.25vw;min-height:0;width:4.25vw;padding:0}
+.description.tvSheet .actions .round{border-radius:50%;height:4.25vw;min-height:0;width:4.25vw;padding:0}
 .description.tvSheet .chapters{margin-top:3.6vw}
 .tvSheet .episode{flex-basis:22vw}
 .tvSheet .episodes{padding-top:1.2vw;gap:1.52vw}
@@ -362,7 +343,7 @@ body{overflow-x:hidden}
 .stage .control{background:linear-gradient(transparent,#07091199 31%,#070910ec 72%);padding:11vw 4vw 2.45vw;height:23vw;display:flex;flex-direction:column;justify-content:flex-end;pointer-events:none}
 .stage .control>*{pointer-events:auto}
 .stage .film{padding:2.55vw 4vw;background:linear-gradient(#0006,transparent);height:10vw;z-index:1}
-.stage .film #toCard,.stage #p-episodes,dialog.player #close{height:3.65vw;background:#10101866;backdrop-filter:blur(24px);top:2.55vw;font-size:1.4vw}
+.stage .film #toCard,.stage #p-episodes,dialog.player #close{height:3.65vw;background:#10101866;backdrop-filter:none;top:2.55vw;font-size:1.4vw}
 dialog.player #close{right:4vw;width:3.65vw;font-size:0}
 .stage #p-episodes{right:8.6vw}
 .stage #episodePicker{top:7vw;right:8.6vw}
@@ -395,11 +376,6 @@ html body .stage .bottom button:not(:focus){background:#ffffff18;color:#f5f5f7}
 .stage .playPrompt{top:16%;right:4vw}
 .stage .tvEpisodes button[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){header,header button span,main,.hero>div,main:not(.page)>:not(.hero){transition:none}}
-html:has(header:focus-within){overflow-x:clip}
-header:focus-within ~ main:not(.page){overflow:clip}
-header:focus-within ~ main:not(.page)>:not(.hero){transform:none;padding-left:15vw}
-header:focus-within ~ main:not(.page)>:not(.hero) .line{padding-right:0}
-header:focus-within ~ main:not(.page)>:not(.hero) h2{margin-right:0}
 @font-face{font-family:Onest;src:url('fonts/files/onest-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:Onest;src:url('fonts/files/onest-cyrillic-wght-normal.woff2') format('woff2');font-weight:100 900;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;font-display:swap}
 body{font-family:Onest,"Segoe UI",sans-serif;font-weight:450;line-height:1.22;color:#f4f6fa}
@@ -418,8 +394,6 @@ header nav button,header #account{font-weight:530;letter-spacing:-.02em}
 .hero p,.synopsis,.feature p{font-size:1.46vw;line-height:1.37;letter-spacing:-.014em;text-wrap:pretty}
 .line .card span{font-weight:580;letter-spacing:-.022em}
 .hero{padding-top:2.9vw}
-header:focus-within ~ main .hero>div{transform:translateX(14vw)}
-header:focus-within ~ main:not(.page)>:not(.hero){padding-left:14vw}
 .stage .nowPlaying{top:auto;position:fixed;bottom:10.55vw}
 .stage .tvEpisodes button{letter-spacing:-.022em;font-weight:560}
 .stage .trackPick strong{font-size:1.33vw;font-weight:550}
@@ -435,3 +409,27 @@ html body header:focus-within .logo:focus svg{background:white;color:var(--base)
 .stage .bottom .trackPick{max-width:28vw}
 .stage .bottom .trackPick svg{min-width:2vw}
 .stage .nowPlaying{white-space:nowrap;line-height:1.34}
+/* TV: keep the panel independent from the scrolling surface and video. */
+html body header button,html body header span { transition:none }
+header:focus-within { background:#141720 }
+header:focus-within::after { content:''; position:absolute; inset:0 auto 0 100%; width:79.2vw; background:linear-gradient(90deg,#141720 0%,#10141de8 12%,#080b1280 42%,#0005 100%); pointer-events:none }
+html body .card .score,dialog::backdrop,html body .stage button,html body .stage .device,html body dialog #close {backdrop-filter:none}
+html body header button:focus,html body .card:focus>div,html body .episode:focus .still {box-shadow:none}
+html body .line.grid .card:focus>div{transform:scale(1.07)}
+html body .stage button:not(:focus):not(.trackPick){background-color:#191c24c9}
+header:not(:focus-within) :is(.logo,nav button){padding:0;justify-content:center;gap:0}
+header:not(:focus-within) :is(.logo,nav button) span{display:none}
+header nav button svg{margin:0}
+header nav button{padding-inline:.91vw;transform-origin:1.95vw center}
+header .logo{padding-inline:.35vw;transform-origin:1.95vw center}
+header #account{transform-origin:1.95vw center}
+.hero .actions button.tvInfo,.hero .actions button.round{width:4.15vw;min-width:4.15vw;height:4.15vw}
+
+/* Align path bounds inside the 24-unit icon viewBox. */
+nav [data-tab="1"] svg path{transform:translate(2.0833%,2.0833%)}
+nav [data-tab="2"] svg path{transform:translateY(-4.1667%)}
+nav :is([data-tab="3"],[data-tab="6"]) svg path,#quality svg path{transform:translateY(2.0833%)}
+header :is(.profile,.person) svg path{transform:translateY(-2.0833%)}
+#p-play svg[fill=currentColor] path{transform:translateX(-6.25%)}
+#p-sound path[d*="q7"]{transform:translateX(-3.125%)}
+.actions .round[data-save][aria-label="Убрать из Моего"]:before{transform:translateY(-25%) rotate(-45deg)}
