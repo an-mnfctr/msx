@@ -1,4 +1,86 @@
 (() => {
+  // discovery.js
+  function genres(item) {
+    return new Set(String(item.genre || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean));
+  }
+  function recommendations(candidates, favorites = [], history2 = []) {
+    const blocked = /* @__PURE__ */ new Set(), weights = /* @__PURE__ */ new Map();
+    function add3(item, weight) {
+      blocked.add(item.id);
+      for (const genre of genres(item)) weights.set(genre, (weights.get(genre) || 0) + weight);
+    }
+    for (const item of favorites) add3(item, 3);
+    history2.forEach((item, index) => add3(item, (item.finished ? 2 : 1) / (1 + index / 8)));
+    const picks = [];
+    for (const item of candidates) {
+      if (blocked.has(item.id)) continue;
+      blocked.add(item.id);
+      const common = [...genres(item)].filter((g) => weights.has(g));
+      if (!common.length) continue;
+      const score2 = common.reduce((n, g) => n + Math.log1p(weights.get(g)), 0);
+      picks.push({ item, score: score2 });
+    }
+    return picks.sort((a, b) => b.score - a.score).slice(0, 12).map(({ item }) => item);
+  }
+  function discovery(host, item, { list: list3, row: row2, active: active2 }) {
+    var _a;
+    const choices2 = [];
+    const related = document.createElement("div");
+    related.className = "discoverRows";
+    const trigger = document.createElement("div");
+    trigger.className = "discoverTrigger";
+    const output = document.createElement("div");
+    output.className = "discoverOutput";
+    output.setAttribute("aria-live", "polite");
+    related.append(trigger, output);
+    host.append(related);
+    let serial = 0;
+    function button2(text2, heading, path, params) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = text2;
+      b.setAttribute("aria-expanded", "false");
+      choices2.push(b);
+      b.onclick = async () => {
+        const collapse = b.getAttribute("aria-expanded") === "true";
+        const current2 = ++serial;
+        for (const el of choices2) el.setAttribute("aria-expanded", "false");
+        output.replaceChildren();
+        if (collapse) return;
+        b.setAttribute("aria-expanded", "true");
+        output.textContent = "\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u2026";
+        try {
+          const rows = await list3(path, params);
+          if (current2 !== serial || !active2() || !host.isConnected) return;
+          const seen = /* @__PURE__ */ new Set([item.id]);
+          const selected = rows.filter((x) => {
+            if (seen.has(x.id)) return false;
+            seen.add(x.id);
+            return true;
+          });
+          output.innerHTML = row2(heading, selected) || "\u0414\u0440\u0443\u0433\u0438\u0445 \u0441\u043E\u0432\u043F\u0430\u0434\u0435\u043D\u0438\u0439 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442.";
+        } catch {
+          if (current2 !== serial || !active2()) return;
+          output.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C. \u041D\u0430\u0436\u043C\u0438 \u0435\u0449\u0451 \u0440\u0430\u0437.";
+          b.setAttribute("aria-expanded", "false");
+        }
+      };
+      return b;
+    }
+    for (const fact of host.querySelectorAll(".facts>div")) {
+      const label2 = fact.querySelector("small");
+      const field = { "\u0412 \u0440\u043E\u043B\u044F\u0445": "cast", "\u0420\u0435\u0436\u0438\u0441\u0441\u0451\u0440": "director" }[label2 == null ? void 0 : label2.textContent];
+      if (!field || !((_a = item[field]) == null ? void 0 : _a.length)) continue;
+      const names2 = document.createElement("span");
+      names2.className = "discoverPeople";
+      for (const name of new Set(item[field])) {
+        names2.append(button2(name, name, "/items/search", { field, q: name, page: 1 }));
+      }
+      fact.replaceChildren(label2, names2);
+    }
+    trigger.append(button2("\u041F\u043E\u0445\u043E\u0436\u0438\u0435 \u0444\u0438\u043B\u044C\u043C\u044B \u0438 \u0441\u0435\u0440\u0438\u0430\u043B\u044B", "\u041F\u043E\u0445\u043E\u0436\u0438\u0435", "/items/similar", { id: item.id }));
+  }
+
   // vault.js
   var opening;
   function db() {
@@ -130,7 +212,7 @@
     };
     check2(Number.isSafeInteger(file.size) && Number.isInteger(index) && Number.isInteger(count) && index >= 0 && index < count);
     let budget = 4096;
-    const read3 = async (start2, end) => {
+    const read4 = async (start2, end) => {
       const data = await file.slice(start2, end).arrayBuffer();
       check2(data.byteLength === end - start2);
       return new DataView(data);
@@ -140,7 +222,7 @@
       const boxes2 = [];
       for (let start2 = body2; start2 < end; ) {
         check2(--budget >= 0 && start2 + 8 <= end);
-        const header = await read3(start2, Math.min(end, start2 + 16));
+        const header = await read4(start2, Math.min(end, start2 + 16));
         let size3 = header.getUint32(0), length = 8;
         if (size3 === 1) {
           check2(header.byteLength === 16);
@@ -168,10 +250,10 @@
       const parts = await children(trak);
       const handler = one(await children(one(parts, "mdia")), "hdlr");
       check2(handler.body + 12 <= handler.end);
-      if (code(await read3(handler.body + 8, handler.body + 12), 0) !== "soun") continue;
+      if (code(await read4(handler.body + 8, handler.body + 12), 0) !== "soun") continue;
       const head = one(parts, "tkhd");
       check2(head.body + 4 <= head.end);
-      const flags = await read3(head.body, head.body + 4);
+      const flags = await read4(head.body, head.body + 4);
       check2(flags.getUint8(0) <= 1);
       audio.push({ trak, at: head.body + 3, flags: flags.getUint8(3) });
     }
@@ -346,7 +428,7 @@
   }
 
   // home-layout.js
-  var defaults = { resume: "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", series: "\u041D\u043E\u0432\u044B\u0435 \u0441\u0435\u0440\u0438\u0438", popular: "\u0421\u0435\u0439\u0447\u0430\u0441 \u0441\u043C\u043E\u0442\u0440\u044F\u0442", fresh: "\u041D\u043E\u0432\u0438\u043D\u043A\u0438" };
+  var defaults = { resume: "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", series: "\u041D\u043E\u0432\u044B\u0435 \u0441\u0435\u0440\u0438\u0438", popular: "\u0421\u0435\u0439\u0447\u0430\u0441 \u0441\u043C\u043E\u0442\u0440\u044F\u0442", fresh: "\u041D\u043E\u0432\u0438\u043D\u043A\u0438", recommendations: "\u0414\u043B\u044F \u0432\u0430\u0441" };
   var key = "frame.home.rows";
   function layout() {
     let saved2 = [];
@@ -589,7 +671,7 @@
       try {
         const pending2 = request("login", { origin: origin2 }, null, { email: email.value.trim(), password: password.value, fingerprint: device() });
         password.value = "";
-        const data = await pending2, owner = await ownerId(email.value);
+        const data = await pending2, owner2 = await ownerId(email.value);
         if (typeof (data == null ? void 0 : data.session) !== "string" || !data.session) throw Error("\u0421\u0435\u0440\u0432\u0435\u0440 \u043D\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u043B \u0432\u0445\u043E\u0434.");
         if (!login2.isConnected) {
           await request("logout", { origin: origin2, session: data.session }).catch(() => {
@@ -597,7 +679,7 @@
           return;
         }
         localStorage.setItem(SERVER, origin2);
-        sessionStorage.setItem(SESSION, JSON.stringify({ origin: origin2, session: data.session, owner }));
+        sessionStorage.setItem(SESSION, JSON.stringify({ origin: origin2, session: data.session, owner: owner2 }));
         notice2.textContent = "\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0435 \u0438 \u0438\u0441\u0442\u043E\u0440\u0438\u044F GetsTV \u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F \u0432 \u044D\u0442\u043E\u043C \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435.";
         draw2();
         changed();
@@ -725,8 +807,8 @@
 
   // gets-library.js
   function key2(section2) {
-    const owner = getsOwner();
-    return owner ? "frame.gets." + owner + "." + section2 : null;
+    const owner2 = getsOwner();
+    return owner2 ? "frame.gets." + owner2 + "." + section2 : null;
   }
   function localGets(section2) {
     const k = key2(section2);
@@ -776,29 +858,122 @@
     return write("recent", rows.slice(0, 50));
   }
 
+  // episode-state.js
+  var markKey = "frame.episodeMarks.v1";
+  function owner() {
+    return localStorage.getItem("frame.history.session");
+  }
+  function read() {
+    try {
+      const data = JSON.parse(localStorage.getItem(markKey));
+      if ((data == null ? void 0 : data.owner) === owner() && data.marks) return data.marks;
+    } catch {
+    }
+    return {};
+  }
+  var key3 = (id, ep) => [id, ep.season ?? ep.snumber, ep.number].join("/");
+  function localMarks(id) {
+    const marks = read();
+    return (ep) => marks[key3(id, ep)];
+  }
+  function clearMarks() {
+    try {
+      localStorage.removeItem(markKey);
+    } catch {
+    }
+  }
+  function mark(id, ep, value) {
+    const marks = read(), k = key3(id, ep);
+    if (value === void 0) delete marks[k];
+    else marks[k] = value;
+    localStorage.setItem(markKey, JSON.stringify({ owner: owner(), marks }));
+  }
+  function preference(id) {
+    try {
+      return localStorage.getItem("frame.voice." + id);
+    } catch {
+      return null;
+    }
+  }
+  function favoriteTrack(tracks, pref2) {
+    if (!pref2) return;
+    try {
+      const [lang, author, type] = JSON.parse(pref2);
+      if (!author && !type && !lang) return;
+      return tracks.find((a) => a.lang === lang && (author ? (a.authorId || a.authorTitle) === author : type ? (a.typeId || a.typeTitle) === type : true));
+    } catch {
+    }
+  }
+  function trackName(a) {
+    return (a == null ? void 0 : a.authorTitle) || (a == null ? void 0 : a.typeTitle) || (a == null ? void 0 : a.lang) || "\u0412\u044B\u0431\u0440\u0430\u043D\u043D\u0430\u044F \u043E\u0437\u0432\u0443\u0447\u043A\u0430";
+  }
+  function episodeControls(host, id, update) {
+    const controls2 = document.createElement("div");
+    controls2.className = "episodeState";
+    const button2 = document.createElement("button");
+    const info = document.createElement("small");
+    info.setAttribute("role", "status");
+    controls2.append(button2, info);
+    host.after(controls2);
+    return (u, pref2, marks) => {
+      const checked = marks(u) ?? u.watching.status === 1;
+      button2.textContent = checked ? "\u2713 \u041F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u043D\u043E" : "\u041E\u0442\u043C\u0435\u0442\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u043D\u043D\u043E\u0439";
+      button2.setAttribute("aria-pressed", String(checked));
+      button2.title = checked ? "\u041E\u0442\u043C\u0435\u0442\u0438\u0442\u044C \u043D\u0435\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u043D\u043D\u043E\u0439" : "\u041E\u0442\u043C\u0435\u0442\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u043D\u043D\u043E\u0439";
+      button2.onclick = () => {
+        const desired = !checked;
+        try {
+          mark(id, u, desired === (u.watching.status === 1) ? void 0 : desired);
+        } catch {
+          info.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043E\u0442\u043C\u0435\u0442\u043A\u0443 \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435.";
+          return;
+        }
+        update();
+      };
+      const voice = favoriteTrack(u.audios, pref2);
+      const status = voice ? "\u0415\u0441\u0442\u044C \u043E\u0437\u0432\u0443\u0447\u043A\u0430 \xB7 " + trackName(voice) : u.audios.length ? "\u0412\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u043E\u0437\u0432\u0443\u0447\u043A\u0438 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442" : "\u041E\u0437\u0432\u0443\u0447\u043A\u0438 \u043F\u043E\u043A\u0430 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B";
+      info.textContent = (pref2 ? status + " \xB7 " : "") + "\u041E\u0442\u043C\u0435\u0442\u043A\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435";
+    };
+  }
+
   // calendar.js
-  var key3 = "frame.calendar.v1";
+  var key4 = "frame.calendar.v1";
   var root = "https://api.tvmaze.com";
   var idPattern = /^tt\d{7,12}$/;
+  var known = /* @__PURE__ */ new Map([["tt13918446", {
+    maze: 68803,
+    slug: "harry-potter",
+    id: 81827,
+    dates: ["2026-12-25", "2026-12-25", "2027-01-03", "2027-01-10", "2027-01-17", "2027-01-24", "2027-01-31", "2027-02-07"],
+    checked: Date.parse("2026-12-26T00:00:00Z")
+  }]]);
+  function calendarId(x) {
+    if (idPattern.test(x == null ? void 0 : x.imdbId)) return x.imdbId;
+    if (Number.isSafeInteger(x == null ? void 0 : x.id) && x.id > 0) return "kp:" + x.id;
+  }
+  function matchName(name) {
+    return String(name || "").normalize("NFKC").toLowerCase().replace(/ё/g, "\u0435").replace(/[^\p{L}\p{N}]+/gu, "");
+  }
   var generation = 0;
   function entries() {
     try {
-      return JSON.parse(localStorage.getItem(key3) || "[]").filter((x) => idPattern.test(x == null ? void 0 : x.imdbId) && Array.isArray(x.episodes));
+      return JSON.parse(localStorage.getItem(key4) || "[]").filter((x) => calendarId(x) && Array.isArray(x.episodes));
     } catch {
       return [];
     }
   }
   function save(rows) {
-    localStorage.setItem(key3, JSON.stringify(rows));
+    localStorage.setItem(key4, JSON.stringify(rows));
   }
   function clearCalendar() {
     generation++;
+    clearMarks();
     try {
       localStorage.removeItem("frame.newSeries.v1");
     } catch {
     }
     try {
-      localStorage.removeItem(key3);
+      localStorage.removeItem(key4);
     } catch {
     }
   }
@@ -806,29 +981,114 @@
     return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
   }
   function upcoming(episodes, now = /* @__PURE__ */ new Date()) {
-    return episodes.filter((e) => e && e.type === "regular" && Number.isInteger(e.season) && Number.isInteger(e.number) && (Number.isFinite(Date.parse(e.airstamp)) ? Date.parse(e.airstamp) > now.getTime() : /^\d{4}-\d{2}-\d{2}$/.test(e.airdate) && e.airdate >= localDate(now) && Number.isFinite(Date.parse(e.airdate)))).map(({ season, number, airstamp, airdate, name }) => ({ season, number, name: typeof name === "string" ? name : "", stamp: Number.isFinite(Date.parse(airstamp)) ? airstamp : airdate })).sort((a, b) => Date.parse(a.stamp) - Date.parse(b.stamp));
+    return episodes.map((e) => (e == null ? void 0 : e.airtime) === "" && e.airdate ? { ...e, airstamp: null } : e).filter((e) => e && e.type === "regular" && Number.isInteger(e.season) && Number.isInteger(e.number) && (Number.isFinite(Date.parse(e.airstamp)) ? Date.parse(e.airstamp) > now.getTime() : /^\d{4}-\d{2}-\d{2}$/.test(e.airdate) && e.airdate >= localDate(now) && Number.isFinite(Date.parse(e.airdate)))).map(({ season, number, airstamp, airdate, name }) => ({ season, number, name: typeof name === "string" && name !== "TBA" ? name : "", stamp: Number.isFinite(Date.parse(airstamp)) ? airstamp : airdate })).sort((a, b) => Date.parse(a.stamp) - Date.parse(b.stamp));
   }
-  async function schedule({ imdbId, title }, signal) {
-    var _a;
-    if (!idPattern.test(imdbId)) throw Error();
-    async function get2(path) {
-      const res = await fetch(root + path, { credentials: "omit", referrerPolicy: "no-referrer", signal });
-      if (!res.ok) throw Error(String(res.status));
-      return res.json();
-    }
-    const show2 = await get2("/lookup/shows?imdb=" + imdbId);
-    if (((_a = show2.externals) == null ? void 0 : _a.imdb) !== imdbId || !Number.isSafeInteger(show2.id)) throw Error("404");
-    const data = await get2("/shows/" + show2.id + "/episodes");
+  function recordFor({ imdbId, title, id, year, originalTitle }, maze, ended, data, source = "TVmaze", checked = Date.now()) {
     if (!Array.isArray(data)) throw Error();
     return {
       imdbId,
       title,
-      maze: show2.id,
-      ended: show2.status === "Ended",
-      checked: Date.now(),
+      id,
+      year,
+      originalTitle,
+      maze,
+      ended,
+      checked,
+      source,
       episodes: upcoming(data).slice(0, 40),
       recent: upcoming(data, new Date(Date.now() - 14 * 864e5)).filter((e) => originalTime(e.stamp) <= Date.now()).slice(-24)
     };
+  }
+  function snapshot(item) {
+    const k = known.get(item.imdbId);
+    if (k) return recordFor(item, k.maze, false, k.dates.map((airdate, i) => ({ airdate, type: "regular", season: 1, number: i + 1 })), "TVmaze", k.checked);
+  }
+  async function schedule(item, signal, timeout = 5e3, selection) {
+    const { imdbId } = item;
+    const keyId = calendarId(item);
+    if (!keyId || (signal == null ? void 0 : signal.aborted)) throw Error();
+    const saved2 = entries().find((x) => calendarId(x) === keyId);
+    let name = item.originalTitle || (saved2 == null ? void 0 : saved2.originalTitle) || item.title;
+    let year = Number(item.year || (saved2 == null ? void 0 : saved2.year));
+    let maze = saved2 == null ? void 0 : saved2.maze;
+    const previous = saved2 == null ? void 0 : saved2.episo;
+    const k = known.get(imdbId);
+    const controller2 = new AbortController();
+    const cancel = () => controller2.abort();
+    signal == null ? void 0 : signal.addEventListener("abort", cancel, { once: true });
+    async function get2(url) {
+      const res = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: controller2.signal });
+      if (!res.ok) throw Error(String(res.status));
+      return res.json();
+    }
+    async function primary() {
+      var _a, _b;
+      if (!idPattern.test(imdbId)) throw Error();
+      const id = (k == null ? void 0 : k.maze) || maze;
+      const cached = Number.isSafeInteger(id) && id > 0;
+      const show2 = await get2(root + (cached ? "/shows/" + id + "?embed=episodes" : "/lookup/shows?imdb=" + imdbId));
+      if (((_a = show2.externals) == null ? void 0 : _a.imdb) !== imdbId || !Number.isSafeInteger(show2.id) || cached && show2.id !== id) throw Error("404");
+      maze = show2.id;
+      if (show2.name) name = show2.name;
+      if (show2.premiered) year = Number(show2.premiered.slice(0, 4));
+      const data = ((_b = show2._embedded) == null ? void 0 : _b.episodes) || await get2(root + "/shows/" + show2.id + "/episodes");
+      return { ...recordFor(item, show2.id, show2.status === "Ended", data), originalTitle: name, year, episo: previous };
+    }
+    async function backup() {
+      var _a;
+      const api2 = "https://www.episodate.com/api/";
+      let target = selection || previous || k;
+      const matches = (x) => {
+        var _a2;
+        return matchName(x.name) === matchName(name) && Number((_a2 = x.start_date) == null ? void 0 : _a2.slice(0, 4)) === year;
+      };
+      if (!target) {
+        if (!matchName(name) || !Number.isInteger(year) || year < 1800) throw Error();
+        const query2 = name.trim();
+        const page2 = await get2(api2 + "search?q=" + encodeURIComponent(query2) + "&page=1");
+        const hits = page2.tv_shows.filter(matches);
+        if (hits.length !== 1 || Number(page2.pages) > 1) throw Error();
+        target = { id: hits[0].id, slug: hits[0].permalink };
+      }
+      if (!Number.isSafeInteger(target.id) || target.id <= 0 || !target.slug) throw Error();
+      const { tvShow: t } = await get2(api2 + "show-details?q=" + target.id);
+      if ((t == null ? void 0 : t.id) !== target.id || t.permalink !== target.slug || !((_a = t.episodes) == null ? void 0 : _a.length) || !selection && !k && !previous && !matches(t)) throw Error();
+      const data = t.episodes.map((e) => ({ type: "regular", season: e.season, number: e.episode, name: e.name, airdate: e.air_date.slice(0, 10) }));
+      if (!data.every((e) => Number.isInteger(e.season) && Number.isInteger(e.number) && /^\d{4}-\d{2}-\d{2}$/.test(e.airdate) && Number.isFinite(Date.parse(e.airdate)))) throw Error();
+      return {
+        ...recordFor(item, (k == null ? void 0 : k.maze) || maze, t.status === "Ended", data, "EpisoDate"),
+        originalTitle: name,
+        year,
+        episo: { id: t.id, slug: t.permalink }
+      };
+    }
+    const timer2 = setTimeout(cancel, timeout);
+    let delay3;
+    try {
+      const deadline = new Promise((_, reject) => controller2.signal.addEventListener("abort", () => reject(Error("timeout")), { once: true }));
+      if (selection) return await Promise.race([backup(), deadline]);
+      let undated;
+      const first = primary().then((row2) => {
+        if (row2.ended || row2.episodes.length) return row2;
+        undated = row2;
+        throw Error("No upcoming dates");
+      });
+      const result = Promise.any([first, new Promise((resolve) => {
+        delay3 = setTimeout(resolve, 700);
+        first.catch(() => resolve());
+      }).then(backup)]);
+      try {
+        return await Promise.race([result, deadline]);
+      } catch (error2) {
+        if (undated && !(signal == null ? void 0 : signal.aborted) && !visible(saved2 || { episodes: [] }).length) return undated;
+        throw error2;
+      }
+    } finally {
+      clearTimeout(timer2);
+      clearTimeout(delay3);
+      cancel();
+      signal == null ? void 0 : signal.removeEventListener("abort", cancel);
+    }
   }
   function originalTime(stamp2) {
     return Date.parse(stamp2.length === 10 ? stamp2 + "T23:59:59" : stamp2);
@@ -840,13 +1100,18 @@
     return [...row2.recent || [], ...row2.episodes].map((e) => ({ ...e, at: originalTime(e.stamp) })).filter((e) => e.at <= now && e.at > now - 14 * 864e5);
   }
   function available(item) {
+    var _a;
     if (!item.seasons) return item.available;
-    const latest = item.seasons.flatMap((s) => s.episodes.filter((e) => s.number > 0 && e.number > 0 && e.id > 0).map((e) => ({ season: s.number, number: e.number }))).sort((a, b) => b.season - a.season || b.number - a.number)[0];
-    if (latest) return { ...latest, checked: Date.now() };
+    const latest = item.seasons.flatMap((s) => s.episodes.filter((e) => s.number > 0 && e.number > 0 && e.id > 0).map((e) => ({ season: s.number, number: e.number, audios: e.audios }))).sort((a, b) => b.season - a.season || b.number - a.number)[0];
+    if (latest) {
+      const pref2 = preference(item.id), track = favoriteTrack(latest.audios, pref2);
+      const voice = !pref2 ? "" : track ? "\u0415\u0441\u0442\u044C \u043E\u0437\u0432\u0443\u0447\u043A\u0430 \xB7 " + trackName(track) : ((_a = latest.audios) == null ? void 0 : _a.length) ? "\u0412\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u043E\u0437\u0432\u0443\u0447\u043A\u0438 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442" : "\u041E\u0437\u0432\u0443\u0447\u043A\u0438 \u043F\u043E\u043A\u0430 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B";
+      return { season: latest.season, number: latest.number, checked: Date.now(), voice };
+    }
   }
   function rememberAvailability(item) {
-    if (!idPattern.test(item.imdbId)) return;
-    const all = entries(), row2 = all.find((x) => x.imdbId === item.imdbId);
+    if (!calendarId(item)) return;
+    const all = entries(), row2 = all.find((x) => calendarId(x) === calendarId(item));
     if (!row2) return;
     row2.available = available(item);
     try {
@@ -868,44 +1133,49 @@
     return el;
   }
   function draw(host, item, record, card) {
+    var _a, _b;
     host.replaceChildren();
-    const rows = record ? visible(record) : [];
+    const preview = record || snapshot(item);
+    const rows = preview ? visible(preview) : [];
     if (!card) add2(host, "strong", item.title);
     const last = available(item);
     if (last) {
       const checked = new Date(last.checked).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
-      add2(host, "span", "\u0412 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435 \u043D\u0430 " + checked + " \xB7 \u0441\u0435\u0437\u043E\u043D " + last.season + " \xB7 \u0441\u0435\u0440\u0438\u044F " + last.number).className = "availableEpisode";
+      add2(host, "span", "\u0412 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435 \u043D\u0430 " + checked + " \xB7 \u0441\u0435\u0437\u043E\u043D " + last.season + " \xB7 \u0441\u0435\u0440\u0438\u044F " + last.number + (last.voice ? " \xB7 " + last.voice : "")).className = "availableEpisode";
     }
-    if (record) {
-      if (!rows.length) add2(host, "span", record.ended ? "\u0421\u0435\u0440\u0438\u0430\u043B \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D" : "\u0414\u0430\u0442\u0430 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0439 \u0441\u0435\u0440\u0438\u0438 \u043F\u043E\u043A\u0430 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430");
+    if (preview) {
+      let link = function(text2, url) {
+        const el = add2(by, "a", text2);
+        el.href = url;
+        el.rel = "noopener noreferrer";
+        el.target = "_blank";
+      };
+      if (!rows.length) add2(host, "span", preview.ended ? "\u0421\u0435\u0440\u0438\u0430\u043B \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D" : "\u0414\u0430\u0442\u0430 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0439 \u0441\u0435\u0440\u0438\u0438 \u043F\u043E\u043A\u0430 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430");
       for (const ep of rows.slice(0, card ? 6 : 3)) {
         const line = add2(host, "div", "\u041F\u0440\u0435\u043C\u044C\u0435\u0440\u0430 \xB7 \u0441\u0435\u0437\u043E\u043D " + ep.season + " \xB7 \u0441\u0435\u0440\u0438\u044F " + ep.number);
         if (ep.name) add2(line, "span", ep.name).className = "premiereName";
         add2(line, "time", label(ep.stamp)).dateTime = ep.stamp;
       }
-      const by = add2(host, "small", "\u041F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043E " + new Date(record.checked).toLocaleDateString("ru-RU") + " \xB7 ");
-      const source = add2(by, "a", "TVmaze");
-      source.href = "https://www.tvmaze.com/shows/" + Number(record.maze);
-      const license = add2(by, "a", "CC BY-SA 4.0");
-      license.href = "https://creativecommons.org/licenses/by-sa/4.0/";
-      for (const el of [source, license]) {
-        el.rel = "noopener noreferrer";
-        el.target = "_blank";
+      const by = add2(host, "small", (record ? "\u041F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043E " : "\u0421\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0435 \u0434\u0430\u0442\u044B \u043D\u0430 ") + new Date(preview.checked).toLocaleDateString("ru-RU") + " \xB7 ");
+      if (preview.source === "EpisoDate") link("EpisoDate", "https://www.episodate.com/tv-show/" + encodeURIComponent(((_a = preview.episo) == null ? void 0 : _a.slug) || ((_b = known.get(item.imdbId)) == null ? void 0 : _b.slug) || ""));
+      else {
+        link("TVmaze", "https://www.tvmaze.com/shows/" + Number(preview.maze));
+        link("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/");
       }
     }
-    if (!idPattern.test(item.imdbId)) {
-      add2(host, "small", "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E \xB7 \u043D\u0435\u0442 \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440\u0430 IMDb");
+    if (!calendarId(item)) {
+      add2(host, "small", "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E \xB7 \u043D\u0435\u0442 \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440\u0430 \u0441\u0435\u0440\u0438\u0430\u043B\u0430");
       return;
     }
-    if (card && !record) add2(host, "small", "\u041F\u043E \u0437\u0430\u043F\u0440\u043E\u0441\u0443 TVmaze \u043F\u043E\u043B\u0443\u0447\u0438\u0442 IMDb ID \u0441\u0435\u0440\u0438\u0430\u043B\u0430. \u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0441\u044F \u0432 \xAB\u041C\u043E\u0451\xBB.");
+    add2(host, "small", idPattern.test(item.imdbId) ? "\u041F\u043E \u0437\u0430\u043F\u0440\u043E\u0441\u0443 TVmaze \u043F\u043E\u043B\u0443\u0447\u0438\u0442 IMDb ID. \u0415\u0441\u043B\u0438 \u043E\u0442\u0432\u0435\u0442 \u0437\u0430\u0434\u0435\u0440\u0436\u0438\u0442\u0441\u044F, EpisoDate \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0438\u043B\u0438 ID \u0441\u0435\u0440\u0438\u0430\u043B\u0430." : "\u041F\u043E \u0437\u0430\u043F\u0440\u043E\u0441\u0443 EpisoDate \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0438\u043B\u0438 ID \u0441\u0435\u0440\u0438\u0430\u043B\u0430.");
     const actions = add2(host, "footer", "");
-    const button2 = add2(actions, "button", record ? "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0438\u0437 TVmaze" : "\u0423\u0437\u043D\u0430\u0442\u044C \u0434\u0430\u0442\u044B \u0432 TVmaze");
+    const button2 = add2(actions, "button", record ? "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0434\u0430\u0442\u044B" : preview ? "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0438 \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0432 \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C" : "\u0423\u0437\u043D\u0430\u0442\u044C \u0434\u0430\u0442\u044B");
     const note = add2(host, "small", "");
     note.setAttribute("role", "status");
     if (record) {
       add2(actions, "button", "\u0423\u0431\u0440\u0430\u0442\u044C \u0438\u0437 \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044F").onclick = () => {
         try {
-          save(entries().filter((x) => x.imdbId !== item.imdbId));
+          save(entries().filter((x) => calendarId(x) !== calendarId(item)));
         } catch {
           note.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u0437\u0430\u043F\u0438\u0441\u044C";
           return;
@@ -913,22 +1183,62 @@
         if (card) draw(host, item, null, true);
         refreshShelf();
         const other = document.querySelector(".calendarCard article");
-        if (!card && (other == null ? void 0 : other.dataset.imdb) === item.imdbId) draw(other, item, null, true);
+        if (!card && (other == null ? void 0 : other.dataset.imdb) === calendarId(item)) draw(other, item, null, true);
       };
     }
-    button2.onclick = async () => {
-      var _a;
+    const choose = add2(actions, "button", "\u041D\u0430\u0439\u0442\u0438 \u0432 EpisoDate");
+    choose.hidden = !record || record.ended || visible(record).length > 0;
+    const form = add2(host, "form", "");
+    form.hidden = true;
+    choose.onclick = () => {
+      form.hidden = false;
+      form.replaceChildren();
+      const input = add2(form, "input", "");
+      input.setAttribute("aria-label", "\u041D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0441\u0435\u0440\u0438\u0430\u043B\u0430 \u0432 EpisoDate");
+      input.value = item.originalTitle || item.title;
+      input.maxLength = 120;
+      const search2 = add2(form, "button", "\u041D\u0430\u0439\u0442\u0438");
+      const results = add2(form, "footer", "");
+      input.focus();
+      form.onsubmit = async (event) => {
+        var _a2;
+        event.preventDefault();
+        if (search2.disabled || !input.value.trim()) return;
+        search2.disabled = true;
+        results.textContent = "\u041F\u043E\u0438\u0441\u043A\u2026";
+        const ctrl = new AbortController();
+        const timer2 = setTimeout(() => ctrl.abort(), 5e3);
+        try {
+          const res = await fetch("https://www.episodate.com/api/search?q=" + encodeURIComponent(input.value.trim()) + "&page=1", { credentials: "omit", referrerPolicy: "no-referrer", signal: ctrl.signal });
+          if (!res.ok) throw Error();
+          const { tv_shows: shows } = await res.json();
+          results.textContent = shows.length ? "\u0412\u044B\u0431\u0435\u0440\u0438 \u0441\u0435\u0440\u0438\u0430\u043B" : "\u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u044C\u043D\u043E\u0435 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435.";
+          for (const show2 of shows.slice(0, 20)) {
+            const pick = add2(results, "button", [show2.name, (_a2 = show2.start_date) == null ? void 0 : _a2.slice(0, 4), show2.network, show2.country].filter(Boolean).join(" \xB7 "));
+            pick.type = "button";
+            pick.onclick = () => load2({ id: show2.id, slug: show2.permalink });
+          }
+        } catch {
+          results.textContent = "\u041F\u043E\u0438\u0441\u043A \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.";
+        } finally {
+          clearTimeout(timer2);
+          search2.disabled = false;
+        }
+      };
+    };
+    button2.onclick = () => load2();
+    async function load2(selection) {
+      var _a2;
+      if (button2.disabled) return;
       const epoch = generation;
-      const controller2 = new AbortController();
-      const timer2 = setTimeout(() => controller2.abort(), 15e3);
       button2.disabled = true;
       note.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435\u2026";
       try {
-        const row2 = await schedule(item, controller2.signal);
+        const row2 = await schedule(item, void 0, 5e3, selection);
         if (!button2.isConnected || generation !== epoch) return;
-        row2.available = card ? available(item) : (_a = entries().find((x) => x.imdbId === row2.imdbId)) == null ? void 0 : _a.available;
+        row2.available = card ? available(item) : (_a2 = entries().find((x) => calendarId(x) === calendarId(row2))) == null ? void 0 : _a2.available;
         try {
-          save([row2, ...entries().filter((x) => x.imdbId !== row2.imdbId)]);
+          save([row2, ...entries().filter((x) => calendarId(x) !== calendarId(row2))]);
         } catch {
           note.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435";
           return;
@@ -936,12 +1246,12 @@
         if (card) draw(host, item, row2, true);
         refreshShelf();
       } catch (e) {
-        note.textContent = e.message === "404" ? "\u0421\u0435\u0440\u0438\u0430\u043B \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u0432 TVmaze" : e.message === "429" ? "\u041F\u043E\u0432\u0442\u043E\u0440\u0438 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443" : "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435.";
+        choose.hidden = false;
+        note.textContent = preview ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C. \u041F\u043E\u043A\u0430\u0437\u0430\u043D\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0435 \u0434\u0430\u0442\u044B." : e.message === "404" ? "\u0421\u0435\u0440\u0438\u0430\u043B \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u0432 TVmaze" : e.message === "429" ? "\u041F\u043E\u0432\u0442\u043E\u0440\u0438 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443" : "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0438 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435.";
       } finally {
-        clearTimeout(timer2);
         button2.disabled = false;
       }
-    };
+    }
   }
   function section(host) {
     host.replaceChildren();
@@ -955,8 +1265,8 @@
     before.before(host);
     section(host);
     const panel = add2(host, "article", "");
-    panel.dataset.imdb = item.imdbId || "";
-    draw(panel, item, entries().find((x) => x.imdbId === item.imdbId), true);
+    panel.dataset.imdb = calendarId(item) || "";
+    draw(panel, item, entries().find((x) => calendarId(x) === calendarId(item)), true);
   }
   function refreshShelf() {
     const host = document.getElementById("frameCalendar");
@@ -966,7 +1276,7 @@
       var _a, _b;
       return (Date.parse((_a = visible(a)[0]) == null ? void 0 : _a.stamp) || Infinity) - (Date.parse((_b = visible(b)[0]) == null ? void 0 : _b.stamp) || Infinity);
     });
-    if (!rows.length) add2(host, "small", "\u0412 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0435 \u0441\u0435\u0440\u0438\u0430\u043B\u0430 \u043D\u0430\u0436\u043C\u0438 \xAB\u0423\u0437\u043D\u0430\u0442\u044C \u0434\u0430\u0442\u044B \u0432 TVmaze\xBB.");
+    if (!rows.length) add2(host, "small", "\u0412 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0435 \u0441\u0435\u0440\u0438\u0430\u043B\u0430 \u043D\u0430\u0436\u043C\u0438 \xAB\u0423\u0437\u043D\u0430\u0442\u044C \u0434\u0430\u0442\u044B\xBB.");
     else for (const row2 of rows) draw(add2(host, "article", ""), row2, row2, false);
   }
   function calendarShelf(before) {
@@ -978,12 +1288,12 @@
   }
 
   // newseries.js
-  var key4 = "frame.newSeries.v1";
+  var key5 = "frame.newSeries.v1";
   var fortnight = 14 * 864e5;
-  function read(owner) {
+  function read2(owner2) {
     try {
-      const cache = JSON.parse(localStorage.getItem(key4));
-      if ((cache == null ? void 0 : cache.owner) === owner && cache.series) return cache.series;
+      const cache = JSON.parse(localStorage.getItem(key5));
+      if ((cache == null ? void 0 : cache.owner) === owner2 && cache.series) return cache.series;
     } catch {
     }
     return {};
@@ -992,28 +1302,43 @@
   var same = (a, b) => a && b && compare(a, b) === 0;
   var position = (x) => ({ season: x.season, number: x.number });
   function observe(item, previous, recent2, premieres = [], now = Date.now()) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     const units = (item.seasons || []).flatMap((s) => s.episodes.filter((e) => s.number > 0 && e.number > 0 && e.id > 0).map((e) => ({ ...e, season: s.number }))).sort(compare);
     const latest = units[units.length - 1];
     const tail = latest && (!(previous == null ? void 0 : previous.tail) || compare(latest, previous.tail) > 0) ? position(latest) : previous == null ? void 0 : previous.tail;
-    const news = [];
+    const news = [], pref2 = preference(item.id);
+    const last = units.slice(-24);
+    const missing = pref2 ? last.filter((e) => {
+      var _a2;
+      return ((_a2 = e.audios) == null ? void 0 : _a2.length) && !favoriteTrack(e.audios, pref2);
+    }).map(position) : [];
+    const sameVoice = pref2 && (previous == null ? void 0 : previous.pref) === pref2;
     for (const e of units) {
       if (((_a = e.watching) == null ? void 0 : _a.status) === 1 || ((_b = e.watching) == null ? void 0 : _b.time) > 0) continue;
       if (recent2 && (recent2.resume === e.id || recent2.season && recent2.number && compare(e, recent2) <= 0)) continue;
-      const known = (_c = previous == null ? void 0 : previous.news) == null ? void 0 : _c.find((x) => same(x, e));
+      const known2 = (_c = previous == null ? void 0 : previous.news) == null ? void 0 : _c.find((x) => same(x, e));
       const premiere = premieres.find((x) => same(x, e));
-      const since = (known == null ? void 0 : known.since) ?? ((previous == null ? void 0 : previous.tail) && compare(e, previous.tail) > 0 ? now : premiere == null ? void 0 : premiere.at);
-      if (since <= now && since > now - fortnight) news.push({ ...position(e), since });
+      const track = favoriteTrack(e.audios, pref2);
+      const added = track && sameVoice && ((_d = previous.missing) == null ? void 0 : _d.some((m) => same(m, e)));
+      const since = added ? now : (known2 == null ? void 0 : known2.since) ?? ((previous == null ? void 0 : previous.tail) && compare(e, previous.tail) > 0 ? now : premiere == null ? void 0 : premiere.at);
+      if (since <= now && since > now - fortnight) {
+        const row2 = { ...position(e), since };
+        if (track) row2.voice = trackName(track);
+        news.push(row2);
+      }
     }
-    return { checked: now, tail, news: news.slice(-24) };
+    return { checked: now, tail, pref: pref2, missing, news: news.slice(-24) };
   }
   function paint(host, items2, series, history2, open) {
     var _a;
     const rows = [];
     for (const item of items2) {
-      const seen = history2.get(item.id);
-      const episodes = (((_a = series[item.id]) == null ? void 0 : _a.news) || []).filter((ep) => ep.since > Date.now() - fortnight && !((seen == null ? void 0 : seen.season) && (seen == null ? void 0 : seen.number) && compare(ep, seen) <= 0));
-      if (episodes.length) rows.push({ item, episode: episodes[0], count: episodes.length, at: episodes[episodes.length - 1].since });
+      const seen = history2.get(item.id), marks = localMarks(item.id);
+      const episodes = (((_a = series[item.id]) == null ? void 0 : _a.news) || []).filter((ep) => !marks(ep) && ep.since > Date.now() - fortnight && !((seen == null ? void 0 : seen.season) && (seen == null ? void 0 : seen.number) && compare(ep, seen) <= 0));
+      if (episodes.length) {
+        const voiced = series[item.id].pref === preference(item.id) && episodes.find((e) => e.voice);
+        rows.push({ item, episode: voiced || episodes[0], voice: voiced == null ? void 0 : voiced.voice, count: episodes.length, at: Math.max(...episodes.map((e) => e.since)) });
+      }
     }
     host.hidden = !rows.length;
     host.replaceChildren();
@@ -1023,7 +1348,7 @@
     const line = document.createElement("div");
     line.className = "line";
     host.append(title, line);
-    for (const { item, episode, count } of rows.sort((a, b) => b.at - a.at)) {
+    for (const { item, episode, voice, count } of rows.sort((a, b) => b.at - a.at)) {
       const card = document.createElement("button");
       card.className = "card seriesUpdate";
       const art = document.createElement("div");
@@ -1036,13 +1361,19 @@
       }
       const badge = document.createElement("em");
       badge.className = "score";
-      badge.textContent = count === 1 ? "\u041D\u043E\u0432\u0430\u044F" : "+" + count;
+      badge.textContent = voice ? "\u0415\u0441\u0442\u044C \u043E\u0437\u0432\u0443\u0447\u043A\u0430" : count === 1 ? "\u041D\u043E\u0432\u0430\u044F" : "+" + count;
       art.append(badge);
       const name = document.createElement("span");
       name.textContent = item.title;
       const detail2 = document.createElement("small");
       detail2.textContent = "\u0421\u0435\u0437\u043E\u043D " + episode.season + " \xB7 \u0421\u0435\u0440\u0438\u044F " + episode.number;
       card.append(art, name, detail2);
+      if (voice) {
+        const label2 = document.createElement("small");
+        label2.className = "voiceAvailable";
+        label2.textContent = voice;
+        card.append(label2);
+      }
       card.onclick = () => open(item.id, episode.season, episode.number);
       line.append(card);
     }
@@ -1051,13 +1382,13 @@
     host.hidden = true;
     host.classList.add("newSeries");
     try {
-      const owner = localStorage.getItem("frame.history.session");
-      const stale = () => (signal == null ? void 0 : signal.aborted) || !host.isConnected || owner !== localStorage.getItem("frame.history.session");
+      const owner2 = localStorage.getItem("frame.history.session");
+      const stale = () => (signal == null ? void 0 : signal.aborted) || !host.isConnected || owner2 !== localStorage.getItem("frame.history.session");
       const [favorites, recent2] = await Promise.all([bookmarks2(), history2(true)]);
       if (stale()) return;
       const items2 = favorites.filter((x) => ["serial", "docuserial", "tvshow"].includes(x.type));
       const progress = new Map(recent2.map((x) => [x.id, x]));
-      const cache = read(owner);
+      const cache = read2(owner2);
       const series = {};
       for (const item of items2) if (cache[item.id]) series[item.id] = cache[item.id];
       paint(host, items2, series, progress, open);
@@ -1083,7 +1414,7 @@
       await Promise.all([check2(), check2()]);
       if (stale()) return;
       paint(host, items2, series, progress, open);
-      localStorage.setItem(key4, JSON.stringify({ owner, series }));
+      localStorage.setItem(key5, JSON.stringify({ owner: owner2, series }));
     } catch {
     }
   }
@@ -1116,16 +1447,16 @@
     }
     return prev[b.length];
   }
-  function suggestion(value, known, empty) {
+  function suggestion(value, known2, empty) {
     const q = norm(value);
     if (q.length < 3 || q.length > 70) return "";
     const other = swapLayout(value);
-    const choices2 = new Map(known.map((t) => [norm(t), t]));
+    const choices2 = new Map(known2.map((t) => [norm(t), t]));
     if (choices2.has(q)) return "";
     if (other && choices2.has(norm(other))) return choices2.get(norm(other));
     let score2 = q.length < 8 ? 1 : 2, found = "";
-    for (const [key6, title] of choices2) {
-      const n = distance(q, key6, score2);
+    for (const [key8, title] of choices2) {
+      const n = distance(q, key8, score2);
       if (n <= score2) {
         found = title;
         score2 = n - 1;
@@ -1156,7 +1487,7 @@
     const area = document.createElement("div");
     area.className = "searchTools";
     results.before(area);
-    const known = new Set(titles2);
+    const known2 = new Set(titles2);
     const pick = (value) => {
       input.value = value;
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1196,7 +1527,7 @@
         return;
       }
       const empty = !results.querySelector(".card") && /ничего не найдено|Для поиска в Кинопабе/i.test(results.textContent);
-      const hint = suggestion(value, [...known, ...rows], empty);
+      const hint = suggestion(value, [...known2, ...rows], empty);
       if (hint) area.append(button2("\u0412\u043E\u0437\u043C\u043E\u0436\u043D\u043E, \xAB" + hint + "\xBB?", () => pick(hint)));
     }
     input.addEventListener("keydown", (e) => {
@@ -1212,8 +1543,8 @@
     new MutationObserver(() => {
       if (!input.isConnected) return;
       for (const name of results.querySelectorAll(".card>span")) {
-        if (known.size >= 300) break;
-        known.add(name.textContent);
+        if (known2.size >= 300) break;
+        known2.add(name.textContent);
       }
       paint2();
     }).observe(results, { childList: true, subtree: true });
@@ -1289,9 +1620,9 @@
     return "";
   }
   function kind(x) {
-    const key6 = normalized(x.type || x.contentType || x.content_type);
-    if (["serial", "series", "tvseries", "tvshow", "show", "docuserial", "\u0441\u0435\u0440\u0438\u0430\u043B"].includes(key6) || array(x.seasons).length || x.isSerial === true) return "serial";
-    if (["movie", "film", "documovie", "\u0444\u0438\u043B\u044C\u043C"].includes(key6)) return "movie";
+    const key8 = normalized(x.type || x.contentType || x.content_type);
+    if (["serial", "series", "tvseries", "tvshow", "show", "docuserial", "\u0441\u0435\u0440\u0438\u0430\u043B"].includes(key8) || array(x.seasons).length || x.isSerial === true) return "serial";
+    if (["movie", "film", "documovie", "\u0444\u0438\u043B\u044C\u043C"].includes(key8)) return "movie";
     return "";
   }
   function external(x) {
@@ -1330,18 +1661,18 @@
     }
     return [];
   }
-  function route(key6, id) {
+  function route(key8, id) {
     if (!validId(id)) throw Error("\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440 GetsTV.");
-    return key6 + "/" + id;
+    return key8 + "/" + id;
   }
   async function detailGets(id, signal) {
     const data = unwrap(await gets(route("movies", id), signal)) || {};
     const item = summary(data), episodes = [];
     function track(t, season, episode, title) {
-      const key6 = validId(t._id || t.id || t.mediaId || t.media_id);
-      if (!key6) return;
+      const key8 = validId(t._id || t.id || t.mediaId || t.media_id);
+      if (!key8) return;
       const voice = localized(t.trName || t.tr_name || t.translation || t.translator);
-      episodes.push({ id: key6, season, episode, title, voice });
+      episodes.push({ id: key8, season, episode, title, voice });
     }
     for (const [si, s] of array(data.seasons).entries()) {
       for (const [ei, e] of array(s.episodes).entries()) {
@@ -1385,9 +1716,9 @@
   }
   function score(a, b) {
     let linked = false;
-    for (const key6 of ["imdbId", "kpId"]) {
-      if (!a[key6] || !b[key6]) continue;
-      if (a[key6] !== b[key6]) return 0;
+    for (const key8 of ["imdbId", "kpId"]) {
+      if (!a[key8] || !b[key8]) continue;
+      if (a[key8] !== b[key8]) return 0;
       linked = true;
     }
     if (linked) return 2;
@@ -1432,12 +1763,12 @@
     group.className = "providerPicker";
     group.role = "group";
     group.setAttribute("aria-label", "\u0418\u0441\u0442\u043E\u0447\u043D\u0438\u043A \u0432\u0438\u0434\u0435\u043E");
-    for (const [key6, name] of [["kp", "\u041A\u0438\u043D\u043E\u043F\u0430\u0431"], ["gets", "GetsTV"]]) {
+    for (const [key8, name] of [["kp", "\u041A\u0438\u043D\u043E\u043F\u0430\u0431"], ["gets", "GetsTV"]]) {
       const button2 = document.createElement("button");
       button2.textContent = name;
-      button2.setAttribute("aria-pressed", String(key6 === active2));
+      button2.setAttribute("aria-pressed", String(key8 === active2));
       button2.onclick = () => {
-        if (key6 !== active2) open(pair, key6);
+        if (key8 !== active2) open(pair, key8);
       };
       group.append(button2);
     }
@@ -1451,7 +1782,7 @@
     const title = x.title || pair.gets.title;
     const info = ["GetsTV", x.year || pair.gets.year, x.genre || ((_b = pair.kp) == null ? void 0 : _b.genre)].filter(Boolean).join(" \xB7 ");
     body2.innerHTML = (img ? '<img class="cover" alt="" src="' + esc2(img) + '">' : "") + '<div class="box description"><h2>' + esc2(title) + "</h2><small>" + esc2(info) + '</small><div class="providerControls"></div><div class="actions"><button class="primary">\u25B6 \u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C</button></div><p role="status"></p><p>' + esc2(x.plot || ((_c = pair.kp) == null ? void 0 : _c.plot)) + "</p></div>";
-    const host = body2.querySelector(".description"), controls = host.querySelector(".providerControls");
+    const host = body2.querySelector(".description"), controls2 = host.querySelector(".providerControls");
     attachPicker(host, pair, "gets", open);
     const watch = host.querySelector(".primary"), status = host.querySelector("[role=status]");
     const rows = x.episodes;
@@ -1484,7 +1815,7 @@
     };
     const refresh = () => watch.textContent = resume(selected) ? "\u25B6 \u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C" : "\u25B6 \u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C";
     if (!selected) throw Error("\u041D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0445 \u0432\u0438\u0434\u0435\u043E");
-    const unique2 = (list3, key6) => [...new Set(list3.map((row2) => row2[key6]))];
+    const unique2 = (list3, key8) => [...new Set(list3.map((row2) => row2[key8]))];
     function picker(name, choices2, labels, initial, choose) {
       if (choices2.length < 2) return;
       const label2 = document.createElement("label");
@@ -1497,7 +1828,7 @@
         status.textContent = "";
       };
       label2.append(select);
-      controls.append(label2);
+      controls2.append(label2);
       return label2;
     }
     let episodeLabel, voiceLabel;
@@ -1542,6 +1873,7 @@
         episodes,
         episodeIndex,
         selectEpisode,
+        refreshStreams: () => streamsGets(item.id),
         next: episodes[episodeIndex + 1] ? () => selectEpisode(episodeIndex + 1) : null
       });
     }
@@ -1561,15 +1893,287 @@
     watch.focus({ preventScroll: true });
   }
 
+  // player-tools.js
+  function recovery(stage, v, info) {
+    const notice2 = document.createElement("div");
+    notice2.className = "recoverVideo";
+    notice2.hidden = true;
+    notice2.innerHTML = '<span role="status"></span><button>\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C</button>';
+    stage.append(notice2);
+    const message = notice2.querySelector("span"), retry = notice2.querySelector("button");
+    let generation2 = 0, attempt = 0, timer2, watchdog, refreshing = false, blocked = false, offline = false;
+    let position2 = 0, initial = true, restartedAt, stopped = false;
+    const delays = [2e3, 4e3, 9e3];
+    function hide() {
+      clearTimeout(timer2);
+      clearTimeout(watchdog);
+      notice2.hidden = true;
+      blocked = false;
+    }
+    function show2(text2) {
+      stage.classList.remove("loading");
+      notice2.hidden = false;
+      retry.disabled = refreshing || offline;
+      message.textContent = text2;
+    }
+    function begin(pos, reconnect) {
+      generation2++;
+      position2 = pos;
+      initial = true;
+      restartedAt = null;
+      refreshing = false;
+      if (!reconnect) attempt = 0;
+      hide();
+      arm();
+    }
+    function remember2() {
+      if (!initial && v.currentTime > 0) position2 = v.currentTime;
+    }
+    function arm() {
+      clearTimeout(watchdog);
+      if (stopped || blocked || refreshing || !info.onlineVideo) return;
+      watchdog = setTimeout(() => {
+        if (initial || !v.paused && !v.ended && v.readyState < 3) fail3();
+      }, 18e3);
+    }
+    function fail3(network = true) {
+      if (stopped || blocked || refreshing) return;
+      clearTimeout(watchdog);
+      remember2();
+      blocked = true;
+      offline = !navigator.onLine;
+      if (offline) return show2("\u041D\u0435\u0442 \u0441\u0435\u0442\u0438. \u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u043C \u043F\u043E\u0441\u043B\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F.");
+      if (!network) return show2("\u0412\u0438\u0434\u0435\u043E \u043D\u0435 \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u043E\u0434\u0438\u0442\u0441\u044F. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0434\u0440\u0443\u0433\u043E\u0435 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E.");
+      if (attempt >= delays.length) return show2("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0434\u0435\u043D\u0438\u0435.");
+      show2("\u0421\u0432\u044F\u0437\u044C \u043F\u0440\u0435\u0440\u0432\u0430\u043B\u0430\u0441\u044C. \u041F\u043E\u0432\u0442\u043E\u0440 " + (attempt + 1) + " \u0438\u0437 " + delays.length + " \u0447\u0435\u0440\u0435\u0437 " + delays[attempt] / 1e3 + " \u0441.");
+      timer2 = setTimeout(restart, delays[attempt]);
+    }
+    async function restart() {
+      var _a;
+      if (stopped || refreshing || !blocked) return;
+      clearTimeout(timer2);
+      if (!navigator.onLine) return disconnected();
+      const n = ++generation2;
+      refreshing = true;
+      attempt++;
+      show2("\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u043C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0434\u0435\u043D\u0438\u0435\u2026");
+      try {
+        const fresh = await ((_a = info.refreshStreams) == null ? void 0 : _a.call(info));
+        if (n === generation2 && !stopped) info.reload(position2, fresh);
+      } catch {
+        if (n !== generation2 || stopped) return;
+        refreshing = false;
+        blocked = false;
+        fail3();
+      }
+    }
+    function resume() {
+      if (stopped || v.error || initial || v.readyState < 3) return;
+      if (refreshing) {
+        generation2++;
+        refreshing = false;
+      }
+      hide();
+      if (restartedAt == null) restartedAt = v.currentTime;
+      if (v.currentTime - restartedAt >= 8) attempt = 0;
+    }
+    function progress() {
+      if (!v.seeking && v.readyState >= 3 && !v.paused) resume();
+    }
+    function disconnected() {
+      offline = true;
+      if (blocked) {
+        clearTimeout(timer2);
+        if (refreshing) {
+          generation2++;
+          refreshing = false;
+        }
+        show2("\u041D\u0435\u0442 \u0441\u0435\u0442\u0438. \u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u043C \u043F\u043E\u0441\u043B\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F.");
+      } else if (initial || !v.paused && v.readyState < 3) fail3();
+    }
+    function connected() {
+      offline = false;
+      if (blocked) restart();
+    }
+    function waiting() {
+      if (!navigator.onLine && (!v.paused || initial)) fail3();
+      else if (!initial) arm();
+    }
+    function paused() {
+      if (!v.error && !initial && !v.ended) {
+        generation2++;
+        refreshing = false;
+        hide();
+      }
+    }
+    retry.onclick = () => {
+      attempt = 0;
+      restart();
+    };
+    const events = { playing: resume, waiting, seeking: waiting, timeupdate: progress, pause: paused, ended: hide };
+    if (info.onlineVideo) {
+      window.addEventListener("offline", disconnected);
+      window.addEventListener("online", connected);
+      for (const [name, fn] of Object.entries(events)) v.addEventListener(name, fn);
+    }
+    return {
+      begin,
+      fail: fail3,
+      ready() {
+        initial = false;
+        if (v.readyState >= 3) resume();
+        else arm();
+      },
+      dispose() {
+        generation2++;
+        stopped = true;
+        hide();
+        window.removeEventListener("offline", disconnected);
+        window.removeEventListener("online", connected);
+        for (const [name, fn] of Object.entries(events)) v.removeEventListener(name, fn);
+      }
+    };
+  }
+  function seekPreview(stage, v, seek, info) {
+    const box2 = document.createElement("div");
+    box2.className = "seekPreview";
+    box2.hidden = true;
+    box2.setAttribute("aria-hidden", "true");
+    box2.innerHTML = '<canvas width="192" height="108" hidden></canvas><span></span>';
+    stage.append(box2);
+    const canvas = box2.querySelector("canvas"), text2 = box2.querySelector("span");
+    let timer2, expire, decoder, hls, drag = false, requested = -1;
+    function release() {
+      clearTimeout(timer2);
+      clearTimeout(expire);
+      if (decoder) decoder.onseeked = decoder.onloadedmetadata = decoder.onerror = null;
+      const active2 = hls;
+      hls = null;
+      active2 == null ? void 0 : active2.destroy();
+      if (decoder) {
+        decoder.removeAttribute("src");
+        decoder.load();
+        decoder = null;
+      }
+    }
+    function hide() {
+      release();
+      box2.hidden = true;
+      canvas.hidden = true;
+      requested = -1;
+    }
+    function frame(video2, pos) {
+      if (video2.readyState < 2 || Math.abs(video2.currentTime - pos) > 1.5 || box2.hidden || !video2.videoWidth) return false;
+      try {
+        const ctx = canvas.getContext("2d");
+        const scale = Math.min(canvas.width / video2.videoWidth, canvas.height / video2.videoHeight);
+        const w = video2.videoWidth * scale, h = video2.videoHeight * scale;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(video2, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+        canvas.hidden = false;
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    function decode(pos) {
+      var _a;
+      if (box2.hidden || requested !== pos) return;
+      if (!drag && stage.classList.contains("idle")) return;
+      const { url, hls: playlist } = info.previewSource();
+      if (!url) return;
+      expire = setTimeout(release, 7e3);
+      const d = decoder = document.createElement("video");
+      d.playsInline = true;
+      d.muted = true;
+      d.preload = "metadata";
+      d.onerror = release;
+      d.onloadedmetadata = () => {
+        if (d === decoder) d.currentTime = pos;
+      };
+      d.onseeked = () => {
+        if (d === decoder && frame(d, pos)) release();
+      };
+      if (playlist && ((_a = window.Hls) == null ? void 0 : _a.isSupported())) {
+        hls = new Hls({ maxBufferLength: 1, maxMaxBufferLength: 2, backBufferLength: 0, startLevel: 0, startPosition: pos, enableWorker: false });
+        hls.on(Hls.Events.ERROR, (_, data) => {
+          if (data.fatal && d === decoder) release();
+        });
+        hls.loadSource(url);
+        hls.attachMedia(d);
+      } else d.src = url;
+    }
+    function show2(fraction) {
+      var _a;
+      if (!Number.isFinite(v.duration) || v.duration <= 0) return;
+      fraction = Math.max(0, Math.min(1, fraction));
+      const track = seek.getBoundingClientRect(), bounds = stage.getBoundingClientRect();
+      const pos = Math.floor(v.duration * fraction);
+      box2.hidden = false;
+      box2.style.setProperty("--pointer", track.left - bounds.left + fraction * track.width + "px");
+      box2.style.bottom = bounds.bottom - track.top + 5 + "px";
+      text2.textContent = info.stamp(pos);
+      if (requested === pos) return;
+      release();
+      requested = pos;
+      canvas.hidden = true;
+      if (frame(v, pos) || info.onlineVideo && (!navigator.onLine || ((_a = navigator.connection) == null ? void 0 : _a.saveData))) return;
+      timer2 = setTimeout(() => decode(pos), info.onlineVideo ? 420 : 140);
+    }
+    function move(e) {
+      const r = seek.getBoundingClientRect();
+      show2((e.clientX - r.left) / r.width);
+    }
+    seek.onpointerdown = (e) => {
+      drag = true;
+      move(e);
+    };
+    seek.onpointermove = move;
+    seek.onpointerleave = () => {
+      if (!drag) hide();
+    };
+    seek.onpointercancel = () => {
+      drag = false;
+      hide();
+    };
+    seek.oninput = () => {
+      if (!Number.isFinite(v.duration)) return;
+      const pos = +seek.value;
+      seek.style.setProperty("--pos", 100 * pos / v.duration + "%");
+      if (drag) show2(pos / v.duration);
+      else v.currentTime = pos;
+    };
+    function up() {
+      if (!drag) return;
+      drag = false;
+      if (Number.isFinite(v.duration)) v.currentTime = +seek.value;
+      hide();
+    }
+    window.addEventListener("pointerup", up);
+    return {
+      get dragging() {
+        return drag;
+      },
+      reset() {
+        drag = false;
+        hide();
+      },
+      dispose() {
+        hide();
+        window.removeEventListener("pointerup", up);
+      }
+    };
+  }
+
   // playback.js
-  var pref = (key6, initial) => localStorage.getItem("frame.player." + key6) ?? initial;
-  var set = (key6, value) => localStorage.setItem("frame.player." + key6, value);
+  var pref = (key8, initial) => localStorage.getItem("frame.player." + key8) ?? initial;
+  var set = (key8, value) => localStorage.setItem("frame.player." + key8, value);
   function markers(o) {
     var _a, _b;
     const out = [];
-    for (const key6 of ["intro", "credits"]) {
-      const start2 = ((_a = o[key6]) == null ? void 0 : _a.start) ?? o[key6 + "_start"], end = ((_b = o[key6]) == null ? void 0 : _b.end) ?? o[key6 + "_end"];
-      if (Number.isFinite(start2) && start2 >= 0 && Number.isFinite(end) && end > start2) out.push({ key: key6, start: start2, end });
+    for (const key8 of ["intro", "credits"]) {
+      const start2 = ((_a = o[key8]) == null ? void 0 : _a.start) ?? o[key8 + "_start"], end = ((_b = o[key8]) == null ? void 0 : _b.end) ?? o[key8 + "_end"];
+      if (Number.isFinite(start2) && start2 >= 0 && Number.isFinite(end) && end > start2) out.push({ key: key8, start: start2, end });
     }
     return out;
   }
@@ -1583,6 +2187,10 @@
     panel.innerHTML = '<strong>\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B</strong><div class="fontSizes"></div><button class="shade">\u0422\u0451\u043C\u043D\u044B\u0439 \u0444\u043E\u043D</button><button class="attach">\u041E\u0442\u043A\u0440\u044B\u0442\u044C SRT / VTT</button><input type="file" accept=".srt,.vtt" hidden><div class="extras"></div>';
     gear.prepend(panel);
     const picker = episodePicker(stage, gear, info);
+    if (info.reload) {
+      info.recovery = recovery(stage, v, info);
+      info.preview = seekPreview(stage, v, stage.querySelector(".timeline input"), info);
+    }
     const disposeStats = diagnostics(panel, v, info);
     const action = (parent, text2, fn) => {
       const b = document.createElement("button");
@@ -1701,9 +2309,12 @@
       });
     }
     return () => {
+      var _a, _b;
       stopped = true;
       clear();
       picker == null ? void 0 : picker.dispose();
+      (_a = info.preview) == null ? void 0 : _a.dispose();
+      (_b = info.recovery) == null ? void 0 : _b.dispose();
       disposeStats();
       v.removeEventListener("timeupdate", check2);
     };
@@ -1838,10 +2449,10 @@
       table.replaceChildren();
       for (const [label2, value] of rows) {
         if (!value) continue;
-        const key6 = document.createElement("dt"), item = document.createElement("dd");
-        key6.textContent = label2;
+        const key8 = document.createElement("dt"), item = document.createElement("dd");
+        key8.textContent = label2;
         item.textContent = value;
-        table.append(key6, item);
+        table.append(key8, item);
       }
     }
     details2.ontoggle = refresh;
@@ -2170,8 +2781,8 @@
   async function plan(url, r, signal) {
     const direct = /master-v1a\d+\.m3u8/.test(url);
     if (r.track && direct) url = url.replace(/master-v1a\d+\.m3u8/, "master-v1a" + r.track + ".m3u8");
-    const read3 = (url2) => get({ url: url2 }, signal, true);
-    const top = await read3(url);
+    const read4 = (url2) => get({ url: url2 }, signal, true);
+    const top = await read4(url);
     const audio = [], variants = [];
     top.lines.forEach((s, i) => {
       if (s.startsWith("#EXT-X-MEDIA:") && attrs(s).TYPE === "AUDIO") audio.push(attrs(s));
@@ -2189,9 +2800,9 @@
       const a = group.length === 1 ? group[0] : r.audio ? group[r.audio.index] : group.find((a2) => a2.DEFAULT === "YES") || group[0];
       if (group.length && !a) fail("\u0412 HLS \u043D\u0435\u0442 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u043E\u0437\u0432\u0443\u0447\u043A\u0438.");
       identity = [v.RESOLUTION, v.CODECS, a == null ? void 0 : a.NAME, a == null ? void 0 : a.LANGUAGE].join("|");
-      video2 = await read3(v.url);
+      video2 = await read4(v.url);
       if (a == null ? void 0 : a.URI) {
-        sound = await read3(secure(a.URI, top.base));
+        sound = await read4(secure(a.URI, top.base));
         master = '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="sound.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=' + (Number(v.BANDWIDTH) || 4e6) + ',AUDIO="audio"\nvideo.m3u8\n';
       }
     }
@@ -2333,7 +2944,7 @@
     }
     return result;
   }
-  async function read2(url, signal) {
+  async function read3(url, signal) {
     if (!/^https:\/\//i.test(url)) throw Error();
     const res = await fetch(url, { signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
     if (!res.ok || !res.url.startsWith("https:") || Number(res.headers.get("content-length")) > 4194304) throw Error();
@@ -2343,7 +2954,7 @@
   }
   async function load(url, signal) {
     var _a, _b, _c;
-    const { text: text2, base } = await read2(url, signal);
+    const { text: text2, base } = await read3(url, signal);
     if (!text2.startsWith("#EXTM3U")) return cues(text2);
     if (!text2.includes("#EXT-X-ENDLIST") || /#EXT-X-(KEY|BYTERANGE|DISCONTINUITY)/.test(text2)) throw Error();
     const parts = text2.split(/\r?\n/).filter((s) => s && !s.startsWith("#"));
@@ -2351,7 +2962,7 @@
     const out = [];
     let anchor;
     for (const part2 of parts) {
-      const piece = await read2(new URL(part2, base).href, signal);
+      const piece = await read3(new URL(part2, base).href, signal);
       const map = (_a = piece.text.match(/X-TIMESTAMP-MAP=([^\r\n]+)/)) == null ? void 0 : _a[1];
       let offset = 0;
       if (map) {
@@ -2380,7 +2991,7 @@
       if (!choices2.length) {
         const url = hlsUrl(media.files.find((f) => f.quality === r.quality && f.codec === r.codec) || { urls: {} });
         if (url) {
-          const { base, text: text2 } = await read2(url, signal);
+          const { base, text: text2 } = await read3(url, signal);
           for (const line of text2.split(/\r?\n/)) {
             if (!line.startsWith("#EXT-X-MEDIA:") || !line.includes("TYPE=SUBTITLES")) continue;
             const path = (_b = line.match(/URI="([^"]+)"/)) == null ? void 0 : _b[1];
@@ -2423,7 +3034,7 @@
   }
 
   // update.js
-  var version = "1.7.0";
+  var version = "1.8.0";
   var newer = (v) => {
     const current2 = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current2[i]).find((n) => n !== 0);
@@ -3193,8 +3804,8 @@
       if (controller2.signal.aborted) throw error("network");
       const status = r.ok && Number(data == null ? void 0 : data.status) >= 400 ? Number(data.status) : r.status;
       if (!r.ok || status >= 400 || (data == null ? void 0 : data.error)) {
-        const known = ["incorrect_client_credentials", "authorization_pending", "slow_down", "invalid_grant", "invalid_client", "access_denied", "expired_token", "authorization_expired", "code_expired", "invalid_token"];
-        throw error(known.includes(data == null ? void 0 : data.error) ? data.error : "http_" + status, status);
+        const known2 = ["incorrect_client_credentials", "authorization_pending", "slow_down", "invalid_grant", "invalid_client", "access_denied", "expired_token", "authorization_expired", "code_expired", "invalid_token"];
+        throw error(known2.includes(data == null ? void 0 : data.error) ? data.error : "http_" + status, status);
       }
       if (!data || typeof data !== "object") throw error("bad_response");
       return data;
@@ -3356,8 +3967,8 @@
     return partial >= 0 ? partial : Math.max(0, units.findIndex((u) => u.watching.status !== 1));
   }
   function progressSync(api2, storage2, remote, online = () => navigator.onLine) {
-    const key6 = "frame.pending.v1", session = "frame.history.session";
-    const read3 = (k) => {
+    const key8 = "frame.pending.v1", session = "frame.history.session";
+    const read4 = (k) => {
       try {
         return storage2.getItem(k);
       } catch {
@@ -3369,17 +3980,17 @@
       } catch {
       }
     };
-    let owner = read3(session);
+    let owner2 = read4(session);
     function reset() {
-      owner = Date.now().toString(36) + Math.random().toString(36).slice(2);
-      put2(session, owner);
-      put2(key6, "[]");
+      owner2 = Date.now().toString(36) + Math.random().toString(36).slice(2);
+      put2(session, owner2);
+      put2(key8, "[]");
     }
-    if (!owner) reset();
-    const current2 = () => owner === (read3(session) || owner) && api2.hasSession();
+    if (!owner2) reset();
+    const current2 = () => owner2 === (read4(session) || owner2) && api2.hasSession();
     function queue() {
       try {
-        return JSON.parse(read3(key6) || "[]").filter((p) => p.owner === owner);
+        return JSON.parse(read4(key8) || "[]").filter((p) => p.owner === owner2);
       } catch {
         return [];
       }
@@ -3389,15 +4000,15 @@
       return p.id === q.id && p.season === q.season && p.video === q.video;
     }
     function forget2(p) {
-      if (current2()) put2(key6, JSON.stringify(queue().filter((q) => !sameVideo(p, q) || q.at !== p.at || q.time !== p.time)));
+      if (current2()) put2(key8, JSON.stringify(queue().filter((q) => !sameVideo(p, q) || q.at !== p.at || q.time !== p.time)));
     }
     async function flush(check2 = true) {
       if (running2 || !current2() || !online() || !queue().length) return;
       running2 = true;
       try {
-        const generation2 = owner;
+        const generation2 = owner2;
         const history2 = check2 ? await remote() : [];
-        while (current2() && owner === generation2 && online()) {
+        while (current2() && owner2 === generation2 && online()) {
           const p = queue()[0];
           if (!p) break;
           if (!history2.some((h) => h.id === p.id && h.at > p.at)) {
@@ -3414,9 +4025,9 @@
     function save3(id, u, time2, at) {
       if (!current2() || time2 <= 0) return;
       const prior = queue();
-      const mark = { owner, id, time: time2, at, video: u.number, season: u.snumber || 0 };
-      const pending2 = prior.filter((p) => !sameVideo(p, mark));
-      put2(key6, JSON.stringify([...pending2, mark].slice(-50)));
+      const mark2 = { owner: owner2, id, time: time2, at, video: u.number, season: u.snumber || 0 };
+      const pending2 = prior.filter((p) => !sameVideo(p, mark2));
+      put2(key8, JSON.stringify([...pending2, mark2].slice(-50)));
       if (!queue().length) {
         api2.get("/watching/marktime", { id, video: u.number, time: time2, ...u.snumber ? { season: u.snumber } : {} }).catch(() => {
         });
@@ -3424,13 +4035,13 @@
       }
       void flush(prior.length > 0);
     }
-    return { save: save3, flush, reset, session: () => owner, current: current2 };
+    return { save: save3, flush, reset, session: () => owner2, current: current2 };
   }
 
   // device.js
   async function settings(api2, root2, refresh) {
     let d;
-    async function read3() {
+    async function read4() {
       const raw = await api2.get("/device/info");
       const s = (raw.device || raw).settings || {};
       const info = parseDeviceInfo(raw);
@@ -3448,14 +4059,14 @@
         b.onclick = async () => {
           root2.querySelectorAll("button").forEach((t) => t.disabled = true);
           try {
-            const fresh = await read3();
+            const fresh = await read4();
             if (fresh.id !== d.id) throw Error();
-            const form = Object.fromEntries(fresh.keys.map((key6) => [key6, fresh.settings[key6]]));
+            const form = Object.fromEntries(fresh.keys.map((key8) => [key8, fresh.settings[key8]]));
             if (fresh.location) form.serverLocation = fresh.location.id;
             if (fresh.streaming != null) form.streamingType = fresh.streaming;
             form[k] = 1 - d.settings[k];
             await api2.get("/device/" + d.id + "/settings", {}, { form });
-            d = await read3();
+            d = await read4();
             paint2();
             if (d.settings[k] !== form[k]) throw Error();
             refresh == null ? void 0 : refresh();
@@ -3470,7 +4081,7 @@
     }
     root2.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u2026";
     try {
-      d = await read3();
+      d = await read4();
       if (root2.isConnected) paint2();
     } catch {
       root2.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C 4\u041A \u0438 HEVC. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435.";
@@ -3575,13 +4186,13 @@
   }
 
   // monitor.js
-  var key5 = "frame.transfer.events.1";
+  var key6 = "frame.transfer.events.1";
   var lines = [];
   var lock;
   var pending = false;
   var denied = false;
   try {
-    lines = JSON.parse(sessionStorage.getItem(key5) || "[]").slice(-36);
+    lines = JSON.parse(sessionStorage.getItem(key6) || "[]").slice(-36);
   } catch {
   }
   var phases = { headers: "\u041E\u0436\u0438\u0434\u0430\u043D\u0438\u0435 \u043E\u0442\u0432\u0435\u0442\u0430", read: "\u041F\u0440\u0438\u0451\u043C \u0432\u0438\u0434\u0435\u043E", disk: "\u0417\u0430\u043F\u0438\u0441\u044C", size: "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0440\u0430\u0437\u043C\u0435\u0440\u0430", retry: "\u041F\u043E\u0432\u0442\u043E\u0440", refresh: "\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u0441\u0441\u044B\u043B\u043A\u0438", close: "\u0417\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u0435 \u0437\u0430\u043F\u0438\u0441\u0438" };
@@ -3589,7 +4200,7 @@
     lines.push((/* @__PURE__ */ new Date()).toLocaleTimeString("ru-RU") + "  " + text2);
     lines = lines.slice(-36);
     try {
-      sessionStorage.setItem(key5, JSON.stringify(lines));
+      sessionStorage.setItem(key6, JSON.stringify(lines));
     } catch {
     }
     const events = document.querySelector("#health pre");
@@ -3686,7 +4297,7 @@
         lines = [];
         pre.textContent = "";
         try {
-          sessionStorage.removeItem(key5);
+          sessionStorage.removeItem(key6);
         } catch {
         }
       };
@@ -3723,16 +4334,128 @@
     };
   }
 
+  // auto-copies.js
+  var key7 = "frame.autoCopies.v1";
+  function preferences(owner2) {
+    try {
+      const data = JSON.parse(localStorage.getItem(key7));
+      if (owner2 && (data == null ? void 0 : data.owner) === owner2) return { next: data.next === true, remove: data.remove === true };
+    } catch {
+    }
+    return { next: false, remove: false };
+  }
+  var consent = {
+    next: "\u041F\u043E\u0441\u043B\u0435 \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u043E\u0439 \u0441\u0435\u0440\u0438\u0438 Frame \u0431\u0443\u0434\u0435\u0442 \u0437\u0430\u0433\u0440\u0443\u0436\u0430\u0442\u044C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0443\u044E \u0441 \u0442\u0435\u043C \u0436\u0435 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E\u043C \u0438 \u043E\u0437\u0432\u0443\u0447\u043A\u043E\u0439. \u042D\u0442\u043E \u043C\u043E\u0436\u0435\u0442 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432\u0430\u0442\u044C \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0439 \u0442\u0440\u0430\u0444\u0438\u043A \u0438 \u043F\u0430\u043C\u044F\u0442\u044C. \u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C?",
+    remove: "\u0423\u0434\u0430\u043B\u044F\u0442\u044C \u0434\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u043D\u043D\u044B\u0435 \u0441\u0435\u0440\u0438\u0438 \u0438\u0437 \u043E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0438 Frame \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435? \u041F\u0440\u0438 \u0437\u0430\u043A\u0440\u044B\u0442\u0438\u0438 \u043F\u043B\u0435\u0435\u0440\u0430 \u043A\u043E\u043F\u0438\u044F \u0438 \u0435\u0451 \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044B \u0431\u0443\u0434\u0443\u0442 \u0443\u0434\u0430\u043B\u0435\u043D\u044B \u0431\u0435\u0437 \u043F\u043E\u0432\u0442\u043E\u0440\u043D\u043E\u0433\u043E \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F, \u0435\u0441\u043B\u0438 \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0434\u0435\u043D\u043E \u043D\u0435 \u043C\u0435\u043D\u0435\u0435 90% \u0441\u0435\u0440\u0438\u0438 \u0438 \u043E\u043D\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043B\u0430\u0441\u044C. \u0424\u0430\u0439\u043B\u044B \u0432\u043D\u0435 Frame \u043E\u0441\u0442\u0430\u043D\u0443\u0442\u0441\u044F \u043D\u0430 \u043C\u0435\u0441\u0442\u0435."
+  };
+  function controls(host, owner2) {
+    if (!host) return;
+    host.hidden = !owner2;
+    if (!owner2) {
+      host.replaceChildren();
+      return;
+    }
+    if (host.firstChild && host.dataset.owner === owner2) return;
+    host.dataset.owner = owner2;
+    host.innerHTML = `<details class="autoCopies"><summary>\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u043C\u0438 \u0441\u0435\u0440\u0438\u0439</summary>
+ <label><input type="checkbox" name="next">\u0421\u043A\u0430\u0447\u0438\u0432\u0430\u0442\u044C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0443\u044E \u0441\u0435\u0440\u0438\u044E</label>
+ <label><input type="checkbox" name="remove">\u0423\u0434\u0430\u043B\u044F\u0442\u044C \u0434\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u043D\u043D\u0443\u044E \u0441\u0435\u0440\u0438\u044E</label>
+ <small>\u0414\u043B\u044F \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0445 \u0441\u0435\u0440\u0438\u0439 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0430 \u0432 \u044D\u0442\u043E\u043C \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435. \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u043D\u0430\u0447\u043D\u0451\u0442\u0441\u044F \u043F\u043E\u0441\u043B\u0435 \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B \u0441\u0435\u0440\u0438\u0438 \u043F\u0440\u0438 \u043D\u0430\u043B\u0438\u0447\u0438\u0438 \u0441\u0435\u0442\u0438. \u0423\u0434\u0430\u043B\u0435\u043D\u0438\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u0435\u0442\u0441\u044F \u043F\u0440\u0438 \u0437\u0430\u043A\u0440\u044B\u0442\u0438\u0438 \u043F\u043B\u0435\u0435\u0440\u0430, \u0435\u0441\u043B\u0438 \u0441\u0435\u0440\u0438\u044F \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043B\u0430\u0441\u044C \u0438 \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0434\u0435\u043D\u043E \u043D\u0435 \u043C\u0435\u043D\u0435\u0435 90%.</small>
+ <small role="status"></small></details>`;
+    const status = host.querySelector("[role=status]");
+    for (const input of host.querySelectorAll("input")) {
+      input.checked = preferences(owner2)[input.name];
+      input.onchange = () => {
+        if (input.checked && !confirm(consent[input.name])) {
+          input.checked = false;
+          return;
+        }
+        try {
+          localStorage.setItem(key7, JSON.stringify({ owner: owner2, ...preferences(owner2), [input.name]: input.checked }));
+          status.textContent = "";
+        } catch {
+          input.checked = !input.checked;
+          status.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0443.";
+        }
+      };
+    }
+  }
+  function playedFraction(video2) {
+    if (!Number.isFinite(video2.duration) || !video2.duration) return 0;
+    let seconds3 = 0;
+    for (let i = 0; i < video2.played.length; i++) seconds3 += video2.played.end(i) - video2.played.start(i);
+    return seconds3 / video2.duration;
+  }
+  function watchAutomation(video2, r, { current: current2, queue, remove: remove2, report }) {
+    var _a;
+    if (!r.done || !((_a = r.sync) == null ? void 0 : _a.u.snumber) || !current2()) return () => {
+    };
+    const prefs = preferences(r.sync.owner);
+    let requested = false, finished = false;
+    function check2() {
+      var _a2;
+      if (requested || !navigator.onLine || ((_a2 = navigator.connection) == null ? void 0 : _a2.saveData) || video2.seeking || video2.paused || video2.ended || playedFraction(video2) < 0.5) return;
+      if (!current2() || !preferences(r.sync.owner).next) return;
+      requested = true;
+      queue().catch(() => report("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043A\u0430\u0447\u0430\u0442\u044C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0443\u044E \u0441\u0435\u0440\u0438\u044E. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435."));
+    }
+    function ended() {
+      finished = video2.ended && playedFraction(video2) >= 0.9;
+    }
+    if (prefs.next) video2.addEventListener("timeupdate", check2);
+    if (prefs.remove) video2.addEventListener("ended", ended);
+    return () => {
+      video2.removeEventListener("timeupdate", check2);
+      video2.removeEventListener("ended", ended);
+      if (finished && video2.ended && current2() && preferences(r.sync.owner).remove) {
+        finished = false;
+        remove2().catch(() => report("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u043D\u043D\u0443\u044E \u0441\u0435\u0440\u0438\u044E."));
+      }
+    };
+  }
+  function targetEpisode(data, r) {
+    var _a;
+    const units = data.seasons.flatMap((s) => s.episodes.map((u) => ({ ...u, snumber: s.number })));
+    const source = units.find((u) => u.id === r.mid && u.snumber === r.sync.u.snumber && u.number === r.sync.u.number);
+    if (!source) return;
+    const target = nextEpisode(units, source);
+    if (!(target == null ? void 0 : target.id) || ((_a = target.watching) == null ? void 0 : _a.status) === 1 || localMarks(data.id)(target)) return;
+    return { source, target };
+  }
+  function nextPlan(r, data, source, u, files, { voiceKey: voiceKey2, syncSource: syncSource2 }) {
+    var _a, _b, _c;
+    const options = r.hls ? files.filter(hlsUrl) : mp4Files(files);
+    const matches = options.filter((f2) => f2.quality === r.quality && f2.codec === r.codec && f2.h === r.h && f2.w === r.w);
+    if (matches.length !== 1) return;
+    const f = matches[0];
+    const record = { sync: syncSource2(data, u), key: [data.id, u.id, f.quality, f.codec, f.h].join("/"), name: filename(data.title, u, f), mid: u.id, quality: f.quality, codec: f.codec, h: f.h, w: f.w, created: Date.now(), bytes: 0, total: 0, done: false };
+    if (r.audio) {
+      const voice = source.audios[r.audio.index];
+      if (!voice || source.audios.length !== r.audio.count) return;
+      const expected = r.audio.key || voiceKey2(voice);
+      const index = u.audios.findIndex((a) => voiceKey2(a) === expected);
+      if (index < 0) return;
+      record.audio = { index, count: u.audios.length, label: r.audio.label, key: expected };
+    }
+    if (r.hls) {
+      record.hls = true;
+      record.track = ((_b = u.audios[(_a = record.audio) == null ? void 0 : _a.index]) == null ? void 0 : _b.index) || 0;
+      record.key = "hls/" + record.key + "/" + (((_c = record.audio) == null ? void 0 : _c.index) ?? "default");
+      record.name = record.name.replace(/\.mp4$/, " \xB7 HLS");
+    }
+    return { record, url: r.hls ? hlsUrl(f) : f.urls.http };
+  }
+
   // season.js
   var format = (f) => [f.quality || f.h + "p", f.codec.toUpperCase()].filter(Boolean).join(" \xB7 ");
   var amount = (n) => n >= 1073741824 ? (n / 1073741824).toFixed(2) + " \u0413\u0411" : (n / 1048576).toFixed(1) + " \u041C\u0411";
   function choices(host, items2, value, select) {
     host.replaceChildren();
-    for (const [key6, label2] of items2) {
+    for (const [key8, label2] of items2) {
       const button2 = document.createElement("button");
       button2.textContent = label2;
-      button2.setAttribute("aria-pressed", String(key6 === value));
-      button2.onclick = () => select(key6);
+      button2.setAttribute("aria-pressed", String(key8 === value));
+      button2.onclick = () => select(key8);
       host.append(button2);
     }
   }
@@ -3846,23 +4569,23 @@
         const plan2 = units.map((u) => {
           var _a3, _b2, _c2;
           const f = cache.get(u).find((f2) => format(f2) === quality);
-          const key6 = [x.id, u.id, f.quality, f.codec, f.h].join("/");
-          const record = { sync: syncSource2(x, u), key: key6, name: filename(x.title, u, f), mid: u.id, quality: f.quality, codec: f.codec, h: f.h, w: f.w, created: Date.now(), bytes: 0, total: 0, done: false };
+          const key8 = [x.id, u.id, f.quality, f.codec, f.h].join("/");
+          const record = { sync: syncSource2(x, u), key: key8, name: filename(x.title, u, f), mid: u.id, quality: f.quality, codec: f.codec, h: f.h, w: f.w, created: Date.now(), bytes: 0, total: 0, done: false };
           if (voice && voice !== "default") {
             record.audio = { index: u.audios.findIndex((t) => voiceKey2(t) === voice), count: u.audios.length, label: audio.get(voice) };
           }
           if (hls) {
             record.hls = true;
             record.track = ((_b2 = u.audios[(_a3 = record.audio) == null ? void 0 : _a3.index]) == null ? void 0 : _b2.index) || 0;
-            record.key = "hls/" + key6 + "/" + (((_c2 = record.audio) == null ? void 0 : _c2.index) ?? "default");
+            record.key = "hls/" + key8 + "/" + (((_c2 = record.audio) == null ? void 0 : _c2.index) ?? "default");
             record.name = record.name.replace(/\.mp4$/, " \xB7 HLS");
           }
           return { u, f, record, url: hls ? hlsUrl(f) : f.urls.http };
         });
-        const known = await existing();
+        const known2 = await existing();
         if (stale()) return;
         const pending2 = plan2.filter(({ u, record }) => {
-          if (!known.has(record.key)) return true;
+          if (!known2.has(record.key)) return true;
           rows.get(u).querySelector("small").textContent = "\u0423\u0436\u0435 \u0432 \xAB\u041C\u043E\u0451\xBB";
           return false;
         });
@@ -3893,7 +4616,7 @@
           note.textContent = "\u041C\u0430\u043B\u043E \u043C\u0435\u0441\u0442\u0430 \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435. \u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E " + amount(Math.max(0, free));
           return;
         }
-        note.textContent = unknown ? "\u041D\u0435\u0442 \u0440\u0430\u0437\u043C\u0435\u0440\u0430 \u0434\u043B\u044F " + unknown + " \u0441\u0435\u0440\u0438\u0439. \u0418\u0442\u043E\u0433 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D." : "\u041C\u043E\u0451 \u2192 \u041E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430" + (known.size && units.length > pending2.length ? " \xB7 \u041F\u043E\u0432\u0442\u043E\u0440\u044B \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u044B" : "");
+        note.textContent = unknown ? "\u041D\u0435\u0442 \u0440\u0430\u0437\u043C\u0435\u0440\u0430 \u0434\u043B\u044F " + unknown + " \u0441\u0435\u0440\u0438\u0439. \u0418\u0442\u043E\u0433 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D." : "\u041C\u043E\u0451 \u2192 \u041E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430" + (known2.size && units.length > pending2.length ? " \xB7 \u041F\u043E\u0432\u0442\u043E\u0440\u044B \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u044B" : "");
         if (hls) note.textContent = "\u042D\u043A\u0441\u043F\u043E\u0440\u0442 MP4 \u0432 \xAB\u041C\u043E\u0451\xBB \u2192 \xAB\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB";
         start2.textContent = "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame";
         start2.disabled = false;
@@ -3948,7 +4671,10 @@
     return info.startsWith("\u0421\u0435\u0437\u043E\u043D") ? "art/" + pic.slice(0, -1) + "-poster.webp" : "";
   }
   var demos = db2.map(([pic, title, year, genre, plot, info, pct], i) => ({ id: i + 1, poster: typePoster(pic, info), img: "art/" + pic + ".webp", title, year, genre, plot, info, pct, type: info.startsWith("\u0421\u0435\u0437\u043E\u043D") ? "serial" : "movie" }));
-  var normalize = (x) => ({ ...x, title: x.title.split(" / ")[0], poster: secure2(x.posters.big), img: secure2(x.posters.wide) || secure2(x.posters.big), genre: x.genres.map((g) => g.title).join(", ") });
+  var normalize = (x) => {
+    var _a;
+    return { ...x, originalTitle: (_a = x.title.split(" / ")[1]) == null ? void 0 : _a.trim(), title: x.title.split(" / ")[0], poster: secure2(x.posters.big), img: secure2(x.posters.wide) || secure2(x.posters.big), genre: x.genres.map((g) => g.title).join(", ") };
+  };
   var live = api.hasSession();
   var page = 0;
   var run = 0;
@@ -4021,7 +4747,40 @@
   var categories = { 1: "movie", 2: "serial", 5: "cartoons", 6: "tvshow" };
   var titles = { movie: "\u0424\u0438\u043B\u044C\u043C\u044B", serial: "\u0421\u0435\u0440\u0438\u0430\u043B\u044B", cartoons: "\u041C\u0443\u043B\u044C\u0442\u0438\u043A\u0438", tvshow: "\u0428\u043E\u0443" };
   var filterDefaults = () => ({ sort: "-updated", genre: "", year: "", country: "", rating: "" });
-  var filters = Object.fromEntries(Object.keys(titles).map((k) => [k, filterDefaults()]));
+  var filterKey = (section2) => "frame.catalog.filters.v1." + section2;
+  function restoreFilters(section2) {
+    const f = filterDefaults();
+    try {
+      const saved2 = JSON.parse(localStorage.getItem(filterKey(section2)));
+      if (!saved2 || typeof saved2 !== "object") return f;
+      if (sorts.some(([key8]) => key8 === saved2.sort)) f.sort = saved2.sort;
+      const genre = section2 === "cartoons" ? /^(movie|serial)$/ : /^[1-9]\d{0,7}$/;
+      if (typeof saved2.genre === "string" && genre.test(saved2.genre)) f.genre = saved2.genre;
+      const current2 = (/* @__PURE__ */ new Date()).getFullYear();
+      if (typeof saved2.year === "string" && /^\d{4}(?:-\d{4})?$/.test(saved2.year)) {
+        const [start2, end] = saved2.year.split("-").map(Number);
+        if (start2 >= 1900 && start2 <= current2 && (end === void 0 || start2 % 10 === 0 && end === start2 + 9)) f.year = saved2.year;
+      }
+      if (typeof saved2.country === "string" && /^[1-9]\d{0,7}$/.test(saved2.country)) {
+        f.country = saved2.country;
+        f.countryTitle = typeof saved2.countryTitle === "string" ? saved2.countryTitle.slice(0, 80) : "";
+      }
+      if (["6", "7", "8"].includes(saved2.rating)) f.rating = saved2.rating;
+    } catch {
+    }
+    return f;
+  }
+  var filters = Object.fromEntries(Object.keys(titles).map((k) => [k, restoreFilters(k)]));
+  var demoFilters = Object.fromEntries(Object.keys(titles).map((k) => [k, filterDefaults()]));
+  function saveFilters(f) {
+    if (!live) return;
+    const key8 = filterKey(categories[page]);
+    try {
+      if (f.sort === "-updated" && !f.genre && !f.year && !f.country && !f.rating) localStorage.removeItem(key8);
+      else localStorage.setItem(key8, JSON.stringify(f));
+    } catch {
+    }
+  }
   var countryOptions;
   function filterParams(f) {
     const params = {};
@@ -4074,11 +4833,14 @@
     form.onsubmit = (e) => {
       e.preventDefault();
       Object.assign(f, { year: year.value, country: country.disabled ? f.country : country.value, rating: rating2.value });
+      if (!country.disabled) f.countryTitle = f.country ? country.selectedOptions[0].textContent : "";
+      saveFilters(f);
       render(page);
     };
     form.onreset = (e) => {
       e.preventDefault();
-      Object.assign(f, filterDefaults());
+      Object.assign(f, filterDefaults(), { countryTitle: "" });
+      saveFilters(f);
       render(page);
     };
   }
@@ -4092,17 +4854,17 @@
   }
   async function catalog(section2, n) {
     var _a;
-    const f = filters[section2], title = titles[section2], cartoons = section2 === "cartoons";
+    const f = (live ? filters : demoFilters)[section2], title = titles[section2], cartoons = section2 === "cartoons";
     const type = cartoons ? f.genre || "movie,serial" : section2;
     if (!live && (cartoons || type === "tvshow")) {
       main.innerHTML = "<h2>" + title + '</h2><p class="note">\u0412\u043E\u0439\u0434\u0438 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431, \u0447\u0442\u043E\u0431\u044B \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0440\u0430\u0437\u0434\u0435\u043B \xAB' + title + '\xBB.</p><div class="tools">' + btn("account", "\u0412\u043E\u0439\u0442\u0438", "primary") + "</div>";
       return;
     }
-    let genres = [], number = 1, total = 1, data = [];
+    let genres2 = [], number = 1, total = 1, data = [];
     async function fetchPage(p) {
       if (!live) {
         const all = demos.filter((x) => x.type === type);
-        genres = [...new Set(all.map((x) => x.genre))].map((title2) => ({ id: title2, title: title2 }));
+        genres2 = [...new Set(all.map((x) => x.genre))].map((title2) => ({ id: title2, title: title2 }));
         const result = all.filter((x) => !f.genre || x.genre === f.genre);
         return f.sort === "-year" ? result.sort((a, b) => b.year - a.year) : result;
       }
@@ -4115,16 +4877,16 @@
     if (n !== run) return;
     data = rows;
     if (live) {
-      genres = parseItems(lookup2 || {}, parseGenre).filter((g) => g.id && g.title);
-      if (!genres.length) genres = [...new Map(rows.flatMap((x) => x.genres).filter((g) => g.id).map((g) => [g.id, g])).values()];
+      genres2 = parseItems(lookup2 || {}, parseGenre).filter((g) => g.id && g.title);
+      if (!genres2.length) genres2 = [...new Map(rows.flatMap((x) => x.genres).filter((g) => g.id).map((g) => [g.id, g])).values()];
     }
-    const groups = { genre: cartoons ? [["", "\u0412\u0441\u0435"], ["movie", "\u041C\u0443\u043B\u044C\u0442\u0444\u0438\u043B\u044C\u043C\u044B"], ["serial", "\u041C\u0443\u043B\u044C\u0442\u0441\u0435\u0440\u0438\u0430\u043B\u044B"]] : [["", "\u0412\u0441\u0435 \u0436\u0430\u043D\u0440\u044B"], ...genres.map((g) => [String(g.id), g.title])], sort: live ? sorts : [["-updated", "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E"], ["-year", "\u041F\u043E \u0433\u043E\u0434\u0430\u043C"]] };
-    function control(key6, label2) {
+    const groups = { genre: cartoons ? [["", "\u0412\u0441\u0435"], ["movie", "\u041C\u0443\u043B\u044C\u0442\u0444\u0438\u043B\u044C\u043C\u044B"], ["serial", "\u041C\u0443\u043B\u044C\u0442\u0441\u0435\u0440\u0438\u0430\u043B\u044B"]] : [["", "\u0412\u0441\u0435 \u0436\u0430\u043D\u0440\u044B"], ...genres2.map((g) => [String(g.id), g.title])], sort: live ? sorts : [["-updated", "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E"], ["-year", "\u041F\u043E \u0433\u043E\u0434\u0430\u043C"]] };
+    function control(key8, label2) {
       var _a2;
-      const options = groups[key6];
-      return `<details><summary>${label2} \xB7 ${esc(((_a2 = options.find(([id]) => id === f[key6])) == null ? void 0 : _a2[1]) || "\u0412\u044B\u0431\u0440\u0430\u043D\u043E")}</summary><div>${options.map(([id, text2]) => `<button data-filter="${key6}" value="${esc(id)}" aria-pressed="${id === f[key6]}">${esc(text2)}</button>`).join("")}</div></details>`;
+      const options = groups[key8];
+      return `<details><summary>${label2} \xB7 ${esc(((_a2 = options.find(([id]) => id === f[key8])) == null ? void 0 : _a2[1]) || "\u0412\u044B\u0431\u0440\u0430\u043D\u043E")}</summary><div>${options.map(([id, text2]) => `<button data-filter="${key8}" value="${esc(id)}" aria-pressed="${id === f[key8]}">${esc(text2)}</button>`).join("")}</div></details>`;
     }
-    const active2 = [f.year.includes("-") ? f.year.slice(0, 4) + "-\u0435" : f.year, (_a = countryOptions == null ? void 0 : countryOptions.find((c) => String(c.id) === f.country)) == null ? void 0 : _a.title, f.rating && "\u041A\u041F \u043E\u0442 " + f.rating].filter(Boolean);
+    const active2 = [f.year.includes("-") ? f.year.slice(0, 4) + "-\u0435" : f.year, ((_a = countryOptions == null ? void 0 : countryOptions.find((c) => String(c.id) === f.country)) == null ? void 0 : _a.title) || f.country && (f.countryTitle || "\u0421\u0442\u0440\u0430\u043D\u0430 " + f.country), f.rating && "\u041A\u041F \u043E\u0442 " + f.rating].filter(Boolean);
     const extra = live ? `<button class="extraToggle" aria-expanded="false" aria-controls="catalogExtras">${esc(active2.join(" \xB7 ") || "\u0415\u0449\u0451 \u0444\u0438\u043B\u044C\u0442\u0440\u044B")}</button>` : "";
     const panel = live ? `<form id="catalogExtras" class="catalogExtras" hidden>
  <label>\u0413\u043E\u0434<select name="year"><option value="">\u041B\u044E\u0431\u043E\u0439</option></select></label>
@@ -4165,6 +4927,7 @@
     };
     for (const button2 of main.querySelectorAll("[data-filter]")) button2.onclick = () => {
       f[button2.dataset.filter] = button2.value;
+      saveFilters(f);
       render(page);
     };
   }
@@ -4437,6 +5200,7 @@
         if (n !== run) return;
         const small = matchMedia("(max-width:650px)").matches;
         const rows = {
+          recommendations: () => live ? row("\u0414\u043B\u044F \u0432\u0430\u0441", recommendations([...popular, ...fresh], favorites, allHistory)) : "",
           resume: () => personalRow("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440", live || !getConnected() ? recent2 : [], "recent", false, true),
           series: () => live ? '<section id="newSeries" hidden></section>' : "",
           popular: () => row(small ? "\u0421\u0442\u043E\u0438\u0442 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C" : "\u0421\u0435\u0439\u0447\u0430\u0441 \u0441\u043C\u043E\u0442\u0440\u044F\u0442", small && !live ? demos.filter((x) => x.poster && x !== top) : popular),
@@ -4460,13 +5224,13 @@
           });
         };
       } else if (i === 3) {
-        let pickPane = function(key6) {
-          if (libraryDirty && ["favorites", "history"].includes(key6)) {
-            myPane = key6;
+        let pickPane = function(key8) {
+          if (libraryDirty && ["favorites", "history"].includes(key8)) {
+            myPane = key8;
             return render(3);
           }
-          myPane = key6;
-          if (key6 === "sources") mountSources($("#sources"), { kpConnected: live, account, changed: () => {
+          myPane = key8;
+          if (key8 === "sources") mountSources($("#sources"), { kpConnected: live, account, changed: () => {
             query = "";
             if (page === 3 && myPane === "sources") {
               for (const host of [$("#library"), $("#recent")]) host.replaceChildren();
@@ -4474,8 +5238,8 @@
             }
             $("#account").textContent = live || getConnected() ? "\u0410\u043A\u043A\u0430\u0443\u043D\u0442" : "\u0412\u043E\u0439\u0442\u0438";
           } });
-          for (const el of main.querySelectorAll("[data-pane]")) el.hidden = el.dataset.pane !== key6;
-          for (const el of main.querySelectorAll("[data-mine]")) el.setAttribute("aria-pressed", el.dataset.mine === key6);
+          for (const el of main.querySelectorAll("[data-pane]")) el.hidden = el.dataset.pane !== key8;
+          for (const el of main.querySelectorAll("[data-mine]")) el.setAttribute("aria-pressed", el.dataset.mine === key8);
         };
         main.innerHTML = `<div class="myTitle"><h2>\u041C\u043E\u0451</h2><button data-mine="sources">\u0418\u0441\u0442\u043E\u0447\u043D\u0438\u043A\u0438</button>
  ${live ? '<button data-mine="dates" aria-label="\u041A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C \u0441\u0435\u0440\u0438\u0439" title="\u041A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C \u0441\u0435\u0440\u0438\u0439"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 11h18"/></svg></button>' : ""}
@@ -4483,7 +5247,7 @@
  <div class="myTabs" role="group" aria-label="\u041C\u043E\u0451"><button data-mine="favorites">\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0435</button><button data-mine="history">\u0418\u0441\u0442\u043E\u0440\u0438\u044F</button><button data-mine="downloads">\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438<i></i></button></div>
  <div data-pane="favorites" id="library"><p class="note">\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u2026</p></div>
  <div data-pane="history" id="recent"><p class="note">\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u2026</p></div>
- <div data-pane="downloads"><section id="jobs" hidden><h3>\u0412 \u043E\u0447\u0435\u0440\u0435\u0434\u0438</h3><small>\u041F\u043E\u043A\u0430 \u0438\u0434\u0451\u0442 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0430, \u043E\u0441\u0442\u0430\u0432\u044C \u0432\u043A\u043B\u0430\u0434\u043A\u0443 \u043E\u0442\u043A\u0440\u044B\u0442\u043E\u0439.</small></section><section id="trip"></section><section id="shelf"><h3>\u041E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430</h3><small id="shelfInfo"></small><div id="checkCopies"></div><div id="copies"></div></section>${tools()}</div>
+ <div data-pane="downloads"><section id="jobs" hidden><h3>\u0412 \u043E\u0447\u0435\u0440\u0435\u0434\u0438</h3><small>\u041F\u043E\u043A\u0430 \u0438\u0434\u0451\u0442 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0430, \u043E\u0441\u0442\u0430\u0432\u044C \u0432\u043A\u043B\u0430\u0434\u043A\u0443 \u043E\u0442\u043A\u0440\u044B\u0442\u043E\u0439.</small></section><section id="trip"></section><section id="shelf"><h3>\u041E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430</h3><small id="shelfInfo"></small><div id="autoCopies"></div><div id="checkCopies"></div><div id="copies"></div></section>${tools()}</div>
  <div data-pane="sources"><section id="sources"></section></div>
  <div data-pane="dates"><div id="dateAnchor"></div></div>
  <div data-pane="settings"><section id="updates"></section><section id="health"></section><section id="homeLayout"></section></div>`;
@@ -4580,27 +5344,27 @@
     for (const u of [...x.videos, ...x.seasons.flatMap((s) => s.episodes)]) u.markers = markers(source.get(u.id) || {});
     return x;
   }
-  async function openMatch(pair, key6 = preferred(pair), fallback = true) {
-    if (key6 === "kp") return detail(pair.kp.id, false, pair, fallback);
+  async function openMatch(pair, key8 = preferred(pair), fallback = true) {
+    if (key8 === "kp") return detail(pair.kp.id, false, pair, fallback);
     const n = show(box("GetsTV", "\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u2026"));
     controller = new AbortController();
     try {
       await getsCard(pair, { body, signal: controller.signal, esc, open: openMatch, play: player, changed: () => {
         progressDirty = true;
       }, transition: async (load2) => {
-        const owner = show(box("GetsTV", "\u041F\u043E\u043B\u0443\u0447\u0430\u0435\u043C \u0432\u0438\u0434\u0435\u043E\u2026"));
+        const owner2 = show(box("GetsTV", "\u041F\u043E\u043B\u0443\u0447\u0430\u0435\u043C \u0432\u0438\u0434\u0435\u043E\u2026"));
         controller = new AbortController();
         try {
           await load2(controller.signal);
         } catch {
-          if (owner === task) show(box("GetsTV", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0441\u0435\u0440\u0438\u044E. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437."));
+          if (owner2 === task) show(box("GetsTV", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0441\u0435\u0440\u0438\u044E. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437."));
         }
       } });
     } catch {
       if (n !== task) return;
       if (pair.kp && fallback) return openMatch(pair, "kp", false);
       show(box("GetsTV", "\u0412\u0438\u0434\u0435\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u0432 \xAB\u041C\u043E\u0451 \u2192 \u0418\u0441\u0442\u043E\u0447\u043D\u0438\u043A\u0438\xBB."));
-      attachPicker(body.querySelector(".box"), pair, key6, openMatch);
+      attachPicker(body.querySelector(".box"), pair, key8, openMatch);
     }
   }
   async function detail(id, play = false, pair = null, fallback = false, target = null) {
@@ -4609,31 +5373,37 @@
     try {
       let toggleVoices = function(on) {
         var _a2;
-        list3.hidden = !on;
+        voiceList.hidden = !on;
         voices.setAttribute("aria-expanded", on);
-        if (on) (_a2 = list3.querySelector("[aria-pressed=true]")) == null ? void 0 : _a2.focus();
+        if (on) (_a2 = voiceList.querySelector("[aria-pressed=true]")) == null ? void 0 : _a2.focus();
       }, update = function() {
         resetDownloads == null ? void 0 : resetDownloads();
         toggleVoices(false);
         const u = units[selected];
         if (!u) return;
         const tracks = u.audios;
-        active2 = chooseVoice(tracks, pref2);
+        active2 = tracks.find((a) => voiceKey(a) === pref2) || favoriteTrack(tracks, pref2) || chooseVoice(tracks, pref2);
+        stateControl == null ? void 0 : stateControl(u, pref2, marks);
         const resume = u.watching.time > 0 && u.watching.status !== 1;
         const part2 = serial ? "\u0421\u0435\u0437\u043E\u043D " + u.snumber + " \xB7 \u0421\u0435\u0440\u0438\u044F " + u.number : "\u0427\u0430\u0441\u0442\u044C " + u.number;
         b.innerHTML = '<span><i class="playMark"></i> ' + (resume ? "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C" : "\u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C") + "</span>" + (multi ? "<small>" + part2 + "</small>" : "");
         voices.hidden = !tracks.length;
         if (active2) {
           voices.innerHTML = "<span>\u041E\u0437\u0432\u0443\u0447\u043A\u0438 \xB7 " + tracks.length + "</span><small>" + esc(active2.authorTitle || active2.typeTitle || audioLang(active2.lang) || "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + active2.index) + "</small>";
-          list3.replaceChildren(...tracks.map((a, i) => {
+          voiceList.replaceChildren(...tracks.map((a, i) => {
             const row2 = document.createElement("button");
             row2.textContent = titleOf(a, i);
             row2.setAttribute("aria-pressed", a === active2);
             row2.onclick = () => {
+              var _a2;
               pref2 = voiceKey(a);
               try {
                 localStorage.setItem("frame.voice." + id, pref2);
               } catch {
+              }
+              if (live && serial) {
+                (_a2 = $(".calendarCard")) == null ? void 0 : _a2.remove();
+                calendarCard($(".description h3"), x);
               }
               update();
               voices.focus({ preventScroll: true });
@@ -4648,8 +5418,8 @@
         rail.innerHTML = units.map((u, i) => {
           var _a2;
           if (serial && u.snumber !== season) return "";
-          const pic = secure2((_a2 = u.thumbnail) == null ? void 0 : _a2.replace(/^http:/i, "https:")), done = u.watching.status === 1;
-          const pct = done ? 100 : u.duration ? Math.min(100, 100 * u.watching.time / u.duration) : 0;
+          const pic = secure2((_a2 = u.thumbnail) == null ? void 0 : _a2.replace(/^http:/i, "https:")), done = stateControl ? marks(u) ?? u.watching.status === 1 : u.watching.status === 1;
+          const pct = done ? 100 : stateControl && marks(u) === false ? 0 : u.duration ? Math.min(100, 100 * u.watching.time / u.duration) : 0;
           const title = u.title.split(" / ")[0], name = (serial ? "\u0421\u0435\u0440\u0438\u044F " : "\u0427\u0430\u0441\u0442\u044C ") + u.number;
           return `<button class="episode" data-unit="${i}"><span class="still"><em>${String(u.number).padStart(2, "0")}</em>${pic ? '<img loading="lazy" alt="" src="' + esc(pic) + '">' : ""}<i><span class="playMark"></span></i>${u.duration ? "<small>" + Math.ceil(u.duration / 60) + " \u043C\u0438\u043D</small>" : ""}${pct ? '<b style="width:' + pct + '%"></b>' : ""}</span><strong>${done ? "\u2713 " : ""}${name}</strong>${title ? "<span>" + esc(title) + "</span>" : ""}</button>`;
         }).join("");
@@ -4707,15 +5477,23 @@
       body.innerHTML = `${x.img ? '<img class="cover" alt="" src="' + esc(x.img) + '">' : ""}<div class="box description"><h2>${esc(x.title)}</h2><small>${esc(brief)}</small><div class="ratings">${ratings}</div><div class="actions">${btn("go", live ? "\u25B6 \u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C" : "\u0412\u043E\u0439\u0442\u0438 \u0434\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430", "primary")}<button id="voices" hidden aria-controls="voiceList" aria-expanded="false"></button>${saveButton(x)}${live && units.length ? btn("download", "\u2193 \u0421\u043A\u0430\u0447\u0430\u0442\u044C") : ""}</div><div id="voiceList" hidden></div><div class="downloads" hidden></div>${picker}<h3>\u0421\u044E\u0436\u0435\u0442</h3><p>${esc(plot || x.plot || "\u041E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043F\u043E\u043A\u0430 \u043E\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442.")}</p><div class="facts">${info}</div></div>`;
       attachPicker($(".description"), pair, "kp", openMatch);
       if (live && serial) calendarCard($(".description h3"), x);
-      const b = $("[data-act=go]"), voices = $("#voices"), list3 = $("#voiceList"), rail = $(".episodes");
+      if (live) discovery($(".description"), x, { list: list2, row, active: () => n === task });
+      const b = $("[data-act=go]"), voices = $("#voices"), voiceList = $("#voiceList"), rail = $(".episodes");
       const resetDownloads = downloadPicker(x, () => units[selected], serial ? units : [], () => active2, (a, i) => titleOf(a, i));
       let pref2 = voicePref(id), active2;
+      let marks = localMarks(id);
+      const refreshMark = () => {
+        marks = localMarks(id);
+        progressDirty = true;
+        fill();
+      };
+      const stateControl = live && serial && rail ? episodeControls(rail, id, refreshMark) : null;
       const titleOf = (a, i) => [a.authorTitle || a.typeTitle || (!a.lang ? "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + (i + 1) : ""), audioLang(a.lang), a.codec, a.channels ? a.channels + " \u043A\u0430\u043D." : ""].filter(Boolean).join(" \xB7 ");
       voices.onclick = () => {
         resetDownloads == null ? void 0 : resetDownloads();
-        toggleVoices(list3.hidden);
+        toggleVoices(voiceList.hidden);
       };
-      list3.onkeydown = (e) => {
+      voiceList.onkeydown = (e) => {
         if (e.key === "Escape") {
           e.preventDefault();
           toggleVoices(false);
@@ -4834,12 +5612,12 @@
       gear: "M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M9 17v4"
     };
     const icon = (k) => '<svg width="23" height="23" viewBox="0 0 24 24" fill="' + (k === "play" ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="' + (k === "pause" ? 4 : 2) + '" stroke-linecap="round" stroke-linejoin="round"><path d="' + icons[k] + '"/></svg>';
-    const key6 = (k, t) => '<button id="p-' + k + '" aria-label="' + t + '" title="' + t + '">' + icon(k) + "</button>";
+    const key8 = (k, t) => '<button id="p-' + k + '" aria-label="' + t + '" title="' + t + '">' + icon(k) + "</button>";
     const pick = (k, t) => '<button class="trackPick" id="' + k + '" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" data-label="' + t + '">' + t + "<strong></strong></button>";
-    const owner = show(`<div class="stage"><video playsinline tabindex="0"></video><div class="caption"></div><div class="film">${info.id ? '<button id="toCard">\u2039 ' + (info.sub ? "\u041A \u0441\u0435\u0440\u0438\u044F\u043C" : "\u041A \u0444\u0438\u043B\u044C\u043C\u0443") + "</button>" : ""}<strong>${esc(info.title || (file == null ? void 0 : file.name))}</strong> ${esc(info.sub)}</div>
- <span class="loader" role="status" aria-label="\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u0432\u0438\u0434\u0435\u043E"></span><div class="transport">${key6("back", "\u041D\u0430\u0437\u0430\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}${key6("play", "\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438")}${key6("forward", "\u0412\u043F\u0435\u0440\u0451\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}</div>
+    const owner2 = show(`<div class="stage"><video playsinline tabindex="0"></video><div class="caption"></div><div class="film">${info.id ? '<button id="toCard">\u2039 ' + (info.sub ? "\u041A \u0441\u0435\u0440\u0438\u044F\u043C" : "\u041A \u0444\u0438\u043B\u044C\u043C\u0443") + "</button>" : ""}<strong>${esc(info.title || (file == null ? void 0 : file.name))}</strong> ${esc(info.sub)}</div>
+ <span class="loader" role="status" aria-label="\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u0432\u0438\u0434\u0435\u043E"></span><div class="transport">${key8("back", "\u041D\u0430\u0437\u0430\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}${key8("play", "\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438")}${key8("forward", "\u0412\u043F\u0435\u0440\u0451\u0434 30 \u0441\u0435\u043A\u0443\u043D\u0434")}</div>
  <div class="control"><div class="timeline"><time id="elapsed">0:00</time><input type="range" min="0" max="100" step="0.1" value="0" aria-label="\u041F\u0435\u0440\u0435\u043C\u043E\u0442\u043A\u0430"><time id="total">\u2013:\u2013\u2013</time></div>
- <div class="bottom">${key6("sound", "\u0417\u0432\u0443\u043A")}${pick("quality", "\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E")}${pick("audio", "\u041E\u0437\u0432\u0443\u0447\u043A\u0430")}<button id="subs" class="trackPick" data-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu">\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B<strong>\u0412\u044B\u043A\u043B</strong></button>${key6("gear", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043F\u043B\u0435\u0435\u0440\u0430")}${key6("full", "\u041D\u0430 \u0432\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D")}</div></div>
+ <div class="bottom">${key8("sound", "\u0417\u0432\u0443\u043A")}${pick("quality", "\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E")}${pick("audio", "\u041E\u0437\u0432\u0443\u0447\u043A\u0430")}<button id="subs" class="trackPick" data-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu">\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B<strong>\u0412\u044B\u043A\u043B</strong></button>${key8("gear", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043F\u043B\u0435\u0435\u0440\u0430")}${key8("full", "\u041D\u0430 \u0432\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D")}</div></div>
  <div id="subMenu" role="menu" aria-label="\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B" hidden></div><div class="device" hidden><div class="deviceSettings"></div></div><div id="error" role="status"></div></div>`, true);
     const v = $("video"), stage = $(".stage"), seek = $(".timeline input"), quality = $("#quality"), audio = $("#audio"), subs = $("#subs"), gear = $(".stage .device"), error2 = $("#error");
     if (info.id) $("#toCard").onclick = () => detail(info.id);
@@ -4896,12 +5674,24 @@
     document.addEventListener("visibilitychange", pageSave);
     window.addEventListener("pagehide", persist);
     info.stream = () => stream;
+    info.stamp = stamp2;
+    info.onlineVideo = !file;
+    if (info.links) info.refreshStreams = async () => sources((await info.links()).files);
+    info.reload = (pos, fresh) => {
+      if (owner2 !== task) return;
+      let chosen = level;
+      if (fresh == null ? void 0 : fresh.length) {
+        chosen = Math.max(0, fresh.findIndex((f) => f.label === options[level].label));
+        options = fresh;
+      }
+      load2(chosen, pos, true);
+    };
     const disposePlayback = playback(stage, v, gear, info, async (file2) => {
       try {
         if (file2.size > 4194304) throw Error();
         const text2 = await file2.text();
         if (!text2.includes("-->")) throw Error();
-        if (task !== owner) return;
+        if (task !== owner2) return;
         subChoice = "e" + external2.length;
         external2.push({ text: text2.trim(), lang: "rus" });
         gear.hidden = true;
@@ -4945,15 +5735,12 @@
       liftCaptions();
       if (last < 0 ? v.currentTime >= 1 : Math.abs(v.currentTime - last) >= 15) persist();
       $("#elapsed").textContent = stamp2(v.currentTime);
-      if (Number.isFinite(v.duration) && v.duration) {
+      if (!info.preview.dragging && Number.isFinite(v.duration) && v.duration) {
         seek.max = v.duration;
         seek.value = v.currentTime;
         seek.style.setProperty("--pos", 100 * v.currentTime / v.duration + "%");
         $("#total").textContent = stamp2(v.duration);
       }
-    };
-    seek.oninput = () => {
-      if (Number.isFinite(v.duration)) v.currentTime = +seek.value;
     };
     const toggle2 = () => v.paused ? v.play().catch(() => warn("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0432\u0438\u0434\u0435\u043E. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E.")) : v.pause();
     $("#p-play").onclick = toggle2;
@@ -5021,7 +5808,7 @@
     }
     v.textTracks.onaddtrack = (e) => {
       e.track.oncuechange = liftCaptions;
-      if (ready && owner === task && e.track.label !== "Frame MP4") {
+      if (ready && owner2 === task && e.track.label !== "Frame MP4") {
         tracks();
         if (subChoice === "off") e.track.mode = "disabled";
       }
@@ -5177,8 +5964,10 @@
         if (!ac.signal.aborted) warn("\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u044B \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u0443\u044E \u0434\u043E\u0440\u043E\u0436\u043A\u0443.");
       }
     }
-    function load2(i, pos) {
+    function load2(i, pos, reconnect = false) {
       var _a2;
+      info.preview.reset();
+      info.recovery.begin(pos, reconnect);
       const serial = ++loadId;
       ready = false;
       busy(true);
@@ -5191,11 +5980,13 @@
       warn("");
       let url = f.hls;
       if (url && manual) url = url.replace(/master-v1a\d+\.m3u8/, "master-v1a" + manual + ".m3u8");
+      info.previewSource = () => ({ url: url || f.direct, hls: !!url });
       v.onloadedmetadata = () => {
         var _a3;
         if (serial !== loadId) return;
         if (pos > 0 && pos < v.duration - 3) v.currentTime = pos;
         ready = true;
+        info.recovery.ready();
         if (((_a3 = v.audioTracks) == null ? void 0 : _a3.length) > 1 && info.voice && !stream) {
           const idx = info.audios.indexOf(info.voice);
           if (idx >= 0 && idx < v.audioTracks.length) Array.from(v.audioTracks).forEach((a, j) => a.enabled = j === idx);
@@ -5206,21 +5997,27 @@
           if (serial === loadId && v.paused) busy(false);
         });
       };
-      const fail3 = () => {
-        if (serial === loadId) busy(false);
-        if (serial === loadId) warn("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u043E\u0435 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u0438\u043B\u0438 \u043A\u043E\u0434\u0435\u043A.");
+      const fail3 = (network) => {
+        if (serial !== loadId) return;
+        busy(false);
+        if (file) warn("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0444\u0430\u0439\u043B \u0438 \u043A\u043E\u0434\u0435\u043A.");
+        else info.recovery.fail(network);
       };
-      v.onerror = fail3;
+      v.onerror = () => {
+        var _a3;
+        return fail3(((_a3 = v.error) == null ? void 0 : _a3.code) !== 3);
+      };
       if (url && ((file == null ? void 0 : file.hls) || !v.canPlayType("application/vnd.apple.mpegurl")) && ((_a2 = window.Hls) == null ? void 0 : _a2.isSupported())) {
         const h = stream = new Hls({ maxBufferLength: 25 });
         h.on(Hls.Events.ERROR, (_, d) => {
-          if (serial === loadId && d.fatal) {
-            if (f.direct && (!manual || !url.includes("master-v1a"))) {
-              h.destroy();
-              stream = null;
-              v.src = f.direct;
-            } else fail3();
-          }
+          if (serial !== loadId || !d.fatal || h !== stream) return;
+          if (f.direct && navigator.onLine && (!manual || !url.includes("master-v1a"))) {
+            if (v.currentTime > 0) pos = v.currentTime;
+            stream = null;
+            h.destroy();
+            v.src = f.direct;
+            info.previewSource = () => ({ url: f.direct, hls: false });
+          } else fail3(d.type === Hls.ErrorTypes.NETWORK_ERROR);
         });
         h.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
           var _a3;
@@ -5242,10 +6039,11 @@
     $("#p-gear").onclick = () => {
       gear.hidden = !gear.hidden;
       wake();
+      if (!info.links) return;
       if (!file && !gear.hidden) settings(api, gear.querySelector(".deviceSettings"), async () => {
         try {
           const next = sources((await info.links()).files);
-          if (task !== owner || !next.length) return;
+          if (task !== owner2 || !next.length) return;
           const index = next.findIndex((f) => f.label === options[level].label);
           if (index >= 0) {
             options = next;
@@ -5368,6 +6166,66 @@
   var offlineReady = false;
   var unavailable = false;
   var copies = [];
+  async function autoNext(r, current2, report) {
+    var _a, _b;
+    const allowed = () => current2() && preferences(r.sync.owner).next && navigator.onLine;
+    if (!allowed()) return;
+    const item = await details(r.sync.x.id);
+    if (!allowed() || item.id !== r.sync.x.id) return;
+    const pair = targetEpisode(item, r);
+    if (!pair) return;
+    const exists = async () => (await list()).some((entry) => {
+      var _a2;
+      return entry.mid === pair.target.id && ((_a2 = entry.sync) == null ? void 0 : _a2.x.id) === item.id;
+    });
+    if (await exists() || !allowed()) return;
+    const media = parseMediaLinks(await api.get("/items/media-links", { mid: pair.target.id }));
+    const plan2 = nextPlan(r, item, pair.source, pair.target, media.files, { voiceKey, syncSource });
+    if (!plan2) return report("\u041D\u0435\u0442 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0439 \u0441\u0435\u0440\u0438\u0438 \u0441 \u0442\u0430\u043A\u0438\u043C \u0436\u0435 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E\u043C \u0438 \u043E\u0437\u0432\u0443\u0447\u043A\u043E\u0439.");
+    const quota = await ((_b = (_a = navigator.storage) == null ? void 0 : _a.estimate) == null ? void 0 : _b.call(_a));
+    if (quota && quota.quota - quota.usage < r.bytes * 1.25) return report("\u0414\u043B\u044F \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0439 \u0441\u0435\u0440\u0438\u0438 \u043C\u043E\u0436\u0435\u0442 \u043D\u0435 \u0445\u0432\u0430\u0442\u0438\u0442\u044C \u043C\u0435\u0441\u0442\u0430.");
+    if (await exists() || !allowed()) return;
+    try {
+      await add(plan2.record);
+    } catch (e) {
+      if (e.name === "ConstraintError") return;
+      throw e;
+    }
+    if (!allowed()) return restoreLibrary();
+    queueLocal(plan2.record, plan2.url);
+    pump();
+    report("\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0441\u0435\u0440\u0438\u044F \u0434\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u0430 \u0432 \u043E\u0447\u0435\u0440\u0435\u0434\u044C.");
+  }
+  function automateCopy(r, k) {
+    const current2 = () => {
+      var _a;
+      return live && sync.current() && sync.session() === ((_a = r.sync) == null ? void 0 : _a.owner) && copies.includes(r);
+    };
+    const report = (msg) => {
+      log(msg);
+      const status = $("#autoCopies [role=status]");
+      if (status) status.textContent = msg;
+    };
+    const dispose = watchAutomation($("video"), r, {
+      current: current2,
+      report,
+      queue: () => autoNext(r, current2, report),
+      async remove() {
+        if (exporting() || !current2()) return;
+        await remove(r);
+        localStorage.removeItem(k);
+        const i = copies.indexOf(r);
+        if (i >= 0) copies.splice(i, 1);
+        drawShelf();
+        report("\u0414\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u043D\u043D\u0430\u044F \u0441\u0435\u0440\u0438\u044F \u0443\u0434\u0430\u043B\u0435\u043D\u0430 \u0438\u0437 Frame.");
+      }
+    });
+    const previous = stop;
+    stop = () => {
+      dispose();
+      previous();
+    };
+  }
   var activeJob = (j) => ["queued", "active", "paused"].includes(j.state);
   var health = monitor(() => running, () => {
     var _a;
@@ -5613,7 +6471,7 @@
     if (!toggle2) return;
     const panel = body.querySelector(".downloads");
     let revision = 0;
-    const owner = task;
+    const owner2 = task;
     function reset() {
       probe2 == null ? void 0 : probe2.abort();
       revision++;
@@ -5632,7 +6490,7 @@
       try {
         const allFiles = parseMediaLinks(await api.get("/items/media-links", { mid: u.id })).files;
         const files = mp4Files(allFiles), streams = allFiles.filter(hlsUrl);
-        if (owner !== task || rev !== revision) return;
+        if (owner2 !== task || rev !== revision) return;
         if (!files.length && !serialUnits.length && !streams.length) {
           panel.textContent = "\u041F\u0440\u044F\u043C\u043E\u0433\u043E MP4 \u0434\u043B\u044F \u044D\u0442\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438 \u043D\u0435\u0442. \u0414\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u043D\u043B\u0430\u0439\u043D-\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440.";
           return;
@@ -5669,7 +6527,7 @@
               const list3 = parseMediaLinks(await api.get("/items/media-links", { mid: v.id }, { signal })).files;
               return hls ? list3.filter(hlsUrl) : mp4Files(list3);
             },
-            valid: () => owner === task && rev === revision,
+            valid: () => owner2 === task && rev === revision,
             existing: async () => new Set((await list()).map((r) => r.key)),
             enqueue: async (plan2) => {
               var _a, _b;
@@ -5707,8 +6565,8 @@
             var _a;
             e.preventDefault();
             if (!serialUnits.length && !hls) check2.abort();
-            const key6 = [x.id, u.id, f.quality, f.codec, f.h].join("/");
-            if (jobs.some((j) => activeJob(j) && j.key === key6)) {
+            const key8 = [x.id, u.id, f.quality, f.codec, f.h].join("/");
+            if (jobs.some((j) => activeJob(j) && j.key === key8)) {
               status.textContent = "\u0423\u0436\u0435 \u0432 \xAB\u041C\u043E\u0451 \u2192 \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB";
               return;
             }
@@ -5724,7 +6582,7 @@
                 const fresh = mp4Files(parseMediaLinks(data).files).find((v) => v.file === f.file && v.quality === f.quality && v.codec === f.codec && v.h === f.h && v.w === f.w);
                 return fresh == null ? void 0 : fresh.urls.http;
               };
-              jobs.push({ id: ++serialJob, key: key6, name: handle.name, created: Date.now(), state: "queued", msg: "\u0412 \u043E\u0447\u0435\u0440\u0435\u0434\u0438", url, ac, handle, refresh, control: {} });
+              jobs.push({ id: ++serialJob, key: key8, name: handle.name, created: Date.now(), state: "queued", msg: "\u0412 \u043E\u0447\u0435\u0440\u0435\u0434\u0438", url, ac, handle, refresh, control: {} });
               pump();
               status.textContent = "\u0414\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u043E \u0432 \xAB\u041C\u043E\u0451 \u2192 \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB. \u041C\u043E\u0436\u043D\u043E \u0432\u044B\u0431\u0438\u0440\u0430\u0442\u044C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0443\u044E \u0441\u0435\u0440\u0438\u044E.";
               if (page === 3 && !$("#jobs")) render(3);
@@ -5759,20 +6617,20 @@
           actions.append(link);
           if (!local || !hls && !serialUnits.length) sizes.push(async () => {
             const size3 = await mp4Size(url, check2.signal);
-            if (size3 && owner === task && rev === revision) {
+            if (size3 && owner2 === task && rev === revision) {
               link.append(" \xB7 " + sizeLabel(size3));
               save3 == null ? void 0 : save3.append(" \xB7 " + sizeLabel(size3));
             }
           });
         }
         async function inspect() {
-          while (sizes.length && !check2.signal.aborted && owner === task && rev === revision) await sizes.shift()();
+          while (sizes.length && !check2.signal.aborted && owner2 === task && rev === revision) await sizes.shift()();
         }
         inspect();
         inspect();
         panel.scrollIntoView({ block: "nearest" });
       } catch {
-        if (owner === task && rev === revision) panel.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0444\u0430\u0439\u043B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.";
+        if (owner2 === task && rev === revision) panel.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0444\u0430\u0439\u043B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.";
       }
     };
     return reset;
@@ -5845,6 +6703,7 @@
     const host = $("#copies");
     if (!host) return;
     host.replaceChildren();
+    controls($("#autoCopies"), live && sync.current() ? sync.session() : null);
     mountCheck($("#checkCopies"), copies);
     const total = copies.reduce((sum, r) => sum + r.bytes, 0);
     $("#shelfInfo").textContent = unavailable ? "\u0425\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E" : (total ? sizeLabel(total) + " \u043D\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435" : "\u0412 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0435 \u0432\u044B\u0431\u0435\u0440\u0438 \xAB\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame\xBB") + " \xB7 " + (offlineReady ? "Frame \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0431\u0435\u0437 \u0441\u0435\u0442\u0438" : "\u041E\u0444\u043B\u0430\u0439\u043D-\u0437\u0430\u043F\u0443\u0441\u043A \u043F\u043E\u043A\u0430 \u043D\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D") + " \xB7 \u0412\u0438\u0434\u0435\u043E \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F \u0432 \u044D\u0442\u043E\u043C \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 \u043F\u043E\u0441\u043B\u0435 \u0432\u044B\u0445\u043E\u0434\u0430 \u0438\u0437 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430.";
@@ -5915,6 +6774,7 @@
             markers: (_c = r.sync) == null ? void 0 : _c.u.markers,
             next: nextCopy ? () => buttons.get(nextCopy).click() : null
           });
+          automateCopy(r, k);
         } catch {
           row2.querySelector("small").textContent = "\u0412\u0438\u0434\u0435\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E. \u0423\u0434\u0430\u043B\u0438 \u0437\u0430\u043F\u0438\u0441\u044C \u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u0438 \u0435\u0449\u0451 \u0440\u0430\u0437.";
         }

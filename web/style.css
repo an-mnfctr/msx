@@ -355,6 +355,11 @@ main input[type=search]:focus{outline:2px solid #fff;outline-offset:3px}
 }
 .frameCalendar .availableEpisode{color:#aae3c4;font-size:15px}
 .frameCalendar .premiereName{font-weight:500;overflow-wrap:anywhere}
+.newSeries .seriesUpdate small.voiceAvailable{display:block;color:#a6eac0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+.episodeState{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:12px}
+.episodeState button{padding:10px 15px;font-size:15px;min-height:42px}
+.episodeState button[aria-pressed=true]{color:#a6eac0;background:#254437}
+.episodeState small{font-size:14px;color:#c3c4ca}
 .searchTools{display:flex;flex-wrap:wrap;gap:8px;margin:18px var(--pad) 0}
 .searchTools:empty{display:none}
 .searchTools .searchHead{display:flex;align-items:center;justify-content:space-between;width:100%;font-weight:600;gap:12px}
@@ -386,3 +391,37 @@ main input[type=search]:focus{outline:2px solid #fff;outline-offset:3px}
 .offlineCheck small{display:block;line-height:1.55}
 .offlineCheck strong{font-size:15px}
 #shelf .offlineCheck .checkWarning,#trip .offlineCheck .checkWarning{color:#ffcb98}
+.discoverPeople,.discoverTrigger{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.facts:has(.discoverPeople) div:has(.discoverPeople){align-items:baseline;margin-block:12px}
+.discoverPeople button,.discoverTrigger button{font-size:14px;min-height:38px;white-space:normal;text-align:left;background:#ffffff14;padding:8px 14px;overflow-wrap:anywhere;max-width:100%}
+.discoverTrigger button{font-size:16px;min-height:44px;background:#ffffff22;padding-inline:20px}
+.discoverPeople [aria-expanded=true],.discoverTrigger [aria-expanded=true]{background:white;color:#101115}
+.discoverRows{margin-top:22px}
+.discoverOutput:not(:empty){margin-top:18px;color:#dfe0e8}
+.discoverOutput h2{margin:0;font-size:clamp(20px,2.1vw,30px)}
+.discoverOutput .line{padding-inline:7px;margin-inline:-7px}
+@media(max-width:600px){
+ .facts div:has(.discoverPeople){display:block}
+ .discoverPeople{margin-top:6px}
+}
+
+.frameCalendar form:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.frameCalendar form input{flex:1;min-width:0;width:100%;border:1px solid #ffffff50;background:#ffffff0d;color:inherit;padding:10px;border-radius:12px;font:inherit}
+.frameCalendar form footer{flex-basis:100%}
+.frameCalendar form button{white-space:normal}
+#autoCopies[hidden]{display:none}
+.autoCopies{margin:14px 0;padding:14px 18px;border-radius:16px;background:#ffffff0b}
+.autoCopies summary{cursor:pointer;font-size:16px;font-weight:600}
+.autoCopies label{display:flex;align-items:center;gap:12px;min-height:44px;font-size:16px;cursor:pointer}
+.autoCopies label:first-of-type{margin-top:8px}
+#shelf .autoCopies input{width:20px;height:20px;flex:none;margin:0;padding:0;accent-color:#ff3861}
+.autoCopies small{display:block;line-height:1.55}
+.autoCopies [role=status]:empty{display:none}
+.stage .recoverVideo{position:absolute;z-index:2;top:31%;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:12px;border-radius:16px;background:#1a1b20f5;width:max-content;max-width:92%;padding:12px 16px;font-size:15px;cursor:auto}
+.stage .recoverVideo button{width:auto;height:auto;min-height:40px;padding:8px 14px;background:white;color:#101115;font-size:14px}
+.stage .recoverVideo button:disabled{display:none}
+.seekPreview{--frame-width:min(168px,32vw,29vh);--edge:calc(var(--frame-width)/2 + 9px);left:clamp(var(--edge),var(--pointer),100% - var(--edge));position:absolute;transform:translateX(-50%);pointer-events:none;z-index:2;background:#16171beb;padding:4px;border:1px solid #fff3;border-radius:12px;font-size:14px;text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 6px 23px #0005}
+.seekPreview canvas{display:block;width:var(--frame-width);height:auto;background:black;border-radius:8px}
+.seekPreview span{display:block;padding:4px 8px}
+.stage.idle .seekPreview,.stage .recoverVideo[hidden],.stage .seekPreview[hidden],.seekPreview canvas[hidden]{display:none}
+@media(max-width:650px){.stage .recoverVideo{font-size:14px;padding:10px 12px}}
