@@ -474,6 +474,21 @@
   }
 
   // frame-web-src/download.js
+  async function mp4Size(url, signal) {
+    signal.throwIfAborted();
+    const c = new AbortController(), cancel = () => c.abort();
+    const t = setTimeout(cancel, 7e3);
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      const r = await fetch(url, { method: "HEAD", credentials: "omit", cache: "no-store", signal: c.signal, referrerPolicy: "no-referrer" });
+      const length = Number(r.headers.get("content-length"));
+      if (r.status === 200 && r.url.startsWith("https:") && Number.isSafeInteger(length) && length > 0 && !/text|json/i.test(r.headers.get("content-type") || "")) return length;
+    } catch {
+    } finally {
+      clearTimeout(t);
+      signal.removeEventListener("abort", cancel);
+    }
+  }
   function mp4Files(files) {
     return files.filter((f) => {
       try {
@@ -519,20 +534,8 @@
         tail = next;
       }
     }
-    async function measure() {
-      const c = new AbortController(), cancel = () => c.abort();
-      const t = setTimeout(cancel, 7e3);
-      signal.addEventListener("abort", cancel, { once: true });
-      try {
-        const r = await fetch(url, { method: "HEAD", credentials: "omit", cache: "no-store", signal: c.signal, referrerPolicy: "no-referrer" });
-        const length = Number(r.headers.get("content-length"));
-        if (r.status === 200 && r.url.startsWith("https:") && Number.isSafeInteger(length) && length > 0 && !/text|json/i.test(r.headers.get("content-type") || "")) total = length;
-      } catch {
-      } finally {
-        clearTimeout(t);
-        signal.removeEventListener("abort", cancel);
-      }
-    }
+    let span = blockSize;
+    const adaptive = blockSize === 16 * 1024 * 1024;
     let bounded = true, ahead;
     function request2(offset, end) {
       const connection = new AbortController();
@@ -548,7 +551,7 @@
     async function receive() {
       signal.throwIfAborted();
       const offset = bytes - tail.length;
-      const end = bounded && total ? Math.min(total, bytes + Math.ceil(blockSize / 2 ** Math.min(3, attempts))) - 1 : null;
+      const end = (ahead == null ? void 0 : ahead.end) ?? (bounded && total ? Math.min(total, bytes + Math.ceil(span / 2 ** Math.min(3, attempts))) - 1 : null);
       if (ahead && (ahead.offset !== offset || ahead.end !== end)) discard();
       const current = ahead || request2(offset, end);
       ahead = null;
@@ -625,8 +628,9 @@
           remember(chunk);
           bytes += chunk.length;
           signal.throwIfAborted();
+          if (control.hold && (!total || bytes < total)) fail("\u041F\u0430\u0443\u0437\u0430", true);
           if (!ahead && partial && !attempts && verified && expected === end + 1 && expected < total) {
-            ahead = request2(Math.max(0, expected - windowSize), Math.min(total, expected + blockSize) - 1);
+            ahead = request2(Math.max(0, expected - windowSize), Math.min(total, expected + span) - 1);
           }
           progress(bytes, total, "");
           phase = "network";
@@ -648,16 +652,31 @@
     try {
       signal.throwIfAborted();
       progress(0, 0, "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0440\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430");
-      await measure();
+      total = await mp4Size(url, signal) || 0;
       for (; ; ) {
-        const before = bytes;
+        signal.throwIfAborted();
+        if (control.hold) {
+          discard();
+          control.hold = false;
+          await control.pause("");
+          signal.throwIfAborted();
+          attempts = 0;
+        }
+        const before = bytes, started = Date.now();
         try {
           await receive();
           if (!total || bytes === total) break;
+          if (adaptive && !attempts && bytes > before) {
+            const elapsed = Date.now() - started;
+            if (elapsed > 15e3) span = Math.max(2 ** 21, span / 2);
+            else if (elapsed < 5e3) span = Math.min(blockSize, span * 2);
+          }
           attempts = 0;
           progress(bytes, total, "\u0417\u0430\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0435\u043C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0443\u044E \u0447\u0430\u0441\u0442\u044C");
         } catch (e) {
           if (signal.aborted || !e.retry) throw e;
+          if (control.hold && (!total || bytes < total)) continue;
+          if (adaptive) span = Math.max(2 ** 21, span / 2);
           if (bytes - before >= 1048576) attempts = 0;
           if (++attempts > 5) {
             if (!control.pause) throw e;
@@ -1786,11 +1805,23 @@
       const elapsed = Math.floor((Date.now() - j.tick) / 1e3);
       const speed = j.state === "active" && j.bytes > j.base ? (j.bytes - j.base) / 1048576 / Math.max(1, (Date.now() - j.since) / 1e3) : 0;
       const eta = speed && j.total ? Math.ceil((j.total - j.bytes) / 1048576 / speed / 60) : 0;
-      row2.querySelector("small").textContent = [j.msg, speed ? speed.toFixed(2) + " \u041C\u0411/\u0441" : "", eta && Date.now() - j.since > 5e3 ? "\u2248 " + eta + " \u043C\u0438\u043D" : "", j.state === "active" && elapsed > 3 ? "\u0411\u0435\u0437 \u0434\u0430\u043D\u043D\u044B\u0445 " + elapsed + " \u0441" : "", j.bytes ? (j.bytes / 1048576).toFixed(1) + " \u041C\u0411" : "", j.total ? Math.floor(100 * j.bytes / j.total) + "%" : ""].filter(Boolean).join(" \xB7 ");
+      row2.querySelector("small").textContent = [j.msg, speed ? speed.toFixed(2) + " \u041C\u0411/\u0441" : "", eta && Date.now() - j.since > 5e3 ? "\u2248 " + eta + " \u043C\u0438\u043D" : "", j.state === "active" && elapsed > 3 ? "\u0411\u0435\u0437 \u0434\u0430\u043D\u043D\u044B\u0445 " + elapsed + " \u0441" : "", j.bytes ? (j.bytes / 1048576).toFixed(1) + " \u041C\u0411" : "", j.total ? "\u0438\u0437 " + sizeLabel(j.total) : "", j.total ? Math.floor(100 * j.bytes / j.total) + "%" : ""].filter(Boolean).join(" \xB7 ");
       if (row2.dataset.state === j.state) continue;
       row2.dataset.state = j.state;
       const actions = row2.querySelector("div");
       actions.replaceChildren();
+      if (j.state === "active") action("\u041F\u0430\u0443\u0437\u0430", () => {
+        var _a, _b;
+        j.control.hold = true;
+        (_b = (_a = j.control).reconnect) == null ? void 0 : _b.call(_a);
+        j.msg = "\u0421\u0442\u0430\u0432\u0438\u043C \u043D\u0430 \u043F\u0430\u0443\u0437\u0443\u2026";
+        updateJobs();
+      });
+      if (j.state === "queued") action("\u041F\u0430\u0443\u0437\u0430", () => {
+        j.state = "paused";
+        j.msg = "\u041D\u0430 \u043F\u0430\u0443\u0437\u0435";
+        updateJobs();
+      });
       if (j.state === "active") action("\u041F\u0435\u0440\u0435\u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u044C", () => {
         var _a, _b;
         return (_b = (_a = j.control).reconnect) == null ? void 0 : _b.call(_a);
@@ -1843,7 +1874,7 @@
     const signal = j.ac.signal;
     j.control.pause = (reason) => new Promise((resolve) => {
       j.state = "paused";
-      j.msg = reason + " \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u043F\u0440\u0438\u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.";
+      j.msg = reason ? reason + " \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u043F\u0440\u0438\u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430." : "\u041D\u0430 \u043F\u0430\u0443\u0437\u0435";
       j.resume = () => {
         j.resume = null;
         resolve();
@@ -1896,13 +1927,18 @@
     }
     updateJobs();
   }
+  function sizeLabel(bytes) {
+    return bytes >= 1073741824 ? (bytes / 1073741824).toFixed(2) + " \u0413\u0411" : Math.ceil(bytes / 1048576) + " \u041C\u0411";
+  }
   function downloadPicker(x, getUnit) {
+    let probe;
     const toggle2 = body.querySelector("[data-act=download]");
     if (!toggle2) return;
     const panel = body.querySelector(".downloads");
     let revision = 0;
     const owner = task;
     function reset() {
+      probe == null ? void 0 : probe.abort();
       revision++;
       panel.hidden = true;
       panel.replaceChildren();
@@ -1927,6 +1963,8 @@
         const actions = panel.querySelector(".actions"), status = panel.querySelector("[role=status]");
         const tip = "\u0415\u0441\u043B\u0438 \u043E\u0442\u043A\u0440\u044B\u043B\u043E\u0441\u044C \u0432\u0438\u0434\u0435\u043E, \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439 \u043C\u0435\u043D\u044E \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430. \u041D\u0430 iPhone \u0432\u044B\u0431\u0435\u0440\u0438 \xAB\u041F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F\xBB \u2192 \xAB\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0432 \u0424\u0430\u0439\u043B\u044B\xBB \u2192 \xAB\u041D\u0430 iPhone\xBB.";
         if (!picker && !android) status.textContent = tip;
+        probe = new AbortController();
+        const check = probe, sizes = [];
         for (const f of files) {
           let url = f.urls.http;
           const name = filename(x.title, u, f);
@@ -1943,6 +1981,7 @@
           } else if (picker) link.onclick = async (e) => {
             var _a;
             e.preventDefault();
+            check.abort();
             const key = [x.id, u.id, f.quality, f.codec, f.h].join("/");
             if (jobs.some((j) => activeJob(j) && j.key === key)) {
               status.textContent = "\u0423\u0436\u0435 \u0432 \xAB\u041C\u043E\u0451 \u2192 \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB";
@@ -1969,7 +2008,16 @@
             }
           };
           actions.append(link);
+          sizes.push(async () => {
+            const size = await mp4Size(url, check.signal);
+            if (size && owner === task && rev === revision) link.append(" \xB7 " + sizeLabel(size));
+          });
         }
+        async function inspect() {
+          while (sizes.length && !check.signal.aborted && owner === task && rev === revision) await sizes.shift()();
+        }
+        inspect();
+        inspect();
         panel.scrollIntoView({ block: "nearest" });
       } catch {
         if (owner === task && rev === revision) panel.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0444\u0430\u0439\u043B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.";
