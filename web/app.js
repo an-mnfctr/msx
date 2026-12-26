@@ -401,6 +401,56 @@
     return objs(obj(x).items).map((v) => parse(v)).filter((v) => v.id > 0);
   }
 
+  // frame-web-src/download.js
+  function mp4Files(files) {
+    return files.filter((f) => {
+      try {
+        const url = new URL(f.urls.http);
+        return url.protocol === "https:" && !url.username && !url.password && !/\.(m3u8|mpd)(?:$|[?#])/i.test(url.href) && /\.mp4$/i.test(f.file || url.pathname);
+      } catch {
+        return false;
+      }
+    }).sort((a, b) => b.h - a.h);
+  }
+  function filename(title, u, f) {
+    const clean = (s) => String(s).replace(/[^\p{L}\p{N} ._()-]/gu, " ").trim().slice(0, 55);
+    const part = u.snumber ? "S" + u.snumber + "E" + u.number : "\u0427\u0430\u0441\u0442\u044C " + u.number;
+    return [clean(title) || "Frame", part, clean(f.quality || f.h + "p"), clean(f.codec || "")].filter(Boolean).join(" - ") + ".mp4";
+  }
+  async function writeMP4(url, handle, signal, progress) {
+    const r = await fetch(url, { signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
+    if (r.status !== 200 || !r.body || !r.url.startsWith("https:")) throw Error();
+    const total = Number(r.headers.get("content-length")) || 0;
+    const reader = r.body.getReader();
+    let file, bytes = 0, header = new Uint8Array(12), verified = false;
+    try {
+      file = await handle.createWritable();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!verified) {
+          header.set(value.subarray(0, 12 - bytes), bytes);
+          if (bytes + value.length >= 12) {
+            if (String.fromCharCode(...header.slice(4, 8)) !== "ftyp") throw Error();
+            verified = true;
+          }
+        }
+        await file.write(value);
+        bytes += value.length;
+        progress(bytes, total);
+      }
+      if (!verified || signal.aborted || total && bytes !== total) throw Error();
+      await file.close();
+    } catch (e) {
+      await (file == null ? void 0 : file.abort().catch(() => {
+      }));
+      throw e;
+    } finally {
+      await reader.cancel().catch(() => {
+      });
+    }
+  }
+
   // frame-web-src/main.js
   var db = [
     ["severance1", "\u0420\u0430\u0437\u0434\u0435\u043B\u0435\u043D\u0438\u0435", "2022", "\u0422\u0440\u0438\u043B\u043B\u0435\u0440", "\u041C\u0430\u0440\u043A \u0441\u043E\u0433\u043B\u0430\u0448\u0430\u0435\u0442\u0441\u044F \u0440\u0430\u0437\u0434\u0435\u043B\u0438\u0442\u044C \u0441\u0432\u043E\u0438 \u0432\u043E\u0441\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u043E \u0440\u0430\u0431\u043E\u0442\u0435 \u0438 \u043B\u0438\u0447\u043D\u043E\u0439 \u0436\u0438\u0437\u043D\u0438. \u041D\u043E \u043E\u0434\u043D\u0430\u0436\u0434\u044B \u0434\u0432\u0430 \u0435\u0433\u043E \u043C\u0438\u0440\u0430 \u043D\u0430\u0447\u0438\u043D\u0430\u044E\u0442 \u043F\u0435\u0440\u0435\u0441\u0435\u043A\u0430\u0442\u044C\u0441\u044F.", "\u0421\u0435\u0437\u043E\u043D 2 \xB7 \u0421\u0435\u0440\u0438\u044F 3", 38],
@@ -531,7 +581,7 @@
       saving = false;
     }
   }
-  var tools = () => `<div class="tools">${btn("file", "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0432\u0438\u0434\u0435\u043E \u0441 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430")}${/Android/i.test(navigator.userAgent) ? "" : '<a href="offline/">\u041E\u0444\u043B\u0430\u0439\u043D \u043D\u0430 iPhone</a>'}</div>`;
+  var tools = () => `<div class="tools">${btn("file", "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0432\u0438\u0434\u0435\u043E \u0441 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430")}${location.hostname === "appassets.androidplatform.net" ? "" : '<a href="offline/">\u041E\u0444\u043B\u0430\u0439\u043D-\u043F\u043B\u0435\u0435\u0440</a>'}</div>`;
   var searchRun = 0;
   async function search() {
     const n = ++searchRun, t = $("#results");
@@ -668,10 +718,12 @@
       const seasonSelect = seasons.length ? `<select aria-label="\u0421\u0435\u0437\u043E\u043D">${seasons.map((s) => `<option value="${s}" ${units[selected].snumber === s ? "selected" : ""}>\u0421\u0435\u0437\u043E\u043D ${s}</option>`).join("")}</select>` : "";
       const picker = units.length > 1 || seasons.length ? `<div class="picker">${seasonSelect}<select aria-label="\u0421\u0435\u0440\u0438\u044F"></select></div>` : "";
       const brief = [x.type === "serial" ? "\u0421\u0435\u0440\u0438\u0430\u043B" : "\u0424\u0438\u043B\u044C\u043C", x.year, x.genre].filter(Boolean).join(" \xB7 ");
-      body.innerHTML = `${x.img ? '<img class="cover" alt="" src="' + esc(x.img) + '">' : ""}<div class="box description"><h2>${esc(x.title)}</h2><small>${esc(brief)}</small><div class="ratings">${ratings}</div>${picker}<div class="actions">${btn("go", live ? "\u25B6 \u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C" : "\u0412\u043E\u0439\u0442\u0438 \u0434\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430", "primary")}${saveButton(x)}</div><h3>\u0421\u044E\u0436\u0435\u0442</h3><p>${esc(plot || x.plot || "\u041E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043F\u043E\u043A\u0430 \u043E\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442.")}</p><div class="facts">${info}</div></div>`;
+      body.innerHTML = `${x.img ? '<img class="cover" alt="" src="' + esc(x.img) + '">' : ""}<div class="box description"><h2>${esc(x.title)}</h2><small>${esc(brief)}</small><div class="ratings">${ratings}</div>${picker}<div class="actions">${btn("go", live ? "\u25B6 \u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C" : "\u0412\u043E\u0439\u0442\u0438 \u0434\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430", "primary")}${saveButton(x)}${live && units.length ? btn("download", "\u2193 \u0421\u043A\u0430\u0447\u0430\u0442\u044C") : ""}</div><div class="downloads" hidden></div><h3>\u0421\u044E\u0436\u0435\u0442</h3><p>${esc(plot || x.plot || "\u041E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043F\u043E\u043A\u0430 \u043E\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442.")}</p><div class="facts">${info}</div></div>`;
       const b = $("[data-act=go]"), season = $('[aria-label="\u0421\u0435\u0437\u043E\u043D"]'), episode = $('[aria-label="\u0421\u0435\u0440\u0438\u044F"]');
+      const resetDownloads = downloadPicker(x, () => units[selected]);
       const update = () => {
         var _a2;
+        resetDownloads == null ? void 0 : resetDownloads();
         if (live) b.textContent = ((_a2 = units[selected]) == null ? void 0 : _a2.watching.time) > 0 && units[selected].watching.status !== 1 ? "\u25B6 \u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C" : "\u25B6 \u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C";
       };
       if (episode) {
@@ -844,5 +896,94 @@
       el.querySelectorAll("[data-slide]").forEach((b) => b.onclick = () => display(+b.dataset.slide));
     }
     display(0);
+  }
+  function downloadPicker(x, getUnit) {
+    const toggle2 = body.querySelector("[data-act=download]");
+    if (!toggle2) return;
+    const panel = body.querySelector(".downloads");
+    let revision = 0, transfer;
+    const owner = task;
+    function reset() {
+      revision++;
+      panel.hidden = true;
+      panel.replaceChildren();
+      toggle2.setAttribute("aria-expanded", "false");
+    }
+    function busy(state) {
+      body.querySelectorAll("select,button:not([data-act=cancel])").forEach((el) => el.disabled = state);
+    }
+    stop = () => transfer == null ? void 0 : transfer.abort();
+    toggle2.onclick = async () => {
+      if (!panel.hidden) return reset();
+      const u = getUnit(), rev = ++revision;
+      toggle2.setAttribute("aria-expanded", "true");
+      panel.hidden = false;
+      panel.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B\u2026";
+      try {
+        const files = mp4Files(parseMediaLinks(await api.get("/items/media-links", { mid: u.id })).files);
+        if (owner !== task || rev !== revision) return;
+        if (!files.length) {
+          panel.textContent = "\u041F\u0440\u044F\u043C\u043E\u0433\u043E MP4 \u0434\u043B\u044F \u044D\u0442\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438 \u043D\u0435\u0442. \u0414\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u043D\u043B\u0430\u0439\u043D-\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440.";
+          return;
+        }
+        const android = location.hostname === "appassets.androidplatform.net";
+        const picker = !android && typeof window.showSaveFilePicker === "function";
+        panel.innerHTML = '<strong>\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C MP4</strong><p>\u0412 \u0444\u0430\u0439\u043B\u0435 \u043E\u0441\u0442\u0430\u043D\u0443\u0442\u0441\u044F \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0435 \u0437\u0432\u0443\u043A\u043E\u0432\u044B\u0435 \u0434\u043E\u0440\u043E\u0436\u043A\u0438. \u041F\u0435\u0440\u0435\u0434 \u043F\u043E\u0435\u0437\u0434\u043A\u043E\u0439 \u043F\u0440\u043E\u0432\u0435\u0440\u044C \u043E\u0437\u0432\u0443\u0447\u043A\u0443.</p><div class="actions"></div><p role="status"></p>';
+        const actions = panel.querySelector(".actions"), status = panel.querySelector("[role=status]");
+        const tip = "\u0415\u0441\u043B\u0438 \u043E\u0442\u043A\u0440\u044B\u043B\u043E\u0441\u044C \u0432\u0438\u0434\u0435\u043E, \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439 \u043C\u0435\u043D\u044E \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430. \u041D\u0430 iPhone \u0432\u044B\u0431\u0435\u0440\u0438 \xAB\u041F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F\xBB \u2192 \xAB\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0432 \u0424\u0430\u0439\u043B\u044B\xBB \u2192 \xAB\u041D\u0430 iPhone\xBB.";
+        if (!picker && !android) status.textContent = tip;
+        for (const f of files) {
+          const url = f.urls.http, name = filename(x.title, u, f);
+          const link = document.createElement("a");
+          link.textContent = [f.quality || f.h + "p", f.codec].filter(Boolean).join(" \xB7 ");
+          link.href = url;
+          link.rel = "noopener noreferrer";
+          link.target = "_blank";
+          link.download = name;
+          if (android) {
+            link.removeAttribute("target");
+            link.removeAttribute("download");
+            link.href = "/save-video#" + encodeURIComponent(name) + "/" + encodeURIComponent(url);
+          } else if (picker) link.onclick = async (e) => {
+            e.preventDefault();
+            if (transfer) return;
+            const ac = transfer = new AbortController();
+            const cancel = document.createElement("button");
+            cancel.dataset.act = "cancel";
+            cancel.textContent = "\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C";
+            cancel.onclick = () => ac.abort();
+            busy(true);
+            actions.hidden = true;
+            panel.append(cancel);
+            try {
+              const handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "\u0412\u0438\u0434\u0435\u043E MP4", accept: { "video/mp4": [".mp4"] } }] });
+              status.textContent = "\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u2026 \u041D\u0435 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0439 \u043E\u043A\u043D\u043E.";
+              await writeMP4(url, handle, ac.signal, (bytes, total) => {
+                status.textContent = "\u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043E " + (bytes / 1048576).toFixed(1) + " \u041C\u0411" + (total ? " \xB7 " + Math.floor(100 * bytes / total) + "%" : "");
+              });
+              status.textContent = "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u043E \u0432 \xAB" + handle.name + "\xBB. \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0444\u0430\u0439\u043B \u043C\u043E\u0436\u043D\u043E \u0447\u0435\u0440\u0435\u0437 \xAB\u041C\u043E\u0451\xBB.";
+            } catch (err) {
+              if (ac.signal.aborted || err.name === "AbortError") status.textContent = "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u043E.";
+              else {
+                status.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u0444\u0430\u0439\u043B. " + tip;
+                const fallback = link.cloneNode(true);
+                fallback.textContent = "\u041E\u0442\u043A\u0440\u044B\u0442\u044C MP4";
+                status.append(" ", fallback);
+              }
+            } finally {
+              if (task === owner) busy(false);
+              cancel.remove();
+              actions.hidden = false;
+              transfer = null;
+            }
+          };
+          actions.append(link);
+        }
+        panel.scrollIntoView({ block: "nearest" });
+      } catch {
+        if (owner === task && rev === revision) panel.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0444\u0430\u0439\u043B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.";
+      }
+    };
+    return reset;
   }
 })();
