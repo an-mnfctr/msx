@@ -502,7 +502,7 @@
       else signal.addEventListener("abort", abort, { once: true });
     });
   }
-  async function writeMP4(url, handle, signal, progress, refresh, wait = delay2) {
+  async function writeMP4(url, handle, signal, progress, refresh, wait = delay2, blockSize = 32 * 1024 * 1024) {
     const file = await handle.createWritable();
     let bytes = 0, total = 0, tag = "", tail = new Uint8Array(), attempts = 0, verified = false;
     const header = new Uint8Array(12), windowSize = 65536;
@@ -515,21 +515,42 @@
         tail = next;
       }
     }
+    async function measure() {
+      const c = new AbortController(), cancel = () => c.abort();
+      const t = setTimeout(cancel, 7e3);
+      signal.addEventListener("abort", cancel, { once: true });
+      try {
+        const r = await fetch(url, { method: "HEAD", credentials: "omit", cache: "no-store", signal: c.signal, referrerPolicy: "no-referrer" });
+        const length = Number(r.headers.get("content-length"));
+        if (r.status === 200 && r.url.startsWith("https:") && Number.isSafeInteger(length) && length > 0 && !/text|json/i.test(r.headers.get("content-type") || "")) total = length;
+      } catch {
+      } finally {
+        clearTimeout(t);
+        signal.removeEventListener("abort", cancel);
+      }
+    }
+    let bounded = true;
     async function receive() {
       const connection = new AbortController();
       const abort = () => connection.abort();
       signal.addEventListener("abort", abort, { once: true });
       const offset = bytes - tail.length;
+      const end = bounded && total ? Math.min(total, bytes + blockSize) - 1 : null;
+      const headers = end !== null || offset ? { Range: "bytes=" + offset + "-" + (end ?? "") } : {};
       let reader, timer, phase = "network";
       const arm = () => {
         clearTimeout(timer);
-        timer = setTimeout(abort, 45e3);
+        timer = setTimeout(abort, 22e3);
       };
       try {
         signal.throwIfAborted();
         arm();
-        const r = await fetch(url, { headers: offset ? { Range: "bytes=" + offset + "-" } : {}, signal: connection.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
+        const r = await fetch(url, { headers, signal: connection.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
         clearTimeout(timer);
+        if (end !== null && [400, 416].includes(r.status)) {
+          bounded = false;
+          fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043E\u0442\u043A\u043B\u043E\u043D\u0438\u043B \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D.", true);
+        }
         if (![200, 206].includes(r.status)) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u0432\u0438\u0434\u0435\u043E \u0432\u0435\u0440\u043D\u0443\u043B HTTP " + r.status + ".", [401, 403, 408, 410, 429].includes(r.status) || r.status >= 500);
         if (!r.body || !r.url.startsWith("https:")) fail("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D \u0437\u0430\u0449\u0438\u0449\u0451\u043D\u043D\u044B\u0439 \u0432\u0438\u0434\u0435\u043E\u043F\u043E\u0442\u043E\u043A.");
         if (/text\/html|json|mpegurl/i.test(r.headers.get("content-type") || "")) fail("\u0412\u043C\u0435\u0441\u0442\u043E MP4 \u0441\u0435\u0440\u0432\u0435\u0440 \u0432\u0435\u0440\u043D\u0443\u043B \u0434\u0440\u0443\u0433\u043E\u0439 \u0444\u043E\u0440\u043C\u0430\u0442.");
@@ -538,7 +559,10 @@
         const len = Number(r.headers.get("content-length")) || 0;
         const start2 = r.status === 206 ? offset : 0;
         if (r.status === 206 && range && (!parsed || +parsed[1] !== start2 || +parsed[2] < start2 || len && +parsed[2] + 1 - start2 !== len)) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u043D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D \u0444\u0430\u0439\u043B\u0430.");
-        const size = parsed ? +parsed[3] : len ? len + start2 : 0;
+        const partial = r.status === 206 && end !== null;
+        const size = parsed ? +parsed[3] : partial ? total : len ? len + start2 : 0;
+        if (partial && len && len > total - start2) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u043B\u0438\u0448\u043D\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435.");
+        const expected = parsed ? +parsed[2] + 1 : partial ? end + 1 : size;
         const etag = r.headers.get("etag");
         if (total && size && size !== total || etag && tag && etag !== tag) fail("\u0412\u0435\u0440\u0441\u0438\u044F \u0444\u0430\u0439\u043B\u0430 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0430\u0441\u044C. \u0412\u044B\u0431\u0435\u0440\u0438 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u0437\u0430\u043D\u043E\u0432\u043E.");
         total = total || size;
@@ -547,6 +571,7 @@
         let cursor = start2;
         const resume = bytes;
         if (resume && start2 === 0) progress(bytes, total, "\u0421\u0432\u0435\u0440\u044F\u0435\u043C \u0443\u0436\u0435 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043D\u0443\u044E \u0447\u0430\u0441\u0442\u044C\u2026");
+        if (resume && start2 > 0) progress(bytes, total, "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u043C \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443");
         reader = r.body.getReader();
         for (; ; ) {
           arm();
@@ -579,7 +604,7 @@
           progress(bytes, total, "");
           phase = "network";
         }
-        if (!verified || bytes === resume || total && bytes < total) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0435\u0440\u0432\u0430\u043B \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443.", true);
+        if (!verified || bytes === resume || expected && bytes < expected) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u043F\u0440\u0435\u0440\u0432\u0430\u043B \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443.", true);
       } catch (e) {
         if (signal.aborted || e.reason || phase === "disk") throw e;
         fail(bytes ? "\u0421\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u0435 \u0441 \u0432\u0438\u0434\u0435\u043E\u0441\u0435\u0440\u0432\u0435\u0440\u043E\u043C \u043F\u0440\u0435\u0440\u0432\u0430\u043B\u043E\u0441\u044C." : "\u0411\u0440\u0430\u0443\u0437\u0435\u0440 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B \u0444\u0430\u0439\u043B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u0435\u0442\u044C \u0438\u043B\u0438 \u043E\u0442\u043A\u0440\u043E\u0439 \u043F\u0440\u044F\u043C\u0443\u044E \u0441\u0441\u044B\u043B\u043A\u0443.", true);
@@ -592,23 +617,31 @@
       }
     }
     try {
+      signal.throwIfAborted();
+      progress(0, 0, "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0440\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430");
+      await measure();
       for (; ; ) {
         const before = bytes;
         try {
           await receive();
-          break;
+          if (!total || bytes === total) break;
+          attempts = 0;
+          progress(bytes, total, "\u0417\u0430\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0435\u043C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0443\u044E \u0447\u0430\u0441\u0442\u044C");
         } catch (e) {
           if (signal.aborted || !e.retry) throw e;
           if (bytes - before >= 1048576) attempts = 0;
           if (++attempts > 5) throw e;
-          progress(bytes, total, "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u043C \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u0435 \xB7 " + attempts + "/5");
+          if (attempts === 3) bounded = false;
+          progress(bytes, total, e.reason + " \u041F\u043E\u0432\u0442\u043E\u0440 " + attempts + "/5");
           await wait(1e3 * 2 ** (attempts - 1), signal);
-          if (refresh && (attempts === 2 || /HTTP (401|403|410)/.test(e.reason))) {
+          if (refresh && (attempts === 1 || attempts === 4 || /HTTP (401|403|410)/.test(e.reason))) {
+            progress(bytes, total, "\u041E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u043C \u0441\u0441\u044B\u043B\u043A\u0443 \xB7 " + attempts + "/5");
             try {
               url = await refresh() || url;
             } catch {
             }
           }
+          progress(bytes, total, "\u0416\u0434\u0451\u043C \u043E\u0442\u0432\u0435\u0442 \u0441\u0435\u0440\u0432\u0435\u0440\u0430 \xB7 " + attempts + "/5");
         }
       }
       signal.throwIfAborted();
