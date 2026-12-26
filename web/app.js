@@ -562,6 +562,9 @@
       };
     } };
   }
+  var addBatch = (records) => tx((v) => {
+    for (const r of records) v.add(r);
+  }, true);
 
   // frame-web-src/download.js
   async function mp4Size(url, signal) {
@@ -822,6 +825,270 @@
     } finally {
       discard();
     }
+  }
+  async function inspectSize(url, signal) {
+    var _a, _b;
+    const size = await mp4Size(url, signal);
+    if (size || signal.aborted) return size;
+    const c = new AbortController(), cancel = () => c.abort();
+    const timer = setTimeout(cancel, 7e3);
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      const r = await fetch(url, { headers: { Range: "bytes=0-0" }, credentials: "omit", cache: "no-store", signal: c.signal, referrerPolicy: "no-referrer" });
+      if (!r.url.startsWith("https:") || /text|json|mpegurl/i.test(r.headers.get("content-type") || "")) return;
+      const n = Number(r.status === 206 ? (_b = (_a = r.headers.get("content-range")) == null ? void 0 : _a.match(/^bytes 0-0\/(\d+)$/i)) == null ? void 0 : _b[1] : r.status === 200 ? r.headers.get("content-length") : 0);
+      if (Number.isSafeInteger(n) && n > 0) return n;
+    } catch {
+    } finally {
+      cancel();
+      clearTimeout(timer);
+      signal.removeEventListener("abort", cancel);
+    }
+  }
+
+  // frame-web-src/season.js
+  var format = (f) => [f.quality || f.h + "p", f.codec.toUpperCase()].filter(Boolean).join(" \xB7 ");
+  var amount = (n) => n >= 1073741824 ? (n / 1073741824).toFixed(2) + " \u0413\u0411" : (n / 1048576).toFixed(1) + " \u041C\u0411";
+  function choices(host, items2, value, select) {
+    host.replaceChildren();
+    for (const [key, label] of items2) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.setAttribute("aria-pressed", String(key === value));
+      button.onclick = () => select(key);
+      host.append(button);
+    }
+  }
+  function seasonPanel(el, { episodes, current, files, fetchFiles, signal, x, voiceKey: voiceKey2, voiceLabel, preferred, enqueue, existing, valid: valid2 }) {
+    var _a;
+    el.className = "batch";
+    el.innerHTML = '<div class="batchHead"><strong></strong><button>\u0412\u0435\u0441\u044C \u0441\u0435\u0437\u043E\u043D</button></div><div class="batchList"></div><div class="batchOptions"><div>\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E<div class="batchQuality"></div></div><div>\u041E\u0437\u0432\u0443\u0447\u043A\u0430<div class="batchAudio"></div></div></div><p>\u0412\u0441\u0435 \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0435 \u0434\u043E\u0440\u043E\u0436\u043A\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F. \u0412\u044B\u0431\u0440\u0430\u043D\u043D\u0430\u044F \u0431\u0443\u0434\u0435\u0442 \u043F\u0435\u0440\u0432\u043E\u0439 \u0432 \u043E\u0444\u043B\u0430\u0439\u043D-\u043F\u043B\u0435\u0435\u0440\u0435 Frame.</p><div class="batchFoot"><div><strong></strong><small role="status"></small></div><button class="primary" disabled>\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame</button></div>';
+    const find = (s) => el.querySelector(s);
+    find(".batchHead strong").textContent = "\u0421\u0435\u0437\u043E\u043D " + current.snumber + " \xB7 \u0412\u044B\u0431\u043E\u0440 \u0441\u0435\u0440\u0438\u0439";
+    const all = find(".batchHead button"), start2 = find(".batchFoot button"), note = find(".batchFoot small"), sum = find(".batchFoot strong");
+    const selected = /* @__PURE__ */ new Set([current]), cache = /* @__PURE__ */ new Map([[current, files]]), sizes = /* @__PURE__ */ new Map(), rows = /* @__PURE__ */ new Map();
+    let quality = "", voice = preferred, request2, busy = false;
+    for (const u of episodes) {
+      const label = document.createElement("label");
+      label.innerHTML = '<input type="checkbox"><span></span><small></small>';
+      label.querySelector("span").textContent = u.number + ". " + (((_a = u.title) == null ? void 0 : _a.split(" / ")[0]) || "\u0421\u0435\u0440\u0438\u044F " + u.number);
+      const input = label.querySelector("input");
+      input.onchange = () => {
+        if (input.checked) selected.add(u);
+        else selected.delete(u);
+        update();
+      };
+      rows.set(u, label);
+      find(".batchList").append(label);
+    }
+    all.onclick = () => {
+      if (selected.size === episodes.length) selected.clear();
+      else episodes.forEach((u) => selected.add(u));
+      update();
+    };
+    signal.addEventListener("abort", () => request2 == null ? void 0 : request2.abort(), { once: true });
+    async function update() {
+      var _a2, _b;
+      if (busy) return;
+      request2 == null ? void 0 : request2.abort();
+      const controller2 = request2 = new AbortController();
+      const stale = () => controller2.signal.aborted || signal.aborted || !valid2();
+      const units = episodes.filter((u) => selected.has(u));
+      const q = find(".batchQuality"), a = find(".batchAudio");
+      start2.disabled = true;
+      start2.onclick = null;
+      start2.textContent = "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame";
+      for (const [u, row2] of rows) {
+        row2.querySelector("input").checked = selected.has(u);
+        row2.querySelector("small").textContent = "";
+      }
+      all.textContent = units.length === episodes.length ? "\u0421\u043D\u044F\u0442\u044C \u0432\u044B\u0431\u043E\u0440" : "\u0412\u0435\u0441\u044C \u0441\u0435\u0437\u043E\u043D";
+      sum.textContent = "\u0412\u044B\u0431\u0440\u0430\u043D\u043E " + units.length + " \u0438\u0437 " + episodes.length;
+      q.replaceChildren();
+      a.replaceChildren();
+      note.textContent = units.length ? "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E\u0441\u0442\u044C\u2026" : "\u0412\u044B\u0431\u0435\u0440\u0438 \u0441\u0435\u0440\u0438\u0438";
+      if (!units.length) return;
+      const pool = async (list3, fn) => {
+        let i = 0;
+        async function worker() {
+          while (!stale() && i < list3.length) await fn(list3[i++]);
+        }
+        await Promise.all([worker(), worker(), worker()]);
+      };
+      try {
+        await pool(units.filter((u) => !cache.has(u)), async (u) => {
+          const options = await fetchFiles(u, controller2.signal);
+          if (!stale()) cache.set(u, options);
+        });
+        if (stale()) return;
+        const missing = units.filter((u) => !cache.get(u).length);
+        if (missing.length) {
+          for (const u of missing) rows.get(u).querySelector("small").textContent = "\u041D\u0435\u0442 MP4";
+          note.textContent = "\u0421\u043D\u0438\u043C\u0438 \u0432\u044B\u0431\u043E\u0440 \u0441 \u0441\u0435\u0440\u0438\u0439 \u0431\u0435\u0437 MP4";
+          return;
+        }
+        const common = [...new Set(cache.get(units[0]).map(format))].filter((k) => units.every((u) => cache.get(u).some((f) => format(f) === k)));
+        if (!common.includes(quality)) quality = common.find((k) => /^1080/.test(k)) || common[0];
+        if (!quality) {
+          note.textContent = "\u041D\u0435\u0442 \u043E\u0431\u0449\u0435\u0433\u043E \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u0430. \u0420\u0430\u0437\u0434\u0435\u043B\u0438 \u0441\u0435\u0440\u0438\u0438 \u043D\u0430 \u0433\u0440\u0443\u043F\u043F\u044B.";
+          return;
+        }
+        choices(q, common.map((k) => [k, k]), quality, (k) => {
+          quality = k;
+          update();
+        });
+        const tracks = units[0].audios.filter((t) => units.every((u) => u.audios.some((v) => voiceKey2(v) === voiceKey2(t))));
+        const audio = new Map(tracks.map((t, i) => [voiceKey2(t), voiceLabel(t, i)]));
+        if (!audio.has(voice)) voice = voice && voice !== "default" ? "" : voice;
+        if (!voice && preferred && audio.has(preferred)) voice = preferred;
+        audio.set("default", "\u041A\u0430\u043A \u0432 \u0444\u0430\u0439\u043B\u0435");
+        if (!voice && !preferred) voice = "default";
+        choices(a, audio, voice, (k) => {
+          voice = k;
+          update();
+        });
+        const plan = units.map((u) => {
+          const f = cache.get(u).find((f2) => format(f2) === quality);
+          const key = [x.id, u.id, f.quality, f.codec, f.h].join("/");
+          const record = { key, name: filename(x.title, u, f), mid: u.id, quality: f.quality, codec: f.codec, h: f.h, w: f.w, created: Date.now(), bytes: 0, total: 0, done: false };
+          if (voice && voice !== "default") {
+            record.audio = { index: u.audios.findIndex((t) => voiceKey2(t) === voice), count: u.audios.length, label: audio.get(voice) };
+          }
+          return { u, f, record, url: f.urls.http };
+        });
+        const known = await existing();
+        if (stale()) return;
+        const pending = plan.filter(({ u, record }) => {
+          if (!known.has(record.key)) return true;
+          rows.get(u).querySelector("small").textContent = "\u0423\u0436\u0435 \u0432 \xAB\u041C\u043E\u0451\xBB";
+          return false;
+        });
+        if (!pending.length) {
+          note.textContent = "\u0412\u0441\u0435 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u044B\u0435 \u0441\u0435\u0440\u0438\u0438 \u0443\u0436\u0435 \u0432 \xAB\u041C\u043E\u0451\xBB";
+          return;
+        }
+        note.textContent = "\u0421\u0447\u0438\u0442\u0430\u0435\u043C \u0440\u0430\u0437\u043C\u0435\u0440\u2026";
+        await pool(pending, async ({ u, f, record, url }) => {
+          const size = sizes.get(f) || await inspectSize(url, controller2.signal);
+          if (stale()) return;
+          if (size) sizes.set(f, size);
+          record.total = size || 0;
+          rows.get(u).querySelector("small").textContent = size ? amount(size) : "\u0420\u0430\u0437\u043C\u0435\u0440 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D";
+        });
+        if (stale()) return;
+        const total = pending.reduce((n, p) => n + p.record.total, 0);
+        const unknown = pending.filter((p) => !p.record.total).length;
+        sum.textContent = "\u041A \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0435 \xB7 " + pending.length + " \u0438\u0437 " + episodes.length + " \xB7 " + (unknown ? total ? "\u043E\u0442 " + amount(total) : "\u0440\u0430\u0437\u043C\u0435\u0440 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D" : amount(total));
+        if (!voice) {
+          note.textContent = "\u041E\u0437\u0432\u0443\u0447\u043A\u0430 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u043D\u0435 \u0434\u043B\u044F \u0432\u0441\u0435\u0445 \u0441\u0435\u0440\u0438\u0439. \u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u0443\u044E.";
+          return;
+        }
+        const estimate = await ((_b = (_a2 = navigator.storage) == null ? void 0 : _a2.estimate) == null ? void 0 : _b.call(_a2).catch(() => null));
+        if (stale()) return;
+        const free = (estimate == null ? void 0 : estimate.quota) - (estimate == null ? void 0 : estimate.usage);
+        if (free < total) {
+          note.textContent = "\u041C\u0430\u043B\u043E \u043C\u0435\u0441\u0442\u0430 \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435. \u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E " + amount(Math.max(0, free));
+          return;
+        }
+        note.textContent = unknown ? "\u041D\u0435\u0442 \u0440\u0430\u0437\u043C\u0435\u0440\u0430 \u0434\u043B\u044F " + unknown + " \u0441\u0435\u0440\u0438\u0439. \u0418\u0442\u043E\u0433 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u0435\u043D." : "\u041C\u043E\u0451 \u2192 \u041E\u0444\u043B\u0430\u0439\u043D-\u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430" + (known.size && units.length > pending.length ? " \xB7 \u041F\u043E\u0432\u0442\u043E\u0440\u044B \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u044B" : "");
+        start2.textContent = unknown ? "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0431\u0435\u0437 \u0440\u0430\u0437\u043C\u0435\u0440\u0430" : "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0432 Frame";
+        start2.disabled = false;
+        start2.onclick = async () => {
+          if (stale() || busy) return;
+          busy = true;
+          el.querySelectorAll("button,input").forEach((b) => b.disabled = true);
+          try {
+            await enqueue(pending);
+            note.textContent = "\u041E\u0447\u0435\u0440\u0435\u0434\u044C \u0438 \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441 \u0432 \xAB\u041C\u043E\u0451\xBB";
+            start2.textContent = "\u0414\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u043E \u2713";
+          } catch {
+            busy = false;
+            el.querySelectorAll("button,input").forEach((b) => b.disabled = false);
+            note.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043C\u0435\u0441\u0442\u043E \u0438 \u043E\u0447\u0435\u0440\u0435\u0434\u044C \u0432 \xAB\u041C\u043E\u0451\xBB.";
+          }
+        };
+      } catch {
+        if (stale()) return;
+        note.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0441\u0435\u0440\u0438\u0438.";
+        start2.disabled = false;
+        start2.textContent = "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C";
+        start2.onclick = update;
+      }
+    }
+    update();
+  }
+
+  // frame-web-src/trackorder.js
+  async function preferTrack(file, index, count) {
+    const check = (ok) => {
+      if (!ok) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u043F\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u043E\u0437\u0432\u0443\u0447\u043A\u0438 \u0441 \u0434\u043E\u0440\u043E\u0436\u043A\u0430\u043C\u0438 MP4.");
+    };
+    check(Number.isSafeInteger(file.size) && Number.isInteger(index) && Number.isInteger(count) && index >= 0 && index < count);
+    let budget = 4096;
+    const read = async (start2, end) => {
+      const data = await file.slice(start2, end).arrayBuffer();
+      check(data.byteLength === end - start2);
+      return new DataView(data);
+    };
+    const code = (v, i) => String.fromCharCode(v.getUint8(i), v.getUint8(i + 1), v.getUint8(i + 2), v.getUint8(i + 3));
+    async function children({ body: body2, end }, root = false) {
+      const boxes2 = [];
+      for (let start2 = body2; start2 < end; ) {
+        check(--budget >= 0 && start2 + 8 <= end);
+        const header = await read(start2, Math.min(end, start2 + 16));
+        let size = header.getUint32(0), length = 8;
+        if (size === 1) {
+          check(header.byteLength === 16);
+          size = header.getUint32(8) * 4294967296 + header.getUint32(12);
+          length = 16;
+        } else if (!size) {
+          check(root);
+          size = end - start2;
+        }
+        check(Number.isSafeInteger(size) && size >= length && size <= end - start2);
+        boxes2.push({ start: start2, body: start2 + length, end: start2 + size, type: code(header, 4) });
+        start2 += size;
+      }
+      return boxes2;
+    }
+    function one(boxes2, type) {
+      const found = boxes2.filter((b) => b.type === type);
+      check(found.length === 1);
+      return found[0];
+    }
+    const moov = one(await children({ body: 0, end: file.size }, true), "moov");
+    const boxes = await children(moov);
+    const audio = [];
+    for (const trak of boxes.filter((b) => b.type === "trak")) {
+      const parts = await children(trak);
+      const handler = one(await children(one(parts, "mdia")), "hdlr");
+      check(handler.body + 12 <= handler.end);
+      if (code(await read(handler.body + 8, handler.body + 12), 0) !== "soun") continue;
+      const head = one(parts, "tkhd");
+      check(head.body + 4 <= head.end);
+      const flags = await read(head.body, head.body + 4);
+      check(flags.getUint8(0) <= 1);
+      audio.push({ trak, at: head.body + 3, flags: flags.getUint8(3) });
+    }
+    check(audio.length === count);
+    const ordered = [audio[index], ...audio.filter((_, i) => i !== index)];
+    const output = [];
+    let cursor = 0;
+    for (let i = 0; i < audio.length; i++) {
+      const slot = audio[i].trak;
+      const { trak, at, flags } = ordered[i];
+      output.push(
+        file.slice(cursor, slot.start),
+        file.slice(trak.start, at),
+        Uint8Array.of(flags & 254 | (i === 0 ? 1 : 0)),
+        file.slice(at + 1, trak.end)
+      );
+      cursor = slot.end;
+    }
+    output.push(file.slice(cursor));
+    const result = new File(output, file.name, { type: file.type || "video/mp4", lastModified: file.lastModified });
+    check(result.size === file.size);
+    return result;
   }
 
   // frame-web-src/main.js
@@ -1282,7 +1549,7 @@
       const brief = [x.type === "tvshow" ? "\u0428\u043E\u0443" : serial ? "\u0421\u0435\u0440\u0438\u0430\u043B" : "\u0424\u0438\u043B\u044C\u043C", x.year, x.genre].filter(Boolean).join(" \xB7 ");
       body.innerHTML = `${x.img ? '<img class="cover" alt="" src="' + esc(x.img) + '">' : ""}<div class="box description"><h2>${esc(x.title)}</h2><small>${esc(brief)}</small><div class="ratings">${ratings}</div><div class="actions">${btn("go", live ? "\u25B6 \u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C" : "\u0412\u043E\u0439\u0442\u0438 \u0434\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430", "primary")}<button id="voices" hidden aria-controls="voiceList" aria-expanded="false"></button>${saveButton(x)}${live && units.length ? btn("download", "\u2193 \u0421\u043A\u0430\u0447\u0430\u0442\u044C") : ""}</div><div id="voiceList" hidden></div><div class="downloads" hidden></div>${picker}<h3>\u0421\u044E\u0436\u0435\u0442</h3><p>${esc(plot || x.plot || "\u041E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043F\u043E\u043A\u0430 \u043E\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442.")}</p><div class="facts">${info}</div></div>`;
       const b = $("[data-act=go]"), voices = $("#voices"), list3 = $("#voiceList"), rail = $(".episodes");
-      const resetDownloads = downloadPicker(x, () => units[selected]);
+      const resetDownloads = downloadPicker(x, () => units[selected], serial ? units : [], () => active, (a, i) => titleOf(a, i));
       let pref = voicePref(id), active;
       const titleOf = (a, i) => [a.authorTitle || a.typeTitle || (!a.lang ? "\u0414\u043E\u0440\u043E\u0436\u043A\u0430 " + (i + 1) : ""), audioLang(a.lang), a.codec, a.channels ? a.channels + " \u043A\u0430\u043D." : ""].filter(Boolean).join(" \xB7 ");
       voices.onclick = () => toggleVoices(list3.hidden);
@@ -2070,7 +2337,7 @@
   function sizeLabel(bytes) {
     return bytes >= 1073741824 ? (bytes / 1073741824).toFixed(2) + " \u0413\u0411" : Math.ceil(bytes / 1048576) + " \u041C\u0411";
   }
-  function downloadPicker(x, getUnit) {
+  function downloadPicker(x, getUnit, serialUnits, currentAudio, voiceLabel) {
     let probe;
     const toggle2 = body.querySelector("[data-act=download]");
     if (!toggle2) return;
@@ -2093,7 +2360,7 @@
       try {
         const files = mp4Files(parseMediaLinks(await api.get("/items/media-links", { mid: u.id })).files);
         if (owner !== task || rev !== revision) return;
-        if (!files.length) {
+        if (!files.length && !serialUnits.length) {
           panel.textContent = "\u041F\u0440\u044F\u043C\u043E\u0433\u043E MP4 \u0434\u043B\u044F \u044D\u0442\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438 \u043D\u0435\u0442. \u0414\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u043D\u043B\u0430\u0439\u043D-\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440.";
           return;
         }
@@ -2111,6 +2378,32 @@
         if (!picker && !android) status.textContent = tip;
         probe = new AbortController();
         const check = probe, sizes = [];
+        if (local && serialUnits.length) {
+          const episodes = serialUnits.filter((v) => v.snumber === u.snumber);
+          seasonPanel(local, {
+            episodes,
+            current: u,
+            files,
+            signal: check.signal,
+            x,
+            voiceKey,
+            voiceLabel,
+            preferred: currentAudio() ? voiceKey(currentAudio()) : "",
+            fetchFiles: async (v, signal) => mp4Files(parseMediaLinks(await api.get("/items/media-links", { mid: v.id }, { signal })).files),
+            valid: () => owner === task && rev === revision,
+            existing: async () => new Set((await list()).map((r) => r.key)),
+            enqueue: async (plan) => {
+              var _a, _b;
+              await loaded;
+              await addBatch(plan.map((p) => p.record));
+              (_b = (_a = navigator.storage) == null ? void 0 : _a.persist) == null ? void 0 : _b.call(_a).catch(() => {
+              });
+              for (const entry of plan) queueLocal(entry.record, entry.url);
+              pump();
+            }
+          });
+          panel.querySelector(":scope > strong").textContent = "\u041E\u0442\u0434\u0435\u043B\u044C\u043D\u044B\u0439 MP4 \xB7 \u0441\u0435\u0440\u0438\u044F " + u.number;
+        }
         for (const f of files) {
           let url = f.urls.http;
           const name = filename(x.title, u, f);
@@ -2127,7 +2420,7 @@
           } else if (picker) link.onclick = async (e) => {
             var _a;
             e.preventDefault();
-            check.abort();
+            if (!serialUnits.length) check.abort();
             const key = [x.id, u.id, f.quality, f.codec, f.h].join("/");
             if (jobs.some((j) => activeJob(j) && j.key === key)) {
               status.textContent = "\u0423\u0436\u0435 \u0432 \xAB\u041C\u043E\u0451 \u2192 \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB";
@@ -2154,7 +2447,7 @@
             }
           };
           let save;
-          if (local) {
+          if (local && !serialUnits.length) {
             save = document.createElement("button");
             save.textContent = link.textContent;
             save.onclick = async () => {
@@ -2178,7 +2471,7 @@
             local.querySelector(".actions").append(save);
           }
           actions.append(link);
-          sizes.push(async () => {
+          if (!local || !serialUnits.length) sizes.push(async () => {
             const size = await mp4Size(url, check.signal);
             if (size && owner === task && rev === revision) {
               link.append(" \xB7 " + sizeLabel(size));
@@ -2248,6 +2541,7 @@
     drawShelf();
   }
   function drawShelf() {
+    var _a;
     const host = $("#copies");
     if (!host) return;
     host.replaceChildren();
@@ -2257,13 +2551,20 @@
       const row2 = document.createElement("article");
       row2.innerHTML = "<strong></strong><small></small><div><button>\u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C</button><button>\u0423\u0434\u0430\u043B\u0438\u0442\u044C</button></div>";
       row2.querySelector("strong").textContent = r.name;
-      row2.querySelector("small").textContent = sizeLabel(r.bytes);
+      row2.querySelector("small").textContent = [sizeLabel(r.bytes), (_a = r.audio) == null ? void 0 : _a.label].filter(Boolean).join(" \xB7 ");
       const [watch, del] = row2.querySelectorAll("button");
       const k = "frame.offline.position." + r.key;
       if (+localStorage.getItem(k) > 0) watch.textContent = "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440";
       watch.onclick = async () => {
         try {
-          const file = await video(r);
+          let file = await video(r);
+          if (r.audio) {
+            try {
+              file = await preferTrack(file, r.audio.index, r.audio.count);
+            } catch {
+              if (!confirm("\u0421\u043E\u0441\u0442\u0430\u0432 \u0434\u043E\u0440\u043E\u0436\u0435\u043A MP4 \u043E\u0442\u043B\u0438\u0447\u0430\u0435\u0442\u0441\u044F \u043E\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430. \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0441 \u0438\u0441\u0445\u043E\u0434\u043D\u043E\u0439 \u043E\u0437\u0432\u0443\u0447\u043A\u043E\u0439?")) return;
+            }
+          }
           player([{ label: r.name }], Number(localStorage.getItem(k)), (t) => localStorage.setItem(k, t), file);
         } catch {
           row2.querySelector("small").textContent = "\u0412\u0438\u0434\u0435\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E. \u0423\u0434\u0430\u043B\u0438 \u0437\u0430\u043F\u0438\u0441\u044C \u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u0438 \u0435\u0449\u0451 \u0440\u0430\u0437.";

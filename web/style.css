@@ -147,3 +147,19 @@ dialog:has(.description) .description{padding-bottom:calc(44px + env(safe-area-i
  dialog:has(.description) .cover{mask-image:linear-gradient(to right,transparent,#0006 36%,#000 66%),linear-gradient(to top,transparent,#000 52%)}
  .description>.chapters .seasonBar{border-radius:20px;background:#101115af}
 }
+.batchHead,.batchFoot,.batchList label,.batchOptions>div>div{display:flex;align-items:center;gap:10px}
+.batchHead,.batchFoot{justify-content:space-between;flex-wrap:wrap}
+.batchList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:6px;max-height:28vh;overflow:auto;margin:14px 0 20px;overscroll-behavior:contain}
+.batchList label{padding:12px;background:#ffffff09;cursor:pointer;border-radius:12px;min-width:0}
+.batchList label:has(:checked){background:#ffffff19}
+.batchList input{flex:none;padding:0;width:19px;height:19px;margin:0;accent-color:#ff3765}
+.batchList span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.batchList small{margin-left:auto;white-space:nowrap}
+.batchOptions{display:grid;gap:16px;font-weight:650}
+.batchOptions>div>div{margin-top:7px;flex-wrap:wrap;max-height:170px;overflow:auto;padding:3px}
+.batch button{font-size:14px;padding:11px 16px}
+.batch button[aria-pressed=true]{color:#111;background:white}
+.batchFoot{margin-top:16px;border-top:1px solid #fff2;padding-top:16px}
+.batchFoot small{display:block;margin-top:4px}
+.batchFoot button{font-size:16px}
+@media(max-width:650px){.batchFoot button{width:100%}.batchHead button{padding:10px}.batchList{grid-template-columns:100%}.batchHead strong{font-size:15px}}
