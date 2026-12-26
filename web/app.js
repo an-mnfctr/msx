@@ -70,9 +70,27 @@
     }
     let span = blockSize;
     const adaptive = blockSize === 16 * 1024 * 1024;
-    const maxSpan = 64 * 1024 * 1024;
+    const maxSpan = 32 * 1024 * 1024;
     const ahead = [];
-    let bounded = true, lanes = adaptive ? 3 : 2;
+    let bounded = true, lanes = adaptive ? 3 : 2, stalls = 0, healthy = 0;
+    async function reconnect() {
+      discard();
+      control.restart = false;
+      attempts = stalls = healthy = 0;
+      if (adaptive) {
+        lanes = 1;
+        span = 4 * 1024 * 1024;
+      }
+      if (refresh) {
+        stage("refresh");
+        progress(bytes, total, "\u041F\u0435\u0440\u0435\u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0435\u043C\u0441\u044F \xB7 \u043E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u043C \u0441\u0441\u044B\u043B\u043A\u0443");
+        try {
+          url = await refresh() || url;
+        } catch {
+        }
+        signal.throwIfAborted();
+      }
+    }
     function bufferRange(body2, signal2) {
       const source = body2.getReader();
       return new ReadableStream({
@@ -102,7 +120,7 @@
         const stream2 = background && adaptive && response.status === 206 && response.body && !connection.signal.aborted ? bufferRange(response.body, connection.signal) : response.body;
         return { response, stream: stream2, headerMs: Date.now() - sent };
       }).catch((error2) => ({ error: error2 }));
-      return { offset, end, abort, result };
+      return { offset, end, abort, result, sent };
     }
     function discard() {
       for (const r of ahead.splice(0)) r.abort();
@@ -113,7 +131,7 @@
       signal.throwIfAborted();
       const offset = bytes - tail.length;
       if (ahead.length && ahead[0].offset !== offset) discard();
-      const end = ((_a2 = ahead[0]) == null ? void 0 : _a2.end) ?? (bounded && total ? Math.min(total, bytes + Math.ceil(span / 2 ** Math.min(3, attempts))) - 1 : null);
+      const end = ((_a2 = ahead[0]) == null ? void 0 : _a2.end) ?? (bounded && total && stalls !== 2 ? Math.min(total, bytes + Math.ceil(span / 2 ** Math.min(3, attempts))) - 1 : null);
       const current = ahead.shift() || request2(offset, end);
       control.lanes = 1 + ahead.length;
       const abort = () => {
@@ -123,9 +141,16 @@
       control.reconnect = abort;
       signal.addEventListener("abort", abort, { once: true });
       let reader, timer, phase = "network";
+      let timedOut = false;
       const arm = () => {
         clearTimeout(timer);
-        timer = setTimeout(abort, attempts ? 6e4 : control.phase === "headers" ? 45e3 : 3e4);
+        const headers = control.phase === "headers";
+        const budget = stalls === 1 ? 35e3 : 18e3;
+        const ms = headers ? Math.max(3e3, budget - (Date.now() - current.sent)) : budget;
+        timer = setTimeout(() => {
+          timedOut = true;
+          abort();
+        }, ms);
       };
       try {
         let prefetch = function() {
@@ -176,8 +201,8 @@
         reader = stream2.getReader();
         if (adaptive) prefetch();
         for (; ; ) {
-          arm();
           stage("read");
+          arm();
           const { done, value } = await reader.read();
           clearTimeout(timer);
           signal.throwIfAborted();
@@ -219,6 +244,7 @@
         discard();
         if (signal.aborted || e.reason || phase === "disk") throw e;
         if (total && bytes === total && verified) return;
+        if (timedOut) fail("\u0421\u0435\u0440\u0432\u0435\u0440 \u0432\u0438\u0434\u0435\u043E \u043D\u0435 \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u0434\u0430\u043D\u043D\u044B\u0435.", true);
         fail(bytes ? "\u0421\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u0435 \u0441 \u0432\u0438\u0434\u0435\u043E\u0441\u0435\u0440\u0432\u0435\u0440\u043E\u043C \u043F\u0440\u0435\u0440\u0432\u0430\u043B\u043E\u0441\u044C." : "\u0411\u0440\u0430\u0443\u0437\u0435\u0440 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B \u0444\u0430\u0439\u043B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u0435\u0442\u044C \u0438\u043B\u0438 \u043E\u0442\u043A\u0440\u043E\u0439 \u043F\u0440\u044F\u043C\u0443\u044E \u0441\u0441\u044B\u043B\u043A\u0443.", true);
       } finally {
         control.reconnect = null;
@@ -255,24 +281,35 @@
           stage("paused");
           await control.pause("");
           signal.throwIfAborted();
-          attempts = 0;
+          control.restart = true;
         }
+        if (control.restart) await reconnect();
+        if (control.hold) continue;
         const before = bytes;
         try {
           await receive();
           if (!total || bytes === total) break;
+          stalls = 0;
+          if (adaptive && lanes < 3 && ++healthy >= 2) {
+            lanes++;
+            healthy = 0;
+          }
           if (adaptive && !attempts && bytes > before) span = Math.min(maxSpan, span * 2);
           attempts = 0;
           progress(bytes, total, "\u0417\u0430\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0435\u043C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0443\u044E \u0447\u0430\u0441\u0442\u044C");
         } catch (e) {
           if (signal.aborted || !e.retry) throw e;
           if (control.hold && (!total || bytes < total)) continue;
+          if (control.restart) continue;
+          healthy = 0;
+          stalls = bytes === before ? stalls + 1 : 0;
           if (adaptive) {
             lanes = Math.max(1, lanes - 1);
             span = Math.max(2 ** 21, span / 2);
           }
           if (bytes - before >= 1048576) attempts = 0;
-          if (++attempts > 5) {
+          if (++attempts > 5 || stalls >= 3 && bytes > 0 && control.pause && refresh) {
+            if (stalls >= 3 && bytes > 0) e.reason = "\u0422\u0440\u0438 \u043F\u043E\u043F\u044B\u0442\u043A\u0438 \u0431\u0435\u0437 \u043D\u043E\u0432\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445. \u041D\u0430\u0436\u043C\u0438 \xAB\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C\xBB \u0434\u043B\u044F \u0434\u043E\u043A\u0430\u0447\u043A\u0438.";
             if (!control.pause) throw e;
             stage("disk");
             await ((_c = file.flush) == null ? void 0 : _c.call(file));
@@ -280,20 +317,27 @@
             stage("paused");
             await control.pause(e.reason);
             signal.throwIfAborted();
-            attempts = 0;
-            bounded = true;
-            if (refresh) try {
-              stage("refresh");
-              url = await refresh() || url;
-            } catch {
-            }
+            control.restart = true;
             continue;
           }
           if (attempts === 4) bounded = false;
           stage("retry");
           progress(bytes, total, e.reason + " \u041F\u043E\u0432\u0442\u043E\u0440 " + attempts + "/5");
-          await wait(1e3 * 2 ** (attempts - 1), signal);
-          if (refresh && (attempts === 1 || attempts === 4 || /HTTP (401|403|410)/.test(e.reason))) {
+          const sleep = new AbortController();
+          const wake = () => sleep.abort();
+          control.reconnect = wake;
+          signal.addEventListener("abort", wake, { once: true });
+          try {
+            await wait(1e3 * 2 ** (attempts - 1), sleep.signal);
+          } catch (err) {
+            if (!sleep.signal.aborted) throw err;
+          } finally {
+            control.reconnect = null;
+            signal.removeEventListener("abort", wake);
+          }
+          signal.throwIfAborted();
+          if (control.restart || control.hold) continue;
+          if (refresh && (attempts === 1 || attempts === 4 || stalls === 2 || /HTTP (401|403|410)/.test(e.reason))) {
             stage("refresh");
             progress(bytes, total, "\u041E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u043C \u0441\u0441\u044B\u043B\u043A\u0443 \xB7 " + attempts + "/5");
             try {
@@ -2787,7 +2831,11 @@
       });
       if (j.state === "active") action("\u041F\u0435\u0440\u0435\u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u044C", () => {
         var _a, _b;
-        return (_b = (_a = j.control).reconnect) == null ? void 0 : _b.call(_a);
+        if (j.control.hold || j.control.phase === "refresh") return;
+        j.control.restart = true;
+        (_b = (_a = j.control).reconnect) == null ? void 0 : _b.call(_a);
+        j.msg = "\u041F\u0435\u0440\u0435\u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0435\u043C\u0441\u044F\u2026";
+        updateJobs();
       });
       if (j.state === "paused") action("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C", () => {
         if (j.record && (!live || !navigator.onLine)) {
