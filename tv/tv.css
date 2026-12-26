@@ -17,3 +17,69 @@ dialog.player, dialog.player .stage {
 .tvEpisodes { display:flex; gap:12px; justify-content:flex-end; margin-bottom:8px }
 .tvEpisodes:empty, .tvEpisodes button[hidden] { display:none }
 .stage .tvEpisodes button { font-size:clamp(15px,1vw,21px); width:auto; padding:0 18px; background:#171820df; color:white }
+
+/* Scale to the TV viewport, including panels where the web UI uses fixed pixels. */
+@media (min-width: 851px) {
+  body { --pad:3.5vw; --text:1.55vw; --label:1.38vw; font-size:var(--text) }
+  html body :focus:not(video) { outline-width:.32vw!important; outline-offset:-.32vw!important }
+  header { padding-block:1.6vw }
+  header .logo { font-size:2.9vw }
+  header nav button, header #account { font-size:1.52vw; padding-inline:.73em; white-space:nowrap }
+  header nav button { gap:.3em }
+  header nav svg { display:none }
+  .hero { padding-block:9vw 2.8vw }
+  .hero h1 { font-size:5.7vw }
+  .hero p { font-size:1.76vw; max-width:49vw; line-height:1.32 }
+  .hero .meta, main small, .description small { font-size:var(--label) }
+  .hero .actions, .box .actions, .tools { font-size:1.65vw }
+  .actions button:not(.round) { padding:.76em 1.15em }
+  main h2 { font-size:2.45vw }
+  .line.grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .line>.card, .line>.resumeTile { flex-basis:30vw }
+  .line .card span { font-size:1.7vw }
+  .resumeRemove { width:3.5vw; height:3.5vw }
+  .resumeRemove:before,.resumeRemove:after { width:1.6vw; height:.18vw }
+  .page { padding-top:8.5vw }
+  .myTabs { max-width:54vw }
+  .myTitle button { width:4vw; height:4vw }
+  .myTitle svg { width:2vw }
+  .myTitle button[data-mine=sources], .myTabs button, .filters summary, .filters button,
+  .catalogExtras :is(input,button,select), .description .actions button.primary,
+  .description p, .episode strong, .episodeState button, .seasonBar button,
+  .description #voices, #voiceList button, main input[type=search] { font-size:var(--text) }
+  .filters details>div { min-width:21vw; max-height:52vh; overflow:auto }
+  dialog:not(.player) { width:90vw; font-size:var(--text) }
+  .description h2,.myTitle h2 { font-size:3vw }
+  .description .episode { flex-basis:25vw }
+  .description .actions small, .episode span:last-child, .episodeState small { font-size:var(--label) }
+
+  .stage .film { padding:1.6vw 19vw 3vw 3vw; font-size:var(--text) }
+  .stage .film strong { font-size:2.1vw }
+  .stage #toCard,.stage #p-episodes,.stage .tvEpisodes button,.stage .playPrompt button {
+    height:3.9vw; padding-inline:1.4vw; font-size:var(--text)
+  }
+  .stage #p-episodes { right:6.6vw; top:1.6vw }
+  .player #close { top:1.6vw; right:1.8vw; height:3.9vw; width:3.9vw; font-size:2.6vw }
+  .stage #episodePicker { top:6vw; right:6.6vw; width:32vw; max-height:74vh }
+  .stage #episodePicker :is(button,select), #subMenu button, .stage .device :is(button,summary,strong) {
+    font-size:var(--text); min-height:3.6vw
+  }
+  .stage #episodePicker small { font-size:var(--label) }
+  .stage #subMenu { width:29vw }
+  .stage .device { width:36vw; bottom:9vw }
+  .stage .transport { gap:2.1vw }
+  .stage .transport button { width:5.6vw; height:5.6vw }
+  .stage .transport svg { width:3.5vw; height:3.5vw }
+  .stage .transport button:not(#p-play):after { font-size:1.05vw }
+  .stage #p-play { width:7.4vw; height:7.4vw }
+  .stage #p-play svg { width:4vw; height:4vw }
+  .stage .control { padding:2vw 3vw 1.6vw }
+  .stage .timeline { font-size:var(--label); margin:.6vw 0 }
+  .stage .timeline input { height:2vw; background-size:100% .4vw }
+  .stage .timeline input::-webkit-slider-thumb { width:1.2vw; height:1.2vw }
+  .stage .bottom { gap:1.2vw }
+  .stage .bottom button:not(.trackPick) { width:4.7vw; height:4.7vw }
+  .stage .bottom svg { width:2.5vw; height:2.5vw }
+  .stage .bottom .trackPick { flex:1; width:auto; padding:.55vw 1vw; font-size:var(--label) }
+  .stage .trackPick strong { font-size:1.64vw }
+}
