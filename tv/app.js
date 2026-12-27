@@ -30,6 +30,15 @@ function tvEpisodes(stage, info) {
   return row
 }
 
+// Wake the player even when the last focus before auto-hide was already on Next.
+function tvShowNext(stage,go){
+  if(document.hidden || !stage.isConnected ||
+     stage.querySelector('.device:not([hidden]),#episodePicker:not([hidden]),#subMenu:not([hidden])'))return false
+  stage.dispatchEvent(new Event('pointermove'))
+  go.focus({preventScroll:true})
+  return true
+}
+
 const localStorage = tvStorage(window.localStorage)
 const sessionStorage = tvStorage(window.sessionStorage);
 (() => {
@@ -1073,6 +1082,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
       if (item.img || item.poster) {
         const image = document.createElement("img");
         image.loading = "lazy";
+        image.decoding = "async";
         image.alt = "";
         image.src = item.img || item.poster;
         art.append(image);
@@ -1568,7 +1578,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
     return `<section class="chapters"><div class="seasonBar"><strong>${seasonChoices.length ? "\u0421\u0435\u0437\u043E\u043D" : serial ? "\u0421\u0435\u0440\u0438\u0438" : "\u0427\u0430\u0441\u0442\u0438"}</strong><div class="seasons">${seasonChoices.map((s) => `<button data-season="${s}" aria-label="\u0421\u0435\u0437\u043E\u043D ${s}">${s}</button>`).join("")}</div><button data-step="-1" aria-label="\u041F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0435 \u0441\u0435\u0440\u0438\u0438">\u2039</button><button data-step="1" aria-label="\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0435 \u0441\u0435\u0440\u0438\u0438">\u203A</button></div><div class="episodes"></div></section>`;
   }
   function episodeTile({ i, number, pic, duration, done, pct, name, title }, esc2) {
-    return `<button class="episode" data-unit="${i}"><span class="still"><em>${String(number).padStart(2, "0")}</em>${pic ? '<img loading="lazy" alt="" src="' + esc2(pic) + '">' : ""}<i><span class="playMark"></span></i>${duration ? "<small>" + Math.ceil(duration / 60) + " \u043C\u0438\u043D</small>" : ""}${pct ? '<b style="width:' + pct + '%"></b>' : ""}</span><strong>${done ? "\u2713 " : ""}${name}</strong>${title ? "<span>" + esc2(title) + "</span>" : ""}</button>`;
+    return `<button class="episode" data-unit="${i}"><span class="still"><em>${String(number).padStart(2, "0")}</em>${pic ? '<img loading="lazy" decoding="async" alt="" src="' + esc2(pic) + '">' : ""}<i><span class="playMark"></span></i>${duration ? "<small>" + Math.ceil(duration / 60) + " \u043C\u0438\u043D</small>" : ""}${pct ? '<b style="width:' + pct + '%"></b>' : ""}</span><strong>${done ? "\u2713 " : ""}${name}</strong>${title ? "<span>" + esc2(title) + "</span>" : ""}</button>`;
   }
   function bindRail(rail) {
     function syncArrows() {
@@ -2231,16 +2241,19 @@ const sessionStorage = tvStorage(window.sessionStorage);
       const cancel = action(tvRow, "\u041E\u0442\u043C\u0435\u043D\u0430", () => {
         clear();
         go.textContent = "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0441\u0435\u0440\u0438\u044F";
+        if (document.activeElement === cancel) go.focus({preventScroll:true});
         cancel.hidden = true;
       });
       cancel.hidden = true;
+      cancel.className = "cancelEpisode";
       toggleAuto();
       v.addEventListener("play", () => cancel.click());
       v.addEventListener("ended", () => {
         if (stopped) return;
         clear();
-        let left = 8;
+        let left = 8, focusNext = true;
         const tick = () => {
+          if (focusNext && tvShowNext(stage,go)) focusNext = false;
           go.textContent = "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0441\u0435\u0440\u0438\u044F \xB7 " + left + " \u0441";
         };
         if (pref("auto", "1") !== "1") return;
@@ -2248,7 +2261,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
         cancel.hidden = false;
         tick();
         timer2 = setInterval(() => {
-          if (document.hidden || !gear.hidden || picker && !picker.popup.hidden) return;
+          if (document.hidden || !gear.hidden || picker && !picker.popup.hidden || stage.querySelector("#subMenu:not([hidden])")) return;
           if (--left === 0) go.click();
           else tick();
         }, 1e3);
@@ -2676,7 +2689,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
   }
 
   // update.js
-  var version = "1.8.9";
+  var version = "1.8.10";
   var newer = (v) => {
     const current2 = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current2[i]).find((n) => n !== 0);
@@ -3218,7 +3231,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
       const info = x.info || [x.year, x.genre].filter(Boolean).join(" \xB7 ");
       const caption = inlineSource ? [source, info].filter(Boolean).join(" \xB7 ") : info;
       if ((!pair || pair.kp) && !((_a = items.get(x.id)) == null ? void 0 : _a.resume)) items.set(x.id, x);
-      return `<button class="card" ${pair ? 'data-match="' + index + '"' : 'data-detail="' + x.id + '"'}><div>${pair && !x.img ? '<div class="missingPoster">Frame</div>' : `<picture><source media="(max-width: 650px)" srcset="${esc(x.poster || x.img)}"><img loading="lazy" src="${esc(x.img)}" alt=""></picture>`}${rating(x)}${x.pct ? `<i><b style="width:${Math.min(x.pct, 100)}%"></b></i>` : ""}</div><span>${esc(x.title)}</span>${source && !inlineSource ? '<small class="sourceName">' + source + "</small>" : ""}<small>${esc(caption)}</small></button>`;
+      return `<button class="card" ${pair ? 'data-match="' + index + '"' : 'data-detail="' + x.id + '"'}><div>${pair && !x.img ? '<div class="missingPoster">Frame</div>' : `<picture><source media="(max-width: 650px)" srcset="${esc(x.poster || x.img)}"><img loading="lazy" decoding="async" src="${esc(x.img)}" alt=""></picture>`}${rating(x)}${x.pct ? `<i><b style="width:${Math.min(x.pct, 100)}%"></b></i>` : ""}</div><span>${esc(x.title)}</span>${source && !inlineSource ? '<small class="sourceName">' + source + "</small>" : ""}<small>${esc(caption)}</small></button>`;
     }).join("")}</div></section>`;
   }
   var saveButton = (x) => `<button class="round" data-save="${x.id}" aria-label="${saved.has(x.id) ? "\u0423\u0431\u0440\u0430\u0442\u044C \u0438\u0437 \u041C\u043E\u0435\u0433\u043E" : "\u0412 \u041C\u043E\u0451"}">${saved.has(x.id) ? "\u2713" : "+"}</button>`;
@@ -3513,6 +3526,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
       saving = false;
     }
   }
+  var tvPopular = [];
   var searchRun = 0;
   var searchController;
   async function search() {
@@ -3528,7 +3542,10 @@ const sessionStorage = tvStorage(window.sessionStorage);
     more.hidden = true;
     lookup($("#reference"), q);
     if (!q) {
-      primary.textContent = "\u0412\u0432\u0435\u0434\u0438 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0444\u0438\u043B\u044C\u043C\u0430, \u0441\u0435\u0440\u0438\u0430\u043B\u0430 \u0438\u043B\u0438 \u0448\u043E\u0443";
+      personalItems = [];
+      if (live && tvPopular.length) primary.innerHTML = row("Сейчас смотрят", tvPopular, true);
+      else if (!live && !getConnected()) primary.innerHTML = row("Стоит посмотреть", demos.slice(0,8), true);
+      else if (getConnected()) primary.innerHTML = personalRow("Недавно смотрели", [], "recent", true);
       return;
     }
     const useGets = getConnected();
@@ -3538,6 +3555,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
       if (!demo.length) primary.textContent = "\u0414\u043B\u044F \u043F\u043E\u0438\u0441\u043A\u0430 \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435 \u0432\u043E\u0439\u0434\u0438 \u0432 \u0430\u043A\u043A\u0430\u0443\u043D\u0442";
       return;
     }
+    primary.setAttribute("data-pending", "");
     const requests = live ? terms(q).map((title) => ({ title, page: 1 })) : [];
     const message = document.createElement("div");
     message.className = "searchMessage";
@@ -3564,6 +3582,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
     function paint2() {
       var _a;
       if (n !== searchRun) return;
+      primary.toggleAttribute("data-pending", kpPending || pending2);
       const pairs = useGets ? mergeResults(results, extra) : results.map((kp2) => ({ kp: kp2 }));
       const prev = primary.contains(document.activeElement) ? visible2[+document.activeElement.dataset.match] : null;
       visible2 = rankSearch(source ? pairs.filter((p) => p[source]) : pairs, q, newest2);
@@ -3668,10 +3687,9 @@ const sessionStorage = tvStorage(window.sessionStorage);
     main.className = i ? "page" : "";
     main.innerHTML = '<div class="page note">\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u2026</div>';
     if (i === 4) {
-      main.innerHTML = '<input aria-label="\u041F\u043E\u0438\u0441\u043A" placeholder="\u0424\u0438\u043B\u044C\u043C \u0438\u043B\u0438 \u0441\u0435\u0440\u0438\u0430\u043B" type="search"><div id="results"></div>';
+      main.innerHTML = '<input aria-label="\u041F\u043E\u0438\u0441\u043A" placeholder="\u0424\u0438\u043B\u044C\u043C \u0438\u043B\u0438 \u0441\u0435\u0440\u0438\u0430\u043B" type="search" hidden readonly inputmode="none" tabindex="-1"><div id="results"></div>';
       const input = $("main input");
       input.value = query;
-      input.focus();
       let timeout;
       input.oninput = () => {
         query = input.value.trim();
@@ -3708,6 +3726,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
           }
         }
         if (n !== run) return;
+        tvPopular = live ? popular.slice(0, 8) : [];
         const small = matchMedia("(max-width:650px)").matches;
         const rows = {
           recommendations: () => live ? row("\u0414\u043B\u044F \u0432\u0430\u0441", recommendations([...popular, ...fresh], favorites, allHistory)) : "",

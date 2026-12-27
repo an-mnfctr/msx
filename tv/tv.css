@@ -54,20 +54,32 @@ html body header nav button:focus { transform:scale(1.075) }
 header nav .active:not(:focus) { font-weight:650 }
 /* The shared web renderer adds a second button. TV has one focus stop per tile. */
 .resumeTile .resumeRemove { display:none }
-html body .card,html body .episode { position:relative; transform:none; background:none }
+/* Keep all text metrics and the stacking order fixed while the D-pad moves.
+   The 16:9 art expands 6% per side. The caption starts just below it. */
+html body .card,html body .episode {
+  position:relative; z-index:0; transform:none; background:none; transition:none;
+  scroll-margin:1.55vw;
+}
 html body .card>div,html body .episode .still {
-  transition:transform 100ms ease-out;
-  border-radius:1vw;
+  transition:none; border-radius:.92vw; transform:scale(1);
 }
-html body .card:focus,html body .episode:focus { z-index:1; color:#fff }
+html body .card:before,html body .episode:before {
+  content:""; position:absolute; z-index:-1; pointer-events:none;
+  inset:0 -6% -.65vw; margin-top:61.5%; border-radius:.85vw;
+}
+html body .card:focus:before,html body .episode:focus:before {
+  /* The highlights are confined to the caption. No backdrop blur on TV. */
+  background:
+    radial-gradient(ellipse 66% 120% at 15% -38%,#f7fdff66,transparent 85%),
+    radial-gradient(ellipse 56% 125% at 103% 110%,#96ceff55,transparent 84%),
+    linear-gradient(148deg,#e1f3ff26,transparent 48%,#92b9f919),#6687b16b;
+  box-shadow:inset 0 .11vw 0 #f1faff75,inset 0 -.08vw 0 #bbdafc38;
+}
 html body .card:focus>div,html body .episode:focus .still {
-  transform:translateY(-.22vw) scale(1.075);
-  box-shadow:0 .7vw 1.2vw #0009,0 .18vw .45vw #0005;
+  transform:translateY(-.16vw) scale(1.12);
 }
-.line:not(.grid):focus-within .card:not(:focus)>div,.episodes:focus-within .episode:not(:focus) .still { opacity:.67 }
-.line:not(.grid):focus-within .card:not(:focus),.episodes:focus-within .episode:not(:focus) { color:#b6b8bf }
-html body .card:focus>span,html body .episode:focus strong { font-weight:700 }
-html body .card:focus>small,html body .episode:focus>span:last-child { color:#e4e6ec }
+html body .card:focus,html body .episode:focus { color:#fff }
+html body .card:focus>small,html body .episode:focus>span:last-child { color:#e7f0ff }
 .description .episode:not([aria-pressed=true]) .still i { display:none }
 .line, .episodes { scroll-padding-inline:3vw }
 :focus { scroll-margin:var(--clearance) }
@@ -276,12 +288,10 @@ header:not(:focus-within) #account{font-size:0;padding:0}
 html body .hero .actions .primary:not(:focus),html body .tvSheet .actions .primary:not(:focus){background:#ffffff46}
 main:not(.page)>:not(.hero){position:relative}
 main h2,.seasonBar strong,.description .seasonBar>strong{font-size:1.99vw;font-weight:650;letter-spacing:-.035em;margin-bottom:0}
-.line{padding:1.26vw var(--edge) 2.2vw var(--pad);gap:1.5vw;scroll-padding-left:var(--pad);scroll-snap-type:none}
+.line{padding:1.4vw var(--edge) 2.2vw var(--pad);gap:1.9vw;scroll-padding-left:var(--pad);scroll-snap-type:none}
 .line>.card,.line>.resumeTile{flex-basis:23.6vw}
-.line .card span{font-size:1.5vw;font-weight:600;letter-spacing:-.025em;margin:.78vw 0 .22vw}
+.line .card span{font-size:1.5vw;font-weight:600;letter-spacing:-.025em;margin:8.2% 0 .22vw}
 .line .card>small{font-size:1.3vw;color:var(--dim);line-height:1.3}
-html body .card>div,html body .episode .still{border-radius:.92vw}
-html body .card:focus>div,html body .episode:focus .still{transform:scale(1.06) translateY(-.1vw)}
 .card i{bottom:6%;height:.3vw}
 .page{padding-top:3.5vw;min-height:100vh;background:radial-gradient(ellipse at 68% -32%,#232c3c,transparent 58%)}
 .page h2{margin-top:0;font-size:2.25vw}
@@ -295,17 +305,13 @@ html body .card:focus>div,html body .episode:focus .still{transform:scale(1.06) 
 .catalogExtras:not([hidden]){margin:1vw var(--edge) 1vw var(--pad);position:relative;z-index:1}
 #catalogGrid .line.grid{padding-top:2.2vw}
 /* Keep text metrics and stacking contexts stable as focus moves. */
-#catalogGrid .card{z-index:0}
 #catalogGrid .card>span{font-weight:600}
 #catalogGrid .card:not(:focus)>span{color:#d0d5df}
-#catalogGrid .card>div{transition:none;transform:scale(1)}
-#catalogGrid .card:focus>div{transform:scale(1.07)}
-.page .line.grid{position:relative;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:2vw;overflow:visible}
+.page .line.grid{position:relative;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:2.55vw;overflow:visible}
 .page .line.grid .card>small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .myTitle,.searchTools,.myTabs{margin-right:var(--edge);margin-bottom:2vw}
 .myTabs{border-radius:5vw;background:var(--glass);padding:.38vw;max-width:46vw}
 .myTabs button{padding:.8vw 0}
-.page input[type=search]{margin:0 var(--edge) 1.7vw var(--pad);width:calc(100% - var(--edge) - var(--pad));border-radius:5vw;padding:1.22vw 2vw;font-size:1.9vw}
 .page .searchTools{margin-top:0}
 .page #results h2{margin-top:1.3vw}
 dialog:has(.description){background:var(--base)}
@@ -319,8 +325,8 @@ dialog:has(.description) #body:before{background:linear-gradient(0deg,var(--base
 .description.tvSheet .actions .round{border-radius:50%;height:4.25vw;min-height:0;width:4.25vw;padding:0}
 .description.tvSheet .chapters{margin-top:3.6vw}
 .tvSheet .episode{flex-basis:22vw}
-.tvSheet .episodes{padding-top:1.2vw;gap:1.52vw}
-.tvSheet .episode .still{margin-bottom:.55vw}
+.tvSheet .episodes{padding:1.4vw 1.6vw 1.05vw;margin-inline:-1.6vw;gap:1.86vw;scroll-snap-type:none}
+.tvSheet .episode .still{margin-bottom:calc(8.2% - .3vw)}
 .tvSheet .episode strong{font-size:1.52vw}
 .tvSheet .episode span:last-child{font-size:1.33vw;color:#bdc1ca}
 .tvSheet .episodeState{margin-top:1vw}
@@ -337,8 +343,6 @@ body{overflow-x:hidden}
 .page #results button:not(.card){font-size:1.32vw}
 .page .myTitle button[data-mine=sources]{padding:0 1.65vw;font-size:1.4vw}
 .page .myTitle{gap:1vw}
-.page:has(input[type=search])::before{content:'Поиск';display:block;margin:0 0 1.9vw var(--pad);font-size:3vw;font-weight:650;letter-spacing:-.04em}
-.page input[type=search]{font-size:1.6vw;background:#ffffff16}
 /* Keep the subject of the frame clear. */
 .stage .control{background:linear-gradient(transparent,#07091199 31%,#070910ec 72%);padding:11vw 4vw 2.45vw;height:23vw;display:flex;flex-direction:column;justify-content:flex-end;pointer-events:none}
 .stage .control>*{pointer-events:auto}
@@ -358,6 +362,8 @@ dialog.player #close{right:4vw;width:3.65vw;font-size:0}
 html body .stage .transport button:not(:focus),html body .stage .transport #p-play:not(:focus){background:#ffffff21}
 .stage .tvEpisodes{position:absolute;right:4vw;bottom:11vw;gap:.9vw;margin:0;max-width:38vw;align-items:center}
 .stage .tvEpisodes button{background:#ffffff24;font-size:1.32vw;padding:0 1.18vw;height:3.55vw;min-width:0;max-width:18vw}
+.stage .tvEpisodes .nextEpisode{width:17.2vw;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stage .tvEpisodes .cancelEpisode{position:absolute;right:0;bottom:calc(100% + .95vw);background:#161a24db}
 .stage .timeline{margin:0 0 1vw;height:2.35vw;font-size:1.27vw;gap:1vw}
 .stage .timeline input{background-size:100% .34vw}
 .stage .timeline input::-webkit-slider-thumb{height:.97vw;width:.97vw}
@@ -392,7 +398,7 @@ header nav button,header #account{font-weight:530;letter-spacing:-.02em}
 .hero .actions{margin-top:1.6vw}
 .hero h1,.description.tvSheet>h2{font-weight:670;letter-spacing:-.043em}
 .hero p,.synopsis{font-size:1.46vw;line-height:1.37;letter-spacing:-.014em;text-wrap:pretty}
-.line .card span{font-weight:580;letter-spacing:-.022em}
+.line .card span{font-weight:600;letter-spacing:-.022em}
 .hero{padding-top:2.9vw}
 .stage .nowPlaying{top:auto;position:fixed;bottom:10.55vw}
 .stage .tvEpisodes button{letter-spacing:-.022em;font-weight:560}
@@ -414,8 +420,7 @@ html body header button,html body header span { transition:none }
 header:focus-within { background:#141720 }
 header:focus-within::after { content:''; position:absolute; inset:0 auto 0 100%; width:79.2vw; background:linear-gradient(90deg,#141720 0%,#10141de8 12%,#080b1280 42%,#0005 100%); pointer-events:none }
 html body .card .score,dialog::backdrop,html body .stage button,html body .stage .device,html body dialog #close {backdrop-filter:none}
-html body header button:focus,html body .card:focus>div,html body .episode:focus .still {box-shadow:none}
-html body .line.grid .card:focus>div{transform:scale(1.07)}
+html body header button:focus {box-shadow:none}
 html body .stage button:not(:focus):not(.trackPick){background-color:#191c24c9}
 header:not(:focus-within) :is(.logo,nav button){padding:0;justify-content:center;gap:0}
 header:not(:focus-within) :is(.logo,nav button) span{display:none}
@@ -433,3 +438,41 @@ header :is(.profile,.person) svg path{transform:translateY(-2.0833%)}
 #p-play svg[fill=currentColor] path{transform:translateX(-6.25%)}
 #p-sound path[d*="q7"]{transform:translateX(-3.125%)}
 .actions .round[data-save][aria-label="Убрать из Моего"]:before{transform:translateY(-25%) rotate(-45deg)}
+
+/* Search: keep the complete first row of results in the 16:9 viewport. */
+.page input[type=search][hidden]{display:none}
+.tvKeyboard{margin:-1.45vw var(--edge) 1.65vw var(--pad);text-align:center}
+.tvQuery{height:3.85vw;display:flex;align-items:center;justify-content:center;gap:.95vw;color:#aab2c3;font-size:2.55vw;letter-spacing:-.042em;font-weight:470;line-height:1.15;margin-bottom:1.05vw}
+.tvQuery svg{height:2.22vw;width:2.22vw;flex:none}
+.tvQuery span{white-space:pre;overflow:hidden;max-width:62vw;padding:.28vw 0}
+.tvQuery.filled{font-weight:620;color:#f8faff}
+.tvQuery.filled span:after{content:'';display:inline-block;width:.13vw;height:.96em;vertical-align:-.1em;background:#b4cdfc;margin-left:.24vw}
+.tvKeys{display:inline-flex;flex-direction:column;gap:.29vw}
+.tvKeyRow{display:flex;align-items:center;justify-content:center;gap:.38vw}
+html body .tvKeyRow button{height:3.26vw;width:3.58vw;min-width:0;min-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:1.72vw;line-height:1;letter-spacing:0;font-weight:580;border-radius:.88vw;color:#ecf0f8;background:none;transition:none}
+html body .tvKeyRow button:hover:not(:focus){background:#ffffff19}
+html body .tvKeyRow button:focus{box-shadow:none;transform:scale(1.075)}
+.tvKeyActions{margin-top:.55vw;gap:.7vw}
+html body .tvKeyActions button{width:auto;min-width:4.7vw;padding:0 1.16vw;height:3.16vw;gap:.56vw;border-radius:4vw;background:#ffffff13;color:#dfe4ed;font-size:1.32vw;font-weight:550}
+html body .tvKeyActions button[data-key=space]{min-width:10.45vw}
+.tvKeyActions svg{height:1.65vw;width:1.65vw;flex:none}
+.tvKeyActions [data-key=erase] svg{width:1.95vw;height:1.95vw}
+.tvKeyboard~.searchTools:not(:empty){margin:-.45vw var(--edge) .45vw var(--pad);gap:.65vw;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:.45vw}
+.tvKeyboard~.searchTools::-webkit-scrollbar{display:none}
+.tvKeyboard~.searchTools>*{flex:none}
+.tvKeyboard~.searchTools .searchHead{width:auto;gap:.7vw}
+.tvKeyboard~.searchTools button{min-height:2.9vw;padding:.62vw 1vw;font-size:1.25vw}
+.tvKeyboard~.searchTools span{max-width:20vw}
+.tvKeyboard~.searchTools span button:first-child{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tvKeyboard~.searchTools span button:last-child{flex:none;padding:0;width:3vw}
+.tvKeyboard~#results{padding:0 var(--edge) 3vw var(--pad);font-size:1.46vw;color:#c2c9d6}
+.tvKeyboard~#results>div:not(:empty){margin:.4vw 0}
+.tvKeyboard~#results h2{margin:0;color:white;font-size:2.05vw;line-height:1.24}
+.tvKeyboard~#results .searchFilters{gap:.65vw}
+.tvKeyboard~#results .searchFilters button{font-size:1.3vw;padding:.6vw 1.08vw;min-height:2.8vw}
+.tvKeyboard~#results .searchFilters .sortSearch{margin-left:auto}
+.tvKeyboard~#results .searchFilters:not([hidden]):not(:has([data-provider])){float:right;position:relative;z-index:1;margin-top:-.15vw}
+.tvKeyboard~#results .line.grid{clear:both;padding-top:1.17vw}
+.tvKeyboard~#results .card>span{font-weight:600;letter-spacing:-.022em}
+.tvKeyboard~#results .card:not(:focus)>span{color:#e5e9f1}
+.tvKeyboard~#results .card{color:white}
