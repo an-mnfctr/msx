@@ -1,7 +1,7 @@
 // Cache only public application files in this web directory.
 const cacheName='frame-web-shell-5'
 const root=new URL('./',self.location.href).href
-const urls=['','index.html','app.js?v=1.8.8','style.css?v=1.8.8','transfer-worker.js?v=1.8.8','export-worker.js?v=1.8.8','hls.min.js','web.css?v=1.8.8','web.js?v=1.8.8','fonts/files/onest-latin-wght-normal.woff2','fonts/files/onest-cyrillic-wght-normal.woff2'].map(x=>root+x)
+const urls=['','index.html','app.js?v=1.8.10','style.css?v=1.8.10','transfer-worker.js?v=1.8.10','export-worker.js?v=1.8.10','hls.min.js','web.css?v=1.8.10','web.js?v=1.8.10','fonts/files/onest-latin-wght-normal.woff2','fonts/files/onest-cyrillic-wght-normal.woff2'].map(x=>root+x)
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(cacheName)
  await cache.addAll(urls.map(url=>new Request(url,{cache:'reload'})))
