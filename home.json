@@ -6,7 +6,7 @@
       "items": [
         {
           "type": "separate",
-          "layout": "0,1,3,3",
+          "layout": "3,1,3,3",
           "title": "Frame TV",
           "alignment": "center",
           "image": "https://an-mnfctr.github.io/msx/frame/icon.png",
@@ -16,33 +16,13 @@
         },
         {
           "type": "separate",
-          "layout": "3,1,3,3",
+          "layout": "6,1,3,3",
           "title": "GetsTV",
           "alignment": "center",
           "image": "https://an-mnfctr.github.io/msx/getstv.jpg",
           "imageFiller": "fit",
           "color": "#202022",
           "action": "link:https://getstv.com/app/"
-        },
-        {
-          "type": "separate",
-          "layout": "6,1,3,3",
-          "title": "Кинопаб",
-          "alignment": "center",
-          "image": "https://an-mnfctr.github.io/msx/kinopub.png",
-          "imageFiller": "fit",
-          "color": "#1c202b",
-          "action": "menu:request:interaction:init@https://osmaevrsh.github.io/msx/app/index.html"
-        },
-        {
-          "type": "separate",
-          "layout": "9,1,3,3",
-          "title": "Frame TV 1.8.12",
-          "alignment": "center",
-          "image": "https://an-mnfctr.github.io/msx/frame/icon.png",
-          "imageFiller": "fit",
-          "color": "#006B60",
-          "action": "link:https://an-mnfctr.github.io/msx/tv/"
         }
       ]
     }
