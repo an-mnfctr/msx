@@ -1726,7 +1726,22 @@
   var text = (x) => typeof x === "string" ? x.trim() : "";
   var localized = (x) => text(x) || text(x == null ? void 0 : x.ru) || text(x == null ? void 0 : x.en) || text(x == null ? void 0 : x.original) || text(x == null ? void 0 : x.name) || text(x == null ? void 0 : x.title);
   var normalized = (s) => text(s).normalize("NFC").toLowerCase().replace(/ё/g, "\u0435").replace(/\s+/g, " ");
-  var yearOf = (x) => /^\d{4}$/.test(x) && +x >= 1800 ? +x : void 0;
+  function yearOf(value) {
+    if (typeof value !== "string" && typeof value !== "number") return;
+    const m = String(value).trim().match(/^(\d{4})(?:\s*[-–—]\s*(?:\d{4})?|-\d\d-\d\d(?:T\S+)?)?$/);
+    if (m && +m[1] >= 1800 && +m[1] <= (/* @__PURE__ */ new Date()).getFullYear() + 10) return +m[1];
+  }
+  function releaseYear(x) {
+    for (const field of [x.year, x.releaseYear, x.release_year, x.startYear, x.yearStart, x.releaseDate, x.release_date]) {
+      const y = yearOf(field);
+      if (y) return y;
+    }
+  }
+  var years = /* @__PURE__ */ new Map();
+  function rememberYear(id, year) {
+    if (years.size >= 300 && !years.has(id)) years.delete(years.keys().next().value);
+    years.set(id, year);
+  }
   var validId = (x) => /^[\w-]{1,128}$/.test(String(x ?? "")) ? String(x) : "";
   var itemId = (x) => validId(x._id || x.id || x.movieId || x.gtv_id);
   var unwrap = (x) => (x == null ? void 0 : x.data) ?? x;
@@ -1762,7 +1777,7 @@
       title: localized(x.title) || localized(x.titleRu || x.title_ru || x.name || x.originalTitle),
       originalTitle: localized(x.originalTitle || ((_a = x.title) == null ? void 0 : _a.original) || ((_b = x.title) == null ? void 0 : _b.en)),
       type: kind(x),
-      year: yearOf(x.year || x.releaseYear || x.release_year),
+      year: releaseYear(x),
       ...external(x),
       img: https(x.bgPoster) || https((_c = x.bgPoster) == null ? void 0 : _c.url) || cover,
       poster: cover,
@@ -1778,7 +1793,17 @@
       const list3 = (data == null ? void 0 : data.movies) || (data == null ? void 0 : data.items) || (data == null ? void 0 : data.results) || (data == null ? void 0 : data.rows) || (data == null ? void 0 : data.list) || data;
       if (!Array.isArray(list3)) throw Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B \u043F\u043E\u0438\u0441\u043A\u0430 GetsTV.");
       const items2 = array(list3).map(summary).filter((x) => x.id && x.title);
-      if (items2.length) return unique(items2);
+      if (items2.length) {
+        for (const x of [...localGets("favorites"), ...localGets("recent")]) {
+          const year = yearOf(x.year);
+          if (year && !years.get(String(x.id))) rememberYear(String(x.id), year);
+        }
+        for (const x of items2) {
+          if (x.year) rememberYear(x.id, x.year);
+          else x.year = years.get(x.id);
+        }
+        return unique(items2);
+      }
     }
     return [];
   }
@@ -1786,9 +1811,45 @@
     if (!validId(id)) throw Error("\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440 GetsTV.");
     return key8 + "/" + id;
   }
+  async function movieGets(id, signal) {
+    const data = unwrap(await gets(route("movies", id), signal)) || {};
+    if (!itemId(data) || itemId(data) === String(id)) {
+      const year = releaseYear(data);
+      if (year || !years.has(String(id))) rememberYear(String(id), year);
+    }
+    return data;
+  }
+  var nextYearBatch = 0;
+  async function fillGetsYears(items2, signal, update) {
+    const queue = items2.filter((x) => !x.year);
+    let failed = false, dirty = false;
+    for (let i = 0; i < queue.length && !signal.aborted && !failed; i += 2) {
+      const batch = queue.slice(i, i + 2);
+      if (batch.some((x) => !years.has(x.id))) {
+        const delay3 = nextYearBatch - Date.now();
+        if (delay3 > 0) await new Promise((resolve) => setTimeout(resolve, delay3));
+        if (signal.aborted) return;
+        nextYearBatch = Date.now() + 900;
+      }
+      await Promise.all(batch.map(async (x) => {
+        try {
+          if (!years.has(x.id)) await movieGets(x.id, signal);
+          if (signal.aborted || !years.get(x.id)) return;
+          x.year = years.get(x.id);
+          dirty = true;
+        } catch (e) {
+          if (e.status !== 404) failed = true;
+        }
+      }));
+      if (dirty && (i % 6 === 0 || i + 2 >= queue.length || failed) && !signal.aborted) {
+        dirty = false;
+        update();
+      }
+    }
+  }
   async function detailGets(id, signal) {
     var _a, _b;
-    const data = unwrap(await gets(route("movies", id), signal)) || {};
+    const data = await movieGets(id, signal);
     const item = summary(data), episodes = [];
     function track(t, season, episode, title, thumbnail) {
       const key8 = validId(t._id || t.id || t.mediaId || t.media_id);
@@ -1930,7 +1991,7 @@
     host.prepend(group);
   }
   async function getsCard(pair, { body: body2, trackId, signal, esc: esc2, open, play, changed, transition }) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e;
     const x = await detailGets(pair.gets.id, signal);
     if (signal.aborted) return;
     const img = ((_a = [x, pair.gets].find((r) => r.img && r.img !== r.poster)) == null ? void 0 : _a.img) || ((_b = pair.kp) == null ? void 0 : _b.img) || x.img || pair.gets.img;
@@ -1942,13 +2003,14 @@
     const episodes = [...byEpisode.values()].sort((a, b) => a.season - b.season || a.episode - b.episode);
     const seasons = [...new Set(episodes.map((t) => t.season))];
     const picker = episodes.length ? chapters(seasons.length > 1 ? seasons : []) : "";
-    const info = ["GetsTV", x.year || pair.gets.year, x.genre || pair.gets.genre || ((_c = pair.kp) == null ? void 0 : _c.genre)].filter(Boolean).join(" \xB7 ");
-    const plot = x.plot || pair.gets.plot || ((_d = pair.kp) == null ? void 0 : _d.plot);
+    const year = x.year || pair.gets.year || ((_c = pair.kp) == null ? void 0 : _c.year);
+    const info = ["GetsTV", year, x.genre || pair.gets.genre || ((_d = pair.kp) == null ? void 0 : _d.genre)].filter(Boolean).join(" \xB7 ");
+    const plot = x.plot || pair.gets.plot || ((_e = pair.kp) == null ? void 0 : _e.plot);
     body2.innerHTML = (img ? '<img class="cover" alt="" src="' + esc2(img) + '">' : "") + '<div class="box description"><h2>' + esc2(title) + "</h2><small>" + esc2(info) + '</small><div class="actions"><button class="primary" data-act="go"></button><button id="voices" hidden aria-controls="voiceList" aria-expanded="false"></button></div><div id="voiceList" hidden></div><p role="status"></p>' + picker + (plot ? "<h3>\u0421\u044E\u0436\u0435\u0442</h3><p>" + esc2(plot) + "</p>" : "") + "</div>";
     const host = body2.querySelector(".description");
     attachPicker(host, pair, "gets", open);
     const watch = host.querySelector(".primary"), status = host.querySelector("[role=status]");
-    const entry = { ...pair.gets, ...x, id: pair.gets.id, title, img, poster: x.poster || pair.gets.poster };
+    const entry = { ...pair.gets, ...x, id: pair.gets.id, title, year, img, poster: x.poster || pair.gets.poster };
     const save3 = document.createElement("button");
     save3.className = "round";
     const reflect = () => {
@@ -3297,7 +3359,7 @@
   }
 
   // update.js
-  var version = "1.8.10";
+  var version = "1.8.12";
   var newer = (v) => {
     const current2 = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current2[i]).find((n) => n !== 0);
@@ -5043,12 +5105,12 @@
   function row(title, list3, grid = false, pairs = null, inlineSource = false) {
     if (!list3.length) return "";
     return `<section>${title ? "<h2>" + esc(title) + "</h2>" : ""}<div class="line ${grid ? "grid" : ""}">${list3.map((x, index) => {
-      var _a;
+      var _a, _b;
       const pair = pairs == null ? void 0 : pairs[index];
       const source = pair ? pair.kp && pair.gets ? "\u041A\u0438\u043D\u043E\u043F\u0430\u0431 \xB7 GetsTV" : pair.gets ? "GetsTV" : "\u041A\u0438\u043D\u043E\u043F\u0430\u0431" : "";
-      const info = x.info || [x.year, x.genre].filter(Boolean).join(" \xB7 ");
+      const info = x.info || [x.year || ((_a = pair == null ? void 0 : pair.gets) == null ? void 0 : _a.year), x.genre].filter(Boolean).join(" \xB7 ");
       const caption = inlineSource ? [source, info].filter(Boolean).join(" \xB7 ") : info;
-      if ((!pair || pair.kp) && !((_a = items.get(x.id)) == null ? void 0 : _a.resume)) items.set(x.id, x);
+      if ((!pair || pair.kp) && !((_b = items.get(x.id)) == null ? void 0 : _b.resume)) items.set(x.id, x);
       return `<button class="card" ${pair ? 'data-match="' + index + '"' : 'data-detail="' + x.id + '"'}><div>${pair && !x.img ? '<div class="missingPoster">Frame</div>' : `<picture><source media="(max-width: 650px)" srcset="${esc(x.poster || x.img)}"><img loading="lazy" src="${esc(x.img)}" alt=""></picture>`}${rating(x)}${x.pct ? `<i><b style="width:${Math.min(x.pct, 100)}%"></b></i>` : ""}</div><span>${esc(x.title)}</span>${source && !inlineSource ? '<small class="sourceName">' + source + "</small>" : ""}<small>${esc(caption)}</small></button>`;
     }).join("")}</div></section>`;
   }
@@ -5376,7 +5438,7 @@
     message.setAttribute("role", "status");
     primary.after(message);
     let extra = [], pending2 = useGets, kpPending = live, kpFailed = false, getsFailed = false;
-    let source = "", newest2 = false, visible2 = [];
+    let source = "", newest2 = true, visible2 = [], waitingForClose = false;
     const filters2 = document.createElement("div");
     filters2.className = "searchFilters";
     filters2.innerHTML = (live && useGets ? '<div role="group" aria-label="\u0418\u0441\u0442\u043E\u0447\u043D\u0438\u043A"><button data-provider="">\u0412\u0441\u0435</button><button data-provider="kp">\u041A\u0438\u043D\u043E\u043F\u0430\u0431</button><button data-provider="gets">GetsTV</button></div>' : "") + '<button class="sortSearch" aria-label="\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043D\u043E\u0432\u044B\u0435"></button>';
@@ -5394,20 +5456,31 @@
       if (card) openMatch(visible2[+card.dataset.match], source || void 0);
     };
     function paint2() {
-      var _a;
       if (n !== searchRun) return;
+      if (dialog.open) {
+        if (!waitingForClose) dialog.addEventListener("close", () => {
+          waitingForClose = false;
+          paint2();
+        }, { once: true });
+        waitingForClose = true;
+        return;
+      }
       const pairs = useGets ? mergeResults(results, extra) : results.map((kp2) => ({ kp: kp2 }));
       const prev = primary.contains(document.activeElement) ? visible2[+document.activeElement.dataset.match] : null;
       visible2 = rankSearch(source ? pairs.filter((p) => p[source]) : pairs, q, newest2);
       for (const button2 of filters2.querySelectorAll("[data-provider]")) button2.setAttribute("aria-pressed", String(button2.dataset.provider === source));
       sort.setAttribute("aria-pressed", String(newest2));
       sort.textContent = "\u2193 \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043D\u043E\u0432\u044B\u0435";
-      sort.hidden = pairs.length < 2 && !newest2;
+      sort.hidden = pairs.length < 2;
       filters2.hidden = sort.hidden && !(live && useGets);
       primary.innerHTML = row(useGets ? "" : "\u041A\u0438\u043D\u043E\u043F\u0430\u0431", visible2.map((p) => p.kp || p.gets), true, useGets ? visible2 : null);
       if (prev) {
         const index = visible2.findIndex((p) => prev.kp && p.kp === prev.kp || prev.gets && p.gets === prev.gets);
-        if (index >= 0) (_a = primary.querySelectorAll(".card")[index]) == null ? void 0 : _a.focus({ preventScroll: true });
+        if (index >= 0) {
+          const card = primary.querySelectorAll(".card")[index];
+          card == null ? void 0 : card.focus({ preventScroll: true });
+          card == null ? void 0 : card.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
       }
       const kp = source !== "gets", gets2 = source !== "kp";
       const state = [kp && kpPending && "\u0418\u0449\u0435\u043C \u0432 \u041A\u0438\u043D\u043E\u043F\u0430\u0431\u0435\u2026", gets2 && pending2 && "\u0418\u0449\u0435\u043C \u0432 GetsTV\u2026", kp && kpFailed && "\u041A\u0438\u043D\u043E\u043F\u0430\u0431 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D.", gets2 && getsFailed && "GetsTV \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \xAB\u041C\u043E\u0451 \u2192 \u0418\u0441\u0442\u043E\u0447\u043D\u0438\u043A\u0438\xBB."].filter(Boolean);
@@ -5419,6 +5492,14 @@
       paint2();
       searchGets(q, signal).then((rows) => {
         extra = rows;
+        if (rows.some((x) => !x.year)) setTimeout(() => {
+          if (n !== searchRun || signal.aborted) return;
+          const missing = mergeResults(results, extra).filter((p) => {
+            var _a;
+            return p.gets && !p.gets.year && !((_a = p.kp) == null ? void 0 : _a.year);
+          });
+          fillGetsYears(missing.map((p) => p.gets), signal, paint2);
+        }, 600);
       }, () => {
         getsFailed = true;
       }).finally(() => {

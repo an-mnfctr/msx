@@ -370,9 +370,11 @@ main input[type=search]:focus{outline:2px solid #fff;outline-offset:3px}
 .filters .extraToggle[aria-expanded=true]{background:#ffffff2d}
 .catalogExtras{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin:0 var(--pad) 20px;padding:18px;background:#191b20;border-radius:22px}
 .catalogExtras[hidden]{display:none}
-.catalogExtras label{display:grid;min-width:0;gap:7px;flex:1 1 155px;color:#c1c3ce;font-size:15px}
-.catalogExtras select{color-scheme:dark;background:#2c2e34;color:white;min-width:0;width:100%;border-radius:14px;font-size:16px;padding:12px}
-.catalogExtras option{background:#2c2e34}
+.catalogExtras label{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:7px;flex:1 1 155px;color:#c1c3ce;font-size:15px}
+.catalogExtras select{grid-area:2/1;-webkit-appearance:none;appearance:none;color-scheme:dark;background:#2c2e34;color:white;min-width:0;width:100%;border-radius:14px;font-size:16px;padding:.75em 2.6em .75em 1em;text-overflow:ellipsis}
+/* The chevron shares the field's grid cell, even when the label wraps. */
+.catalogExtras label::after{content:"";grid-area:2/1;place-self:center end;z-index:1;pointer-events:none;width:.55em;height:.55em;margin-right:1.2em;border:solid #eff0f3;border-width:0 .12em .12em 0;transform:translateY(-.14em) rotate(45deg)}
+.catalogExtras option{background:#2c2e34;color:white}
 .catalogExtras small{width:100%;color:#e8c897}
 .catalogExtras small:empty{display:none}
 .catalogExtras button{flex:1 1 120px}
