@@ -1507,6 +1507,12 @@ const sessionStorage = tvStorage(window.sessionStorage);
     if (!episodes.length) throw Error("\u0412 GetsTV \u0434\u043B\u044F \u044D\u0442\u043E\u0433\u043E \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u044F \u043D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0445 \u0432\u0438\u0434\u0435\u043E.");
     return { ...item, id: String(id), type: item.type || (episodes[0].season ? "serial" : "movie"), episodes: unique(episodes) };
   }
+  function streamHeight(label) {
+    const size3 = label.match(/^\d+\s*[xх×]\s*(\d+)/i);
+    if (size3) return Number(size3[1]);
+    if (/^(?:4[kк]|uhd)\b/i.test(label)) return 2160;
+    return parseInt(label, 10) || 0;
+  }
   async function streamsGets(id, signal) {
     const data = unwrap(await gets(route("media", id), signal)) || {};
     const raw = data.resolutions || data.streams || data.urls || data.video || [];
@@ -1515,12 +1521,11 @@ const sessionStorage = tvStorage(window.sessionStorage);
     for (const r of array(list3)) {
       const hls = https(r.url || r.src || r.href || r);
       if (!hls) continue;
-      const label = String(r.type || r.quality || r.resolution || "HLS").replace(/^(\d+)$/, "$1p");
+      const label = String(r.type || r.quality || r.resolution || "HLS").trim().replace(/^(\d+)$/, "$1p");
       options.push({ label, hls });
     }
     if (!options.length) throw Error("\u0412 GetsTV \u043D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0445 HTTPS-\u043F\u043E\u0442\u043E\u043A\u043E\u0432.");
-    const rank = (x) => parseInt(x.label) === 720 ? Infinity : parseInt(x.label) || 0;
-    return options.sort((a, b) => rank(b) - rank(a));
+    return options.sort((a, b) => streamHeight(b.label) - streamHeight(a.label));
   }
   function unique(items2) {
     const seen = /* @__PURE__ */ new Set();
@@ -2689,7 +2694,7 @@ const sessionStorage = tvStorage(window.sessionStorage);
   }
 
   // update.js
-  var version = "1.8.10";
+  var version = "1.8.11";
   var newer = (v) => {
     const current2 = version.split(".").map(Number);
     const diff = v.split(".").map((n, i) => Number(n) - current2[i]).find((n) => n !== 0);
